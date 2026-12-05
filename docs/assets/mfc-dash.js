@@ -4654,6 +4654,21 @@ var BROKERS = {
             // V44.5: upstox.com/search?q= answered "couldn't find that page" (checked in Chrome, 6 Nov 2026), so every row
             // linked to a dead page. Like a bank's broker, its rows now offer Copy and step 3 is the numbered sheet.
             link: function(){ return ''; }, copy: true, sheet: true },
+  /* v1.2.0 — the brokers members named most after Zerodha and Groww. None of them offers a public basket a
+     website can fill (Kite's Publisher is the only one this page can post to; Upstox's Uplink Business and
+     smallcase Gateway need a business registration first), so each gets what "Another broker" gets: a Copy on
+     every row, the numbered order sheet with exact quantities, and Match my orders reading its own files.
+     Inks follow V27.9: a light-card ink and a dark-card ink, each >= 4.6:1 on its card. */
+  angelone: { name: 'Angel One', color: '#f97316', ink: '#9a3412', inkDark: '#fdba74',
+            link: function(){ return ''; }, copy: true, sheet: true },
+  dhan:   { name: 'Dhan', color: '#7c3aed', ink: '#5b21b6', inkDark: '#c4b5fd',
+            link: function(){ return ''; }, copy: true, sheet: true },
+  icici:  { name: 'ICICI Direct', color: '#b45309', ink: '#92400e', inkDark: '#fcd34d',
+            link: function(){ return ''; }, copy: true, sheet: true },
+  hdfc:   { name: 'HDFC Securities', color: '#1d4ed8', ink: '#1e40af', inkDark: '#93c5fd',
+            link: function(){ return ''; }, copy: true, sheet: true },
+  kotak:  { name: 'Kotak', color: '#dc2626', ink: '#991b1b', inkDark: '#fca5a5',
+            link: function(){ return ''; }, copy: true, sheet: true },
   /* V39.5 — B7. A member whose demat came with their salary account (a bank broker)
      had to pick one of three brokers that were not theirs, and every row then
      linked into the wrong app. There is no order link to build for "any broker",
@@ -6119,19 +6134,51 @@ function _kbSeriesNote(plan){
     '. If Kite will not take a market order for ' + (one ? 'it' : 'one of them') + ', switch it to Limit there. ';
 }
 
+/* ── v1.2.0 · THE EXACT ORDER: COUNT AND PRICE ────────────────────────────────
+   The owner: "to be able setup exact count and order price". Every basket row was a
+   MARKET order, so the count was exact but the price was whatever the open gave, and a
+   member who wanted the price shown here had to edit each row on Kite's screen. A member
+   can now choose, once per device, "Limit at today's price": each row goes to Kite as a
+   LIMIT order at the live price this page shows (the published price until a live one
+   arrives; a sale needs a live price, and without one it stays a market order).
+   The price is put on a grid that is valid under NSE's tick sizes whichever regime is in
+   force: 0.05 below Rs 1,000, then 0.10, 0.50, 1 and 5 (each a multiple of both the old
+   uniform 0.05 and the price-band ticks). A buy rounds up and a sale down, by at most one
+   step, so the limit is never on the wrong side of the price shown. A limit may not fill
+   if the price moves away; Match my orders then shows what did, and offers the rest. */
+var KB_OT_KEY = 'mfc-ordtype';
+function kbOrderType(){
+  try { return localStorage.getItem(_devKey(KB_OT_KEY)) === 'LIMIT' ? 'LIMIT' : 'MARKET'; } catch (e) { return 'MARKET'; }
+}
+function setKbOrderType(t){
+  try { localStorage.setItem(_devKey(KB_OT_KEY), t === 'LIMIT' ? 'LIMIT' : 'MARKET'); } catch (e) {}
+  try { refreshKiteBasket(); } catch (e) {}
+}
+function _kbTickGrid(p){ return p < 1000 ? 0.05 : p < 5000 ? 0.1 : p < 10000 ? 0.5 : p < 20000 ? 1 : 5; }
+function kbLimitPrice(o){
+  var q = (o && o.y) ? (window._livePx || {})[o.y] : null;
+  var p = (q && Number(q.price) > 0) ? Number(q.price) : (o && o.side !== 'SELL' ? Number(o.price) || 0 : 0);
+  if (!(p > 0)) return 0;
+  var g = _kbTickGrid(p), n = p / g;
+  n = (o.side === 'SELL') ? Math.floor(n + 1e-9) : Math.ceil(n - 1e-9);
+  return Math.round(n * g * 100) / 100;
+}
 /* One order -> one Kite basket row. The only place that shape is written. */
 function _kbRow(o){
-  return {
+  var lim = kbOrderType() === 'LIMIT' ? kbLimitPrice(o) : 0;   // v1.2.0
+  var row = {
     variety:          _kbAmoNow() ? 'amo' : 'regular',   // V44.0 — an AMO while NSE is shut
     exchange:         'NSE',
     tradingsymbol:    kiteSymbol(o.ticker),           // V43.9 — STLTECH-BE, not STLTECH
     transaction_type: o.side,
-    order_type:       'MARKET',
+    order_type:       lim > 0 ? 'LIMIT' : 'MARKET',
     product:          'CNC',                          // delivery, not intraday
     quantity:         o.qty,
     readonly:         false,                          // the member stays in control
     tag:              'MFC'
   };
+  if (lim > 0) row.price = lim;
+  return row;
 }
 
 /* The whole cycle as baskets of at most KITE_BASKET_MAX. `open` is what a press
@@ -6368,9 +6415,58 @@ function kiteBasketForm() {
    The sample now says what the real dashboard does and offers the free book.
    Returns true only when a basket was actually submitted, so the callers skip
    their "opened on Kite" bookkeeping and toast in the sample. */
+/* ── v1.2.0 · ORDERS FROM AN IPAD: THE BASKET OPENS IN THIS TAB ──────────────
+   Reported by the owner: "Orders are not executing from the iPad". The basket is
+   a form POSTed into a NEW tab (target _blank). On iPadOS 18.2 and later Safari
+   sends a form posted into a new tab as a GET with no body (Apple Developer Forums
+   thread 784531: the same form arrives as POST on iPadOS 17.4 and on desktop
+   browsers). Kite's /connect/basket then receives no api_key and no orders, so
+   nothing opens to confirm. The installed app is worse still: the manifest is
+   standalone and the dashboard offers "Add to home screen" on iPhone and iPad, and
+   a home-screen app hands a new window to Safari as a bare address, which drops the
+   body the same way.
+   On every iPhone and iPad, and in the installed app on any device, the basket is
+   now posted into THIS tab. A same-window POST is the plainest navigation a browser
+   has: no pop-up blocker applies to it and no new-tab code path is involved. Kite
+   returns the member here (the app's redirect URL, V34.3) once they confirm, and
+   mfcHandleKiteReturn() picks up where they left off. Desktop browsers keep the
+   new tab, which leaves the dashboard open beside Kite. */
+function _kbSameTab(){
+  try {
+    var ua = navigator.userAgent || '';
+    if (/iP(hone|ad|od)/.test(ua)) return true;
+    if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) return true;   // iPadOS asks for desktop sites
+    if (window.matchMedia && matchMedia('(display-mode: standalone)').matches) return true;
+    return navigator.standalone === true;
+  } catch (e) { return false; }
+}
+/* What the basket just sent, so the page Kite returns to knows which orders the
+   member confirmed. Kept for three hours; a return after that is treated as a
+   plain visit. Holds order keys, quantities and prices only. */
+var KB_PENDING_KEY = 'mfc_kb_pending';
+function _kbPendingSet(orders){
+  try {
+    localStorage.setItem(KB_PENDING_KEY, JSON.stringify({
+      t: Date.now(), s: _kbSentStoreKey(), same: _kbSameTab() ? 1 : 0,
+      o: (orders || []).map(function (o) {
+        return { k: orderKey(o), side: o.side, t: o.ticker, q: o.qty, p: Number(o.price) || 0, rw: o.rw ? 1 : 0 };
+      })
+    }));
+  } catch (e) {}
+}
+function _kbPendingTake(){
+  try {
+    var raw = localStorage.getItem(KB_PENDING_KEY);
+    localStorage.removeItem(KB_PENDING_KEY);
+    var p = raw ? JSON.parse(raw) : null;
+    if (!p || !Array.isArray(p.o) || !(Date.now() - Number(p.t) < 3 * 3600e3)) return null;
+    return p;
+  } catch (e) { return null; }
+}
 function _kbSubmit(rows) {
   if (isDemo) { _demoKiteSheet(); return false; }
   var f = kiteBasketForm();
+  f.target = _kbSameTab() ? '_self' : '_blank';   // v1.2.0 — see _kbSameTab()
   document.getElementById('kbsk-key').value  = KITE_API_KEY;
   document.getElementById('kbsk-data').value = JSON.stringify(rows);
   f.submit();
@@ -6458,7 +6554,8 @@ function sendKiteBasket(pos) {
     return;
   }
   var rows = b.open.slice(0, KITE_BASKET_MAX).map(_kbRow);   // <= 10 by construction
-  if (!_kbSubmit(rows)) return;            // V40.3 — B1: the sample stops here
+  _kbPendingSet(b.open.slice(0, KITE_BASKET_MAX));           // v1.2.0 — read back on the return from Kite
+  if (!_kbSubmit(rows)) { try { localStorage.removeItem(KB_PENDING_KEY); } catch (e) {} return; }   // V40.3 — B1: the sample stops here
   _kbSentMark(b.open);
   var msg = 'Opening ' + rows.length + ' order' + (rows.length === 1 ? '' : 's') + ' on Kite';
   if (plan.total > 1) {
@@ -6502,11 +6599,16 @@ function mfcHandleKiteReturn() {
     var q = new URLSearchParams(window.location.search);
     if (!q.has('status') && !q.has('request_token')) return;
     var status = q.get('status');
+    /* v1.2.0 — the return now finishes the step. What the basket sent (_kbPendingSet)
+       and Kite's status are handed to mfc-orders.js, which marks the confirmed buys as
+       placed and offers to match them with Kite's own record. The request_token is
+       kept in memory only, for that one match, and never written anywhere. */
+    window._kbReturn = { status: status || '', pending: _kbPendingTake(), rt: q.get('request_token') || '', at: Date.now() };
     q.delete('status'); q.delete('request_token'); q.delete('action');
     var qs = q.toString();
     window.history.replaceState(null, '',
       window.location.pathname + (qs ? '?' + qs : '') + window.location.hash);
-    if (status === 'success') {
+    if (status === 'success' && !(window._kbReturn && window._kbReturn.pending)) {
       showToast('Back from Kite — tick off the orders you placed');
     }
   } catch (e) {}
@@ -6683,7 +6785,8 @@ function refreshKiteBasket() {
             : b.state === 'stale'
               ? '<b>Your capital changed after this basket was sent</b>, so the quantities are different now — check what you confirmed on Kite before sending again. '
               : '') +
-          'Opens Zerodha’s own order screen with the quantities pre-filled. ' +
+          'Opens Zerodha’s own order screen with the quantities pre-filled' +
+          (_kbSameTab() ? ' in this tab; Kite brings you back here once you confirm. ' : '. ') +   // v1.2.0
           'You sign in there and confirm; nothing is placed until you do, and you can ' +
           'change quantity, order type or price on that screen first.' +
           _sellAuthInline(b.sellVal > 0);   // V43.1 — A1
@@ -6743,7 +6846,9 @@ function refreshKiteBasket() {
             ? 'Send basket ' + plan.next.pos + ', confirm it on Kite, then come back for ' +
               (plan.next.pos < plan.total ? 'the next one. ' : 'any you closed without confirming. ')
             : 'Every basket has been opened on Kite from this device — tick each order once it fills. ') +
-          'Each basket opens Zerodha’s own order screen with the quantities pre-filled; nothing is placed until you confirm there, ' +
+          'Each basket opens Zerodha’s own order screen with the quantities pre-filled' +
+          (_kbSameTab() ? ' in this tab, and Kite brings you back here after each one' : '') +   // v1.2.0
+          '; nothing is placed until you confirm there, ' +
           'and you can change quantity, order type or price first.' +
           _sellAuthInline(plan.sellVal > 0);   // V43.1 — A1
       }
@@ -9516,7 +9621,13 @@ function _kbFirstNote(plan){
     (!plan.next ? 'Every basket has been opened on Kite from this device: tick each order once it fills. '
      : plan.total > 1 ? 'Kite takes ten orders at a time, so this month\u2019s ' + plan.openN + ' go in ' + plan.total + ': send one, confirm it, come back for the next. ' : '') +
     '<a href="/learn/first-orders/" target="_blank" rel="noopener">First time? What you will see</a>' +
-    '<details class="kbsk-more"><summary>Order types</summary>A market order at the open can fill away from the last price on thinner names, so you can switch any row to Limit on Kite\u2019s screen before confirming.</details>';
+    '<details class="kbsk-more"><summary>Order types</summary>' + _kbOrderTypeNote() + '</details>';
+}
+/* v1.2.0 — the order-type sentence follows the member's choice (kbOrderType). */
+function _kbOrderTypeNote(){
+  return kbOrderType() === 'LIMIT'
+    ? 'Each row goes as a limit order at today\u2019s price, so it fills at that price or better, or not at all if the price moves away; Match my orders shows which filled.'
+    : 'A market order at the open can fill away from the last price on thinner names, so you can choose Limit at today\u2019s price in This month, step by step, or switch any row to Limit on Kite\u2019s screen before confirming.';
 }
 function _kbHoursNote(plain){
   try {
@@ -9534,8 +9645,7 @@ function _kbHoursNote(plain){
     if (plain) return (hol ? 'NSE is shut today for ' + escapeHtml(hol) + ', so these go in at the open ' : 'The market is shut now, so these go in at the open ') + _nseAmoWhen(local) + '. ';   // V44.5
     return '<b>' + (hol ? 'NSE is shut today for ' + escapeHtml(hol) : 'NSE is closed right now') +
       ', so the basket goes to Kite as after-market orders (AMO).</b> Zerodha sends them to the ' +
-      'exchange at 9:00 ' + _nseAmoWhen(local) + '. A market order at the open can fill away from the ' +
-      'last price on thinner names, so you can switch any row to Limit on Kite\u2019s screen before confirming. ';
+      'exchange at 9:00 ' + _nseAmoWhen(local) + '. ' + _kbOrderTypeNote() + ' ';
   } catch (e) { return ''; }
 }
 function _loadCachedPx(){

@@ -948,7 +948,10 @@
 // v1.1.0 -> mfc-v164. Device QA: a cycle that closed with no trading session is no longer a closed month (the
 // precached index.html), Safari's "Sep" reads "Sept" (the precached login.html and mfc-live.js, whose ?v stays because
 // the strategy-page generator owns it), mfc-dash.js's token, mfc-insight.js 16, mfc-deep.js 2 and mfc-deep.css 7.
-const CACHE = 'mfc-v164';
+// v1.2.0 -> mfc-v165. The dashboard's orders work (iPad basket in the same tab, "This month, step by step", Match my
+// orders, the broker list, Market or Limit): mfc-dash.js's token, and two new cache-first assets with their own ?v
+// (mfc-orders.js 1, mfc-orders.css 1). No precached document changed.
+const CACHE = 'mfc-v165';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
