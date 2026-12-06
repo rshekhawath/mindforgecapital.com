@@ -958,7 +958,10 @@
 // document changed.
 // v1.2.1 (second commit) -> mfc-v167. A glossary term and the punctuation that touches it stay on one line ("(TPIN).",
 // "DDPI)", "trading charges,"): mfc-insight.js 18, mfc-orders.js 3; index.html and dashboard.html carry the span's rule.
-const CACHE = 'mfc-v167';
+// v1.2.2 -> mfc-v168. SIMPLE2 (the owner's "simplify further"): the member dashboard is the amount, a smallcase-style
+// rebalance and the member's own holdings; two new cache-first assets with their own ?v, mfc-simple.js 1 and
+// mfc-simple.css 1 (not precached). Public pages that named the removed tools are reworded (index.html among them).
+const CACHE = 'mfc-v168';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
