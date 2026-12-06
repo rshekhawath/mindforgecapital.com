@@ -4791,6 +4791,9 @@ html button.gl{ position:relative; display:inline; min-height:0; margin:0; paddi
   text-underline-offset:3px; cursor:help; -webkit-tap-highlight-color:transparent; }
 @media (pointer:coarse){ html button.gl::after{ content:''; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); } }
 html button.gl:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; border-radius:3px; }
+/* the term and the punctuation that touches it, kept on one line: a button is an atomic box, so a line may otherwise
+   break between "(" and the term or between the term and its ")" or comma */
+.gl-nw{ white-space:nowrap; }
 /* HERO_PLAIN: the footnote that says what a backtest is */
 html[data-hero-plain="off"] .hvf-bt{ display:none; }
 .hvf-bt b{ color:var(--text2); font-weight:700; }
@@ -5020,8 +5023,8 @@ html[data-theme="dark"] .fs-ptr a{ color:#9dbcff; }
             <caption class="sr-only">Each MindForge portfolio: its backtested return a year, after tax and its fee, beside the best of the three funds we compare in its category (for MultiAsset, beside the Nifty 50 total return index), over the same months, after tax</caption>
             <thead><tr>
               <th scope="col">Portfolio<small>fund type, months</small></th>
-              <th scope="col">MindForge<small>a year, <button type="button" class="gl" data-gl="aftertax" aria-haspopup="dialog" aria-expanded="false">after tax</button> and our fee (<button type="button" class="gl" data-gl="backtest" aria-haspopup="dialog" aria-expanded="false">backtest</button>)</small></th>
-              <th scope="col">Best of three funds<small class="hvf-colnote">in its category, a year, actual, after tax (MultiAsset: its <button type="button" class="gl" data-gl="index" aria-haspopup="dialog" aria-expanded="false">index</button>)</small></th>
+              <th scope="col">MindForge<small>a year, <button type="button" class="gl" data-gl="aftertax" aria-haspopup="dialog" aria-expanded="false">after tax</button> and our fee <span class="gl-nw">(<button type="button" class="gl" data-gl="backtest" aria-haspopup="dialog" aria-expanded="false">backtest</button>)</span></small></th>
+              <th scope="col">Best of three funds<small class="hvf-colnote">in its category, a year, actual, after tax (MultiAsset: its <span class="gl-nw"><button type="button" class="gl" data-gl="index" aria-haspopup="dialog" aria-expanded="false">index</button>)</span></small></th>
             </tr></thead>
             <tbody>
               <tr data-hvf="lm">
@@ -5366,7 +5369,7 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
     <figure class="fmap-fig" id="fmap-fig">
       <div class="fmap-plot" id="fmap-plot" aria-hidden="true"></div>
       <div class="fmap-read" id="fmap-read" aria-live="polite"><p class="fmap-hint">Tap any dot to see the fund, and use its fee in the calculator below.</p></div>
-      <figcaption class="fmap-cap">Funds: direct plans, five-year return a year before tax, and <button type="button" class="gl" data-gl="expense" aria-haspopup="dialog" aria-expanded="false">expense ratio</button>, from AMFI NAVs, <span data-fmap-asof>Nov 2026</span>.<span class="fm-v-dots"> Ours: backtests, not live trading, after 20% tax on every gain booked and our fee at the recommended amount, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->.</span><span class="fm-v-fee"> Ours: the listed monthly fee for a year, over the amount each portfolio is built for.</span></figcaption>
+      <figcaption class="fmap-cap">Funds: direct plans, five-year return a year before tax, and <span class="gl-nw"><button type="button" class="gl" data-gl="expense" aria-haspopup="dialog" aria-expanded="false">expense ratio</button>,</span> from AMFI NAVs, <span data-fmap-asof>Nov 2026</span>.<span class="fm-v-dots"> Ours: backtests, not live trading, after 20% tax on every gain booked and our fee at the recommended amount, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->.</span><span class="fm-v-fee"> Ours: the listed monthly fee for a year, over the amount each portfolio is built for.</span></figcaption>
       <table class="sr-only" id="fmap-table"><caption>Active funds and the two MindForge stock portfolios: yearly fee and five-year return</caption></table>
     </figure>
     <p class="fmap-sum" id="fmap-sum">The cheapest of the 187 funds charges 0.43%; the median direct plan, 0.94%. Our fees: LargeMidcap&nbsp;250 0.60% a year at ₹10 lakh and SmallMicro&nbsp;500 0.80% a year at ₹15 lakh, before trading charges, which the next section counts.</p>
@@ -5650,7 +5653,7 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
   function lakhNear(n) { return '\u20b9' + Math.max(1, Math.round(n / 100000)).toLocaleString('en-IN') + NB + 'lakh'; }
   function about(n) { return inr(Math.round(n / 1000) * 1000); }
   function mark(k) { var e = D.querySelector('#fd-chg [data-k="' + k + '"]'); return e ? e.textContent.trim() : ''; }
-  function gl(term, label) { return R.getAttribute('data-glossary') === 'on' ? '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' : label; }
+  function gl(term, label, post) { post = post || ''; return R.getAttribute('data-glossary') === 'on' ? '<span class="gl-nw"><button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' + post + '</span>' : label + post; }
 
   function paint() {
     var M = window.STRAT_MONTHLY, calc = window.mfcFeeCalc, box = D.getElementById('fee-yr');
@@ -5689,8 +5692,8 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
     }
     var lp = mark('lm:pct'), sp = mark('sm:pct'), la = Number(mark('lm:at').replace(/[^0-9]/g, '')), sa = Number(mark('sm:at').replace(/[^0-9]/g, ''));
     if (chg && lp && sp && la > 0 && sa > 0) {
-      chg.innerHTML = 'Fees aren\u2019t the only cost. Buying and selling each month adds ' + gl('charges', 'trading charges') +
-        ', about ' + lp + '% a year for LargeMidcap at ' + lakh(la) + ' and ' + sp + '% for SmallMicro at ' + lakh(sa) +
+      chg.innerHTML = 'Fees aren\u2019t the only cost. Buying and selling each month adds ' + gl('charges', 'trading charges', ',') +
+        ' about ' + lp + '% a year for LargeMidcap at ' + lakh(la) + ' and ' + sp + '% for SmallMicro at ' + lakh(sa) +
         '; they go to the exchange and the government, not to us. Funds pay trading costs too, out of their own price. ' +
         'All in, a monthly portfolio costs about what a ' + gl('plans', 'regular plan') + ' does and more than a direct plan, so we never sell it on the fee alone. ' +
         'What counts is the return after costs: the comparison at the top of this page is after tax, our fee and the backtest\u2019s own trading costs.';
@@ -11981,7 +11984,7 @@ html[data-theme="dark"] .strat-card .price-amt.mf102-pop{ animation: mf102-pop-g
   function step(f) { try { f(); } catch (e) {} }
   step(function () {   // GLOSSARY: the terms go back to plain words
     if (!off('glossary')) return;
-    all('button.gl').forEach(function (b) {
+    all('button.gl, .gl-nw').forEach(function (b) {   // the term, then the no-wrap span that keeps its punctuation with it
       var f = D.createDocumentFragment();
       while (b.firstChild) f.appendChild(b.firstChild);
       b.parentNode.replaceChild(f, b);

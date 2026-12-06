@@ -96,7 +96,12 @@
   }
   function flag(n) { return D.documentElement.getAttribute('data-' + n) === 'on'; }   // v1.2.1: dashboard.html's page switches
   // v1.2.1 GLOSSARY: a term that explains itself on a tap (assets/mfc-gloss.js); plain words with the switch off
-  function gl(term, label) { return flag('glossary') ? '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' : label; }
+  // punctuation that touches the term (pre, post) shares a no-wrap span with it: a button is an atomic box, so a line may
+  // otherwise break between "trading charges" and its comma
+  function gl(term, label, pre, post) {
+    pre = pre || ''; post = post || '';
+    return flag('glossary') ? '<span class="gl-nw">' + pre + '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' + post + '</span>' : pre + label + post;
+  }
   function pts(v, dp) { return sgn(v, dp == null ? 2 : dp, flag('plain-stats') ? ' points' : ' pts'); }
   function tone(v) { return v > 0.05 ? 'mi-up' : (v < -0.05 ? 'mi-down' : 'mi-flat'); }
   function span(v, txt) { return '<span class="' + tone(v) + '">' + txt + '</span>'; }
@@ -659,7 +664,7 @@
         var tot = ca.fee + ca.chg;
         t3 = GLANCE_LUMP
           ? 'About <b>' + esc(inr(r100(tot))) + '</b>: your fee ' + esc(inr(ca.fee)) + ' plus about ' + esc(inr(r100(ca.chg))) +
-            ' in ' + gl('charges', 'trading charges') + ', which go to the exchange and the government, not to us (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) +
+            ' in ' + gl('charges', 'trading charges', '', ',') + ' which go to the exchange and the government, not to us (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) +
             '% of your amount' + fundFees(ca.cap)
           : 'About <b>' + esc(inr(r100(tot))) + '</b>: your fee ' + esc(inr(ca.fee)) + ' plus ' + gl('charges', 'trading charges') + ' of about ' + esc(inr(r100(ca.chg))) +
             ' (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) + '% of your amount' + fundFees(ca.cap);

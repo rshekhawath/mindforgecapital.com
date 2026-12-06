@@ -956,7 +956,9 @@
 // mfc-dash.js's token, mfc-insight.js 17, mfc-insight.css 10, mfc-orders.js 2, mfc-orders.css 2, and one new
 // cache-first asset with its own ?v, mfc-gloss.js 1, like v1.2.0's two (not precached: no script is). No precached
 // document changed.
-const CACHE = 'mfc-v166';
+// v1.2.1 (second commit) -> mfc-v167. A glossary term and the punctuation that touches it stay on one line ("(TPIN).",
+// "DDPI)", "trading charges,"): mfc-insight.js 18, mfc-orders.js 3; index.html and dashboard.html carry the span's rule.
+const CACHE = 'mfc-v167';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

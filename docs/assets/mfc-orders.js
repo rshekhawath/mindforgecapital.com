@@ -45,9 +45,12 @@
   var ORDER_NAMES = true, LIMIT_LATER = true;
   var D = document, W = window;
   function v121(name) { return D.documentElement.getAttribute('data-' + name) === 'on'; }
-  // a glossary term (assets/mfc-gloss.js); without the switch or the script, the plain word
-  function gl(term, label) {
-    return v121('glossary') ? '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' : label;
+  // a glossary term (assets/mfc-gloss.js); without the switch or the script, the plain word. A button is an atomic box,
+  // so a line may break on either side of it: punctuation that touches the term (pre, post) goes into one no-wrap span
+  // with it, or "(TPIN)" can end a line on "(" and start the next on ")".
+  function gl(term, label, pre, post) {
+    pre = pre || ''; post = post || '';
+    return v121('glossary') ? '<span class="gl-nw">' + pre + '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' + post + '</span>' : pre + label + post;
   }
 
   /* ── reading mfc-dash.js's state. Its top-level let/const live in the shared script scope, so they are read
@@ -681,7 +684,7 @@
         : sellSent ? (P
           ? 'Sent to Zerodha.' + (plan.waitFor === 'amo' ? ' They go through when the market next opens; once they have, the buys open.' : ' Once they have gone through, the buys open.')
           : 'Sent to Zerodha' + (plan.waitFor === 'amo' ? ' as after-market orders: they reach the exchange at the next open.' : '.') + ' Once they have filled, the buys open.')
-        : P ? 'Sell first: that money pays for the buys. Your demat has to approve each sale, either once for good (a form called ' + gl('ddpi', 'DDPI') + ') or on the day with a PIN and an OTP (' + gl('tpin', 'TPIN') + ').'
+        : P ? 'Sell first: that money pays for the buys. Your demat has to approve each sale, either once for good (a form called ' + gl('ddpi', 'DDPI', '', ')') + ' or on the day with a PIN and an OTP ' + gl('tpin', 'TPIN', '(', ').')
         : 'Sell first: their money pays for the buys. A sale needs your demat&rsquo;s OK: a DDPI given once, or the TPIN and an OTP on the day.';
       var sAct = !sellsLeft.length ? ''
         : sellSent ? '<div class="sx-btns"><button type="button" class="sx-go" data-sx="filled">' + (P ? 'My sales went through' : 'My sales have filled') + '</button>' + (kite ? '<button type="button" class="sx-alt" data-sx="sell">Send again</button>' : '') + '</div>'
