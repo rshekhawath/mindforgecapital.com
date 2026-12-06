@@ -1093,8 +1093,12 @@ function renderCycleRail(now, expiry, nextReb, daysLeft, daysToReb){
   var foot = document.getElementById('cyc-foot');
   if (foot && card.classList.contains('is-calm')) {
     // Calm: one line, about the next set of picks rather than about billing.
-    foot.innerHTML = 'Your next set of picks lands on <b>' + fmt(nextReb) + '</b> — ' +
-      dayWord(daysToReb) + '. Access runs to ' + fmtX(expiry) + '.';
+    // v1.2.1 PILLS_ONE: the status pill already gives the plan's end date, so this line gives only the next list's
+    foot.innerHTML = document.documentElement.getAttribute('data-pills-one') === 'on'
+      ? 'Your next list arrives on <b>' + fmt(nextReb) + '</b>, ' +
+        (daysToReb <= 0 ? 'today' : daysToReb === 1 ? 'tomorrow' : 'in ' + dayWord(daysToReb)) + '.'
+      : 'Your next set of picks lands on <b>' + fmt(nextReb) + '</b> — ' +
+        dayWord(daysToReb) + '. Access runs to ' + fmtX(expiry) + '.';
   } else if (foot) {
     // V35.2 — the retired "Subscription" tile carried the words "Renew anytime on
     // WhatsApp" at every day count, while the status pill only grows a renew BUTTON
@@ -1870,7 +1874,8 @@ function renderDashboard(sub, stocks) {
 
   // Status pill — base text + inline progress bar + (optional) renew CTA
   document.getElementById('pill-status').innerHTML =
-    '<span class="' + dotClass + '"></span> Subscription active until <strong>' + expiryStr + '</strong>' +
+    '<span class="' + dotClass + '"></span> ' + (document.documentElement.getAttribute('data-pills-one') === 'on' ? 'Plan' : 'Subscription') +   // v1.2.1 PILLS_ONE
+    ' active until <strong>' + expiryStr + '</strong>' +
     (knowTerm
       ? '<span class="sub-prog" title="' + daysLeft + ' of ' + cycleDays + ' days remaining">' +
           '<span class="sub-prog-bar"><span class="sub-prog-fill ' + progClass + '" data-bar="' + progPct.toFixed(0) + '%"></span></span>' +
@@ -5646,6 +5651,13 @@ function refreshBoughtProgress() {
   try { renderItrCard(); } catch (e) {}
   try { renderAdvTaxCard(); } catch (e) {}   // V39.5 — B5
   try { csRender(); } catch (e) {}           // V39.5 — the pre-clearance list follows the ticks
+  /* v1.2.1 ONE_COUNT — the sticky bar above is the one count every path updates (a
+     row tick, "My sales have filled", a Kite return, another tab, a late load). The
+     insight layer (mode tab, "N orders are waiting", the glance row, the plain-words
+     paragraph) re-counted only when someone called refresh('ticks'), so a member
+     could read "16 orders" beside "8 orders left". Re-count it here, from the same
+     map at the same moment. refresh() debounces its render and memoises its fetches. */
+  try { if (window.mfcInsight) window.mfcInsight.refresh('ticks'); } catch (e) {}
 }
 
 // V29.6 — "Why these 25": how the member's book was BUILT.
@@ -8953,6 +8965,15 @@ function renderHeroJob(){
     });
   } catch(e){}
 
+  var _po = document.documentElement.getAttribute('data-plain-orders') === 'on';   // v1.2.1 PLAIN_ORDERS
+  if (!orders && _po){
+    var _rest = function(k){ return k === 1 ? 'the other one stays as it is.' : 'the other ' + k + ' stay as they are.'; };   // one, not "1 stay"
+    el.textContent = !nMoved
+      ? 'Nothing to place this month. All ' + total + ' holdings stay as they are — you’re done until the next list.'
+      : 'No companies change this month. ' + (nMoved === 1 ? 'One holding needs' : nMoved + ' holdings need') + ' a small top-up or trim' +
+        (nMoved < total ? '; ' + _rest(total - nMoved) : ' to this month’s amounts.');
+    return;
+  }
   if (!orders){
     if (!nMoved){
       el.textContent = 'Nothing to place this cycle. All ' + total +
@@ -9003,9 +9024,9 @@ function renderHeroJob(){
   // V42.1 — B5: when the re-weights cannot be sized, those holdings are not "untouched".
   var _nUnk = _ocH.rwUnknown ? diff.held.filter(function(t){ return heldMovePP(t) != null && !_isRestricted(t); }).length : 0;
   el.textContent = lead + '. ' +
-    (_nUnk ? 'The other ' + nHold + ' of your ' + total + ' stay with new weights; Match my holdings, below, sizes ' +
+    (_nUnk ? 'The other ' + nHold + ' of your ' + total + (_po ? ' stay, at new amounts' : ' stay with new weights') + '; Match my holdings, below, sizes ' +
              (_nUnk === 1 ? 'that order.' : 'those orders.')
-     : nHold ? 'The other ' + nHold + ' of your ' + total + ' carry over untouched.'
+     : nHold ? 'The other ' + nHold + ' of your ' + total + (_po ? ' stay as they are: nothing to do.' : ' carry over untouched.')
            : 'Everything else is already in place.') +
     (nHb ? ' ' + (nHb === 1 ? 'One sale waits' : nHb + '\u00a0sales wait') + ' for your holding period.' : '');
 }
@@ -10692,7 +10713,7 @@ function renderTrackRecord(){
         var g = Math.round(r.live * 100) / 100 - Math.round(r.bench * 100) / 100, ah = g >= 0, lvl = Math.abs(g) < 0.005;   // v1.0.3 — as printed
         gapEl = '<i class="trk-gap' + (ah ? '' : ' behind') + '">' +
                 (lvl ? 'level with the index'
-                     : (ah ? '+' : '\u2212') + Math.abs(g).toFixed(2) + '\u00a0pts ' + (ah ? 'ahead' : 'behind')) + '</i>';
+                     : (ah ? '+' : '\u2212') + Math.abs(g).toFixed(2) + (document.documentElement.getAttribute('data-plain-stats') === 'on' ? '\u00a0points ' : '\u00a0pts ') + (ah ? 'ahead' : 'behind')) + '</i>';   // v1.2.1 PLAIN_STATS
       }
       var aria = label(r) + ' cycle: ' + fmtPct(r.live) +
         (r.bench == null ? '' : ', against ' + fmtPct(r.bench) + ' for ' + r.benchName) +
@@ -10769,9 +10790,12 @@ function renderTrackRecord(){
   var foot = document.getElementById('trk-foot');
   if (foot){
     var last = rows[rows.length - 1];
-    foot.innerHTML = 'Each row is the weight-weighted movement of the model portfolio over that cycle, ' +
+    foot.innerHTML = (document.documentElement.getAttribute('data-plain-stats') === 'on'   // v1.2.1 PLAIN_STATS
+      ? 'Each row is how the model portfolio moved that month, from the published prices, against ' +
+        escapeHtml(last.benchName || 'the benchmark') + ' over the same days. The newest row is still moving; earlier rows are final. '
+      : 'Each row is the weight-weighted movement of the model portfolio over that cycle, ' +
       'measured from the published prices against ' + escapeHtml(last.benchName || 'the benchmark') +
-      ' over the same window. The newest row is still moving; earlier rows are final. ' +
+      ' over the same window. The newest row is still moving; earlier rows are final. ') +
       'Model-portfolio figures before costs and tax, not audited client returns — ' +
       '<a class="trk-foot-lnk" href="disclosures.html#backtest-methodology" target="_blank" rel="noopener">how these are measured &rarr;</a>';
   }
@@ -10884,7 +10908,8 @@ function _paintBenchPill(el, s, model, bench, asOfIso){
   var pillWord  = state === 'level' ? 'level' : state;
   var ariaWord  = state === 'ahead' ? 'ahead of' : (state === 'behind' ? 'behind' : 'level with');
   // a difference of two percentages is measured in POINTS, not per cent
-  var gapTxt = (gap > 0 ? '+' : gap < 0 ? '−' : '±') + Math.abs(gap).toFixed(2) + ' pts';
+  var gapTxt = (gap > 0 ? '+' : gap < 0 ? '−' : '±') + Math.abs(gap).toFixed(2) +
+    (document.documentElement.getAttribute('data-plain-stats') === 'on' ? ' points' : ' pts');   // v1.2.1 PLAIN_STATS
   var fmt = function(v){ return (v > 0 ? '+' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%'; };
   var benchTxt = fmt(bench);
   var benchCls = bench > 0.05 ? 'up' : (bench < -0.05 ? 'down' : '');

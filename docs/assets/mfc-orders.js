@@ -31,11 +31,24 @@
      KR  The return from Kite: mfc-dash.js keeps what each basket sent (_kbPendingSet). When Kite brings the
          member back with status=success, the buys in that basket are marked placed at once, with Undo; sales
          keep their "My sales have filled" step, because a sale's money pays for the buys only once it fills.
-   Switches: SIMPLE, MATCH, KITE_RETURN. All three false = the dashboard exactly as v1.1.0 drew it. */
+   Switches: SIMPLE, MATCH, KITE_RETURN. All three false = the dashboard exactly as v1.1.0 drew it.
+   v1.2.1 (markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md, the career-first newbie):
+     ORDER_NAMES  an order leads with the company's name; the ticker the broker needs follows, small.
+     LIMIT_LATER  market price by default, with no question; "More choices" opens the price choice.
+     PLAIN_ORDERS (dashboard.html's mf-v121-dash-flags, read from <html data-plain-orders>) the card's words:
+                  "went through" for "filled", "Check what was bought" for "Match", "Everything else".
+     GLOSSARY     (the same flag block) DDPI, TPIN and the two prices explain themselves on a tap.
+   All four off = v1.2.0. */
 (function () {
   'use strict';
   var SIMPLE = true, MATCH = true, KITE_RETURN = true;
+  var ORDER_NAMES = true, LIMIT_LATER = true;
   var D = document, W = window;
+  function v121(name) { return D.documentElement.getAttribute('data-' + name) === 'on'; }
+  // a glossary term (assets/mfc-gloss.js); without the switch or the script, the plain word
+  function gl(term, label) {
+    return v121('glossary') ? '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' : label;
+  }
 
   /* ── reading mfc-dash.js's state. Its top-level let/const live in the shared script scope, so they are read
         by name, guarded, never through window. ─────────────────────────────────────────────────────────── */
@@ -502,7 +515,9 @@
     b.id = 'kr-banner'; b.className = 'kr-banner'; b.setAttribute('role', 'status');
     var msg = buys.length
       ? '<b>Back from Kite.</b> ' + buys.length + ' buy' + (buys.length === 1 ? '' : 's') + ' marked as placed.'
-      : '<b>Back from Kite.</b> Your ' + sells + ' sale' + (sells === 1 ? ' is' : 's are') + ' with Zerodha. Once ' + (sells === 1 ? 'it has' : 'they have') + ' filled, press <b>My sales have filled</b> and the buys open.';
+      : v121('plain-orders')
+        ? '<b>Back from Kite.</b> Your ' + sells + ' sale' + (sells === 1 ? ' is' : 's are') + ' with Zerodha. Once ' + (sells === 1 ? 'it has' : 'they have') + ' gone through, press <b>My sales went through</b> and the buys open.'
+        : '<b>Back from Kite.</b> Your ' + sells + ' sale' + (sells === 1 ? ' is' : 's are') + ' with Zerodha. Once ' + (sells === 1 ? 'it has' : 'they have') + ' filled, press <b>My sales have filled</b> and the buys open.';
     b.innerHTML = '<span>' + msg + '</span>' +
       (buys.length ? '<button type="button" data-kr="undo">Undo</button>' : '') +
       (MATCH ? '<button type="button" data-kr="match">Match exact fills</button>' : '') +
@@ -528,7 +543,7 @@
   /* ════════════════════════════════════════════════════════════════════════════════════════════════════════
      SX · THIS MONTH, STEP BY STEP
      ════════════════════════════════════════════════════════════════════════════════════════════════════════ */
-  var FOLD_KEY = 'mfc_sx_all', amtEdit = false;
+  var FOLD_KEY = 'mfc_sx_all', amtEdit = false, otMore = false;   // otMore: v1.2.1 LIMIT_LATER, "More choices" pressed
   function foldOpen() { return lsGet(FOLD_KEY) === '1'; }
   function setFold(on) {
     lsSet(FOLD_KEY, on ? '1' : '0');
@@ -538,8 +553,24 @@
   }
   function limitOn() { return fn('kbOrderType') && W.kbOrderType() === 'LIMIT'; }
   function limitOf(o) { var p = fn('kbLimitPrice') ? W.kbLimitPrice(o) : 0; return p > 0 ? p : 0; }
+  /* v1.2.1 ORDER_NAMES — the company's short name: the order's own, else last month's position (_bookPos writes
+     `n`), else the list. Labels only: every key, tick, copy line and quantity still reads the ticker. */
+  function coName(o) {
+    if (!ORDER_NAMES || !o) return '';
+    var t = String(o.ticker || ''), nm = o.name ? String(o.name) : '';
+    if (!nm) { try { nm = ((((W._bookDiff && W._bookDiff.prevPos) || {})[t]) || {}).n || ''; } catch (e) {} }
+    if (!nm) {
+      var s = stocks().filter(function (x) { return String(x.ticker || '').toUpperCase() === t.toUpperCase(); })[0];
+      nm = (s && s.company_name) || '';
+    }
+    nm = String(nm).replace(/\s+/g, ' ').trim().replace(/[\s,]+(?:Ltd\.?|Limited)$/i, '');
+    return nm && /[a-z]/.test(nm) && nm.toUpperCase() !== t.toUpperCase() ? nm : '';
+  }
+  function shares(n) { return n + ' share' + (n === 1 ? '' : 's'); }
   function chip(o, placed) {
-    var lp = limitOn() ? limitOf(o) : 0;
+    var lp = limitOn() ? limitOf(o) : 0, nm = coName(o);
+    if (nm) return '<li class="sx-o sx-o-nm' + (placed ? ' is-done' : '') + '"><b title="' + esc(nm) + '">' + esc(nm) + '</b> <span>' +
+      (o.qty > 0 ? shares(o.qty) : '?') + (lp ? ' @ ' + esc(px(lp)) : '') + '</span> <small class="sx-tk">' + esc(o.ticker) + '</small></li>';
     return '<li class="sx-o' + (placed ? ' is-done' : '') + '"><b>' + esc(o.ticker) + '</b> <span>' + (o.qty > 0 ? o.qty : '?') +
       (lp ? ' @ ' + esc(px(lp)) : '') + '</span></li>';
   }
@@ -549,8 +580,10 @@
     var lp = limitOn() ? limitOf(o) : 0;
     var k = okey(o), line = o.ticker + (o.qty > 0 ? ' ' + o.qty : '') + (lp ? ' @ ' + lp.toFixed(2) : '');
     var ctl = fn('_osRowControl') ? W._osRowControl(o, line) : '';
-    return '<li class="sx-r' + (placed ? ' is-done' : '') + '"><span class="sx-r-t"><b>' + esc(o.ticker) + '</b> <span>' +
-      (o.qty > 0 ? o.qty + ' share' + (o.qty === 1 ? '' : 's') : 'the shares you hold') + (lp ? ' &middot; limit ' + esc(px(lp)) : '') + '</span></span>' + ctl +
+    var nm = coName(o);
+    return '<li class="sx-r' + (placed ? ' is-done' : '') + '"><span class="sx-r-t"><b' + (nm ? ' title="' + esc(nm) + '">' + esc(nm) : '>' + esc(o.ticker)) + '</b> <span>' +
+      (o.qty > 0 ? o.qty + ' share' + (o.qty === 1 ? '' : 's') : 'the shares you hold') + (lp ? ' &middot; limit ' + esc(px(lp)) : '') + '</span>' +
+      (nm ? ' <small class="sx-tk">' + esc(o.ticker) + '</small>' : '') + '</span>' + ctl +
       '<label class="sx-tick"><input type="checkbox" data-okey="' + esc(k) + '"' + (placed ? ' checked' : '') +
       ' onchange="toggleSheetOrder(this)" aria-label="' + esc((o.side === 'SELL' ? 'Sold: ' : 'Placed: ') + line) + '"><span>' +
       (o.side === 'SELL' ? 'Sold' : 'Placed') + '</span></label></li>';
@@ -602,10 +635,16 @@
     var keep = 0; try { keep = (W._bookDiff && W._bookDiff.known) ? (W._bookDiff.held || []).length : 0; } catch (e) {}
 
     var opts = Object.keys(B).map(function (k) { return '<option value="' + esc(k) + '"' + (k === bk ? ' selected' : '') + '>' + esc(B[k].name) + '</option>'; }).join('');
+    var P = v121('plain-orders');   // v1.2.1 PLAIN_ORDERS
+    // v1.2.1 LIMIT_LATER: no price question until the member asks for one, or has already chosen a limit
+    var otShut = LIMIT_LATER && !limitOn() && !otMore;
     var head =
       '<div class="sx-head"><h2 id="sx-title">This month, step by step</h2>' +
       '<p class="sx-lead">' + (oc.all.length
-        ? (sells.length ? 'Sell ' + sells.length + ' that left, then buy ' + buys.length + (keep ? '. The other ' + keep + ' stay as they are.' : '.') : 'Buy ' + buys.length + ' at your amount.')
+        ? (sells.length
+          ? (P ? 'Sell the ' + sells.length + ' that left the list, then buy the ' + buys.length + ' that joined.' + (keep ? ' The other ' + keep + ' stay as they are: nothing to do.' : '')
+               : 'Sell ' + sells.length + ' that left, then buy ' + buys.length + (keep ? '. The other ' + keep + ' stay as they are.' : '.'))
+          : 'Buy ' + buys.length + ' at your amount.')
         : 'Nothing to place this month.') + '</p></div>' +
       '<div class="sx-meta">' +
         (entered && !amtEdit
@@ -615,10 +654,16 @@
               '<input id="sx-amt-in" class="sx-amt-in" type="text" inputmode="numeric" autocomplete="off" value="' + esc((fn('fmtNum') ? W.fmtNum(cap()) : String(cap()))) + '">' +
               '<button type="button" class="sx-go sx-amt-go" data-sx="amt-set">' + (entered ? 'Save' : 'Use this amount') + '</button></span></div>') +
         '<div class="sx-f"><label for="sx-broker">Broker</label><select id="sx-broker" class="sx-sel" data-sx="broker">' + opts + '</select></div>' +
-        (fn('kbOrderType') ? '<div class="sx-f sx-ot"><span>Price</span><span class="sx-seg" role="group" aria-label="Order price">' +
-          '<button type="button" data-sx="ot-MARKET" aria-pressed="' + String(!limitOn()) + '">Market</button>' +
-          '<button type="button" data-sx="ot-LIMIT" aria-pressed="' + String(limitOn()) + '">Limit at today&rsquo;s price</button></span>' +
-          '<small class="sx-ot-n">' + (limitOn() ? 'Each order carries its exact count and price; one may not fill if the price moves.' : 'Each order carries its exact count and fills at the market price.') + '</small></div>' : '') +
+        (!fn('kbOrderType') ? ''
+          : otShut
+          ? '<div class="sx-f sx-ot sx-ot-later"><span>Price</span><span class="sx-ot-v">' + gl('mktprice', 'At market price') + '</span>' +
+            '<button type="button" class="sx-link" data-sx="ot-more" aria-expanded="false">More choices</button></div>'
+          : '<div class="sx-f sx-ot"><span>Price</span><span class="sx-seg" role="group" aria-label="Order price">' +
+          '<button type="button" data-sx="ot-MARKET" aria-pressed="' + String(!limitOn()) + '">' + (P ? 'At market price' : 'Market') + '</button>' +
+          '<button type="button" data-sx="ot-LIMIT" aria-pressed="' + String(limitOn()) + '">' + (P ? 'Only at today&rsquo;s price' : 'Limit at today&rsquo;s price') + '</button></span>' +
+          '<small class="sx-ot-n">' + (P
+            ? (limitOn() ? 'Each order waits for today&rsquo;s price. If the price moves away, it may not go through, and you place it again.' : 'Each order buys or sells the exact number of shares at the going price.')
+            : (limitOn() ? 'Each order carries its exact count and price; one may not fill if the price moves.' : 'Each order carries its exact count and fills at the market price.')) + '</small></div>') +
       '</div>';
 
     var steps = [];
@@ -633,10 +678,13 @@
     if (sells.length) {
       var sState = !sellsLeft.length ? 'done' : (needMode ? 'later' : 'now');
       var sSub = !sellsLeft.length ? 'Sold.'
-        : sellSent ? 'Sent to Zerodha' + (plan.waitFor === 'amo' ? ' as after-market orders: they reach the exchange at the next open.' : '.') + ' Once they have filled, the buys open.'
+        : sellSent ? (P
+          ? 'Sent to Zerodha.' + (plan.waitFor === 'amo' ? ' They go through when the market next opens; once they have, the buys open.' : ' Once they have gone through, the buys open.')
+          : 'Sent to Zerodha' + (plan.waitFor === 'amo' ? ' as after-market orders: they reach the exchange at the next open.' : '.') + ' Once they have filled, the buys open.')
+        : P ? 'Sell first: that money pays for the buys. Your demat has to approve each sale, either once for good (a form called ' + gl('ddpi', 'DDPI') + ') or on the day with a PIN and an OTP (' + gl('tpin', 'TPIN') + ').'
         : 'Sell first: their money pays for the buys. A sale needs your demat&rsquo;s OK: a DDPI given once, or the TPIN and an OTP on the day.';
       var sAct = !sellsLeft.length ? ''
-        : sellSent ? '<div class="sx-btns"><button type="button" class="sx-go" data-sx="filled">My sales have filled</button>' + (kite ? '<button type="button" class="sx-alt" data-sx="sell">Send again</button>' : '') + '</div>'
+        : sellSent ? '<div class="sx-btns"><button type="button" class="sx-go" data-sx="filled">' + (P ? 'My sales went through' : 'My sales have filled') + '</button>' + (kite ? '<button type="button" class="sx-alt" data-sx="sell">Send again</button>' : '') + '</div>'
         : kite ? '<div class="sx-btns"><button type="button" class="sx-go" data-sx="sell"' + (needMode ? ' disabled' : '') + '>Sell ' + sellsLeft.length + ' on Kite</button></div>'
         : '<div class="sx-btns"><button type="button" class="sx-alt" data-sx="copy">Copy the list</button></div>';
       steps.push(stepHtml(n++, 'Sell ' + sells.length, sSub, sells.map(function (o) { return kite || needMode || !sellsLeft.length ? chip(o, !!placed[okey(o)]) : rowHtml(o, !!placed[okey(o)]); }).join(''), sState, sAct));
@@ -645,7 +693,7 @@
       var wait = sellsLeft.length > 0;
       var bState = !buysLeft.length ? 'done' : (wait || needMode) ? 'later' : 'now';
       var bSub = !buysLeft.length ? 'Placed.'
-        : wait ? 'Opens once your sales have filled.'
+        : wait ? (P ? 'Opens once your sales go through.' : 'Opens once your sales have filled.')
         : 'About ' + esc(money(buyVal)) + (sells.length ? ', paid for by the sales.' : '. It has to be in your trading account first.');
       var bAct = !buysLeft.length ? ''
         : kite ? '<div class="sx-btns"><button type="button" class="sx-go" data-sx="buy"' + (wait || needMode ? ' disabled' : '') + '>Buy ' + buysLeft.length + ' on Kite</button></div>'
@@ -656,14 +704,19 @@
       var allDone = !sellsLeft.length && !buysLeft.length;
       var mState = match && match.n && match.exact === match.n ? 'done' : allDone ? 'now' : 'later';
       var mSub = match && match.n
-        ? (match.exact === match.n ? 'Matched with ' + esc(brokerName()) + ': all ' + match.n + ' filled exactly.' : 'Matched: ' + match.exact + ' of ' + match.n + ' exact' + (match.part ? ', ' + match.part + ' different' : '') + (match.none ? ', ' + match.none + ' not filled' : '') + (match.open ? ', ' + match.open + ' waiting' : '') + '.')
+        ? (P
+          ? (match.exact === match.n ? 'Checked against ' + esc(brokerName()) + ': all ' + match.n + ' went through exactly.' : 'Checked: ' + match.exact + ' of ' + match.n + ' exact' + (match.part ? ', ' + match.part + ' different' : '') + (match.none ? ', ' + match.none + ' did not go through' : '') + (match.open ? ', ' + match.open + ' waiting' : '') + '.')
+          : (match.exact === match.n ? 'Matched with ' + esc(brokerName()) + ': all ' + match.n + ' filled exactly.' : 'Matched: ' + match.exact + ' of ' + match.n + ' exact' + (match.part ? ', ' + match.part + ' different' : '') + (match.none ? ', ' + match.none + ' not filled' : '') + (match.open ? ', ' + match.open + ' waiting' : '') + '.'))
+        : P ? 'Paste or upload the order list from ' + esc(brokerName()) + '. The dashboard then uses the shares and prices you actually got.'
         : 'Paste or upload ' + esc(brokerName()) + '&rsquo;s list of executed orders. The dashboard then uses your real shares and prices.';
-      steps.push(stepHtml(n++, 'Match with ' + esc(brokerName()), mSub, '', mState,
-        '<div class="sx-btns"><button type="button" class="' + (mState === 'now' ? 'sx-go' : 'sx-alt') + '" data-sx="match">Match my orders</button></div>'));
+      steps.push(stepHtml(n++, P ? 'Check what was bought' : 'Match with ' + esc(brokerName()), mSub, '', mState,
+        '<div class="sx-btns"><button type="button" class="' + (mState === 'now' ? 'sx-go' : 'sx-alt') + '" data-sx="match">' + (P ? 'Check my orders' : 'Match my orders') + '</button></div>'));
     }
     card.innerHTML = head + '<ol class="sx-steps">' + steps.join('') + '</ol>' +
       '<button type="button" class="sx-all" id="sx-all" data-sx="fold" aria-expanded="' + String(foldOpen()) + '">' +
-        (foldOpen() ? 'Hide tools and details' : 'All tools and details') + '<small>' + (foldOpen() ? '' : 'the picks table, costs, set-up, add or take out money, holdings') + '</small></button>';
+        (v121('plain-orders')
+          ? (foldOpen() ? 'Hide everything else' : 'Everything else') + ' <small>' + (foldOpen() ? '' : 'the full list, costs, set-up, adding or taking out money. Most months you won&rsquo;t need it.')
+          : (foldOpen() ? 'Hide tools and details' : 'All tools and details') + '<small>' + (foldOpen() ? '' : 'the picks table, costs, set-up, add or take out money, holdings')) + '</small></button>';
     card.hidden = false;
   }
   function onSXChange(e) {
@@ -677,6 +730,11 @@
     if (a === 'fold') return setFold(!foldOpen());
     if (a === 'amount') { if (!foldOpen()) setFold(true); return call('abarEditCapital'); }
     if (a === 'ot-MARKET' || a === 'ot-LIMIT') { call('setKbOrderType', a.slice(3)); return renderSX(); }
+    if (a === 'ot-more') {   // v1.2.1 LIMIT_LATER: open the price choice, keep focus on it
+      otMore = true; renderSX();
+      var sg = D.querySelector('#sx-card [data-sx="ot-MARKET"]'); if (sg) { try { sg.focus(); } catch (x) {} }
+      return;
+    }
     if (a === 'amt-edit') { amtEdit = true; renderSX(); var i = D.getElementById('sx-amt-in'); if (i) { try { i.focus(); i.select(); } catch (x) {} } return; }
     if (a === 'amt-set') {
       var inp = D.getElementById('sx-amt-in'), v = fn('parseINR') ? W.parseINR(inp && inp.value) : Number(String(inp && inp.value).replace(/\D/g, ''));
@@ -727,6 +785,8 @@
     wrap('setBroker', renderSX);
     W.mfcOrders = { open: open, parse: moParse, reconcile: moReconcile, apply: moApply, render: renderSX, _normName: normName };
     if (stocks().length) { renderSX(); kiteReturn(); }
+    // v1.2.1 ONE_COUNT backstop: the insight layer re-counts once more after the orders card has drawn
+    try { if (W.mfcInsight && typeof W.mfcInsight.refresh === 'function') W.mfcInsight.refresh('ticks'); } catch (e) {}
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot); else boot();
   // printing prints the whole orders view, as before the fold

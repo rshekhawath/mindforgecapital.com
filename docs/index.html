@@ -844,10 +844,11 @@ html[data-theme="dark"] .hv-tab.active {
    card in an orphan row. minmax(0,…) still lets them shrink on phones. */
 @media (max-width: 900px)  {
   .strat-grid { grid-template-columns: minmax(0, 460px); justify-content: center; }
-  /* V44.5: one column reads top to bottom, so the order is lowest fall first. Desktop keeps its three across. */
-  .strat-grid > .strat-card:nth-child(1) { order: 3; }
-  .strat-grid > .strat-card:nth-child(2) { order: 2; }
-  .strat-grid > .strat-card:nth-child(3) { order: 1; }
+  /* V44.5: one column reads top to bottom, so the order is lowest fall first. Desktop keeps its three across.
+     v1.2.1 CARDS_ORDER: the markup is in that order now; these rules serve only 'v120', v1.2.0's order. */
+  html[data-cards-order="v120"] .strat-grid > .strat-card:nth-child(1) { order: 3; }
+  html[data-cards-order="v120"] .strat-grid > .strat-card:nth-child(2) { order: 2; }
+  html[data-cards-order="v120"] .strat-grid > .strat-card:nth-child(3) { order: 1; }
 }
 
 .strat-card {
@@ -3976,6 +3977,26 @@ main details:not(.faq-item) > summary > span{ text-wrap:balance; }
   var FIT_ROLES = false;        // "Built to be the base / to sit on the base / a small slice" (.fit-roles)
   var FAQ_FOLD = true;          // the FAQ groups fold, the first one open
   var NOTREADY_LEAN = true;     // "Not ready yet?": the e-mail form alone, without the two tiles that repeat #doors
+  // v1.2.1 — the career-first newbie (markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md). One switch each.
+  // The markup carries v1.2.1's words; for a switch that is off, mf-v121-home-js puts v1.2.0's back, so every one
+  // off gives v1.2.0's page.
+  var HERO_PLAIN = true;          // the hero's sentence and card in plain words, and a one-line backtest footnote under the card
+  var SAMPLE_FIRST = true;        // the hero's sample button opens month one of the sample (dashboard.html?demo=first)
+  var NOTWHAT_UP = true;          // "What this is not" right under the hero card, in plainer words; off = after the plain rules
+  var NO_COMMISSION_LINE = false; // Q3, off until the owner answers: "The only money we take is the flat fee. No commissions…"
+  var FEE_SIMPLE = true;          // the fee section opens on one year's fee in rupees at an amount you pick (#fee-yr); the rest folds
+  var FUND_MAP_FOLD = true;       // the 187-fund map folds inside the fee section, drawn when first opened
+  var QUANT_STEPS = true;         // "How the list is made": Score, Pick, Repeat in place of the paragraph
+  var RULES_V2 = true;            // six plain rules behind every list, each with what we do because of it
+  var STEPS_PLAIN = true;         // "Get started": the three steps in plainer words
+  var CARDS_ORDER = 'calm';       // the plan cards: 'calm' = MultiAsset, LargeMidcap, SmallMicro on every screen; 'v120' = v1.2.0's order
+  var CARD_CTA = 'choose';        // 'choose' = "Choose this plan" is each card's filled button; 'v120' = "Learn more" is
+  var CARDS_PLAIN = true;         // the cards: "after tax, before our fee", "Matches the model closely from", the 1-month note
+  var FIT_PLAIN = true;           // "the yearly return" for "the CAGR"; the hero chart's period line
+  var PROOF_ONE = true;           // one count for the record: every month's list published, none revised
+  var NOTREADY_PLAIN = true;      // "Not ready yet?": one plain e-mail a month
+  var GLOSSARY = true;            // backtest, after tax, TRI, demat, ETF and the rest explain themselves on a tap (assets/mfc-gloss.js)
+  var TEAM_TIGHT = false;         // Q2, off until the owner answers: the shorter bio
   var R = document.documentElement;
   R.setAttribute('data-perf-hero', PERF_HERO ? 'on' : 'off');
   R.setAttribute('data-perf-cards', PERF_CARDS ? 'on' : 'off');
@@ -4012,6 +4033,23 @@ main details:not(.faq-item) > summary > span{ text-wrap:balance; }
   R.setAttribute('data-fit-roles', FIT_ROLES ? 'on' : 'off');
   R.setAttribute('data-faq-fold', FAQ_FOLD ? 'on' : 'off');
   R.setAttribute('data-notready-lean', NOTREADY_LEAN ? 'on' : 'off');
+  R.setAttribute('data-hero-plain', HERO_PLAIN ? 'on' : 'off');
+  R.setAttribute('data-sample-first', SAMPLE_FIRST ? 'on' : 'off');
+  R.setAttribute('data-notwhat-up', NOTWHAT_UP ? 'on' : 'off');
+  R.setAttribute('data-no-commission', NO_COMMISSION_LINE ? 'on' : 'off');
+  R.setAttribute('data-fee-simple', FEE_SIMPLE ? 'on' : 'off');
+  R.setAttribute('data-fund-map-fold', FUND_MAP_FOLD ? 'on' : 'off');
+  R.setAttribute('data-quant-steps', QUANT_STEPS ? 'on' : 'off');
+  R.setAttribute('data-rules-v2', RULES_V2 ? 'on' : 'off');
+  R.setAttribute('data-steps-plain', STEPS_PLAIN ? 'on' : 'off');
+  R.setAttribute('data-cards-order', CARDS_ORDER === 'v120' ? 'v120' : 'calm');
+  R.setAttribute('data-card-cta', CARD_CTA === 'v120' ? 'v120' : 'choose');
+  R.setAttribute('data-cards-plain', CARDS_PLAIN ? 'on' : 'off');
+  R.setAttribute('data-fit-plain', FIT_PLAIN ? 'on' : 'off');
+  R.setAttribute('data-proof-one', PROOF_ONE ? 'on' : 'off');
+  R.setAttribute('data-notready-plain', NOTREADY_PLAIN ? 'on' : 'off');
+  R.setAttribute('data-glossary', GLOSSARY ? 'on' : 'off');
+  R.setAttribute('data-team-tight', TEAM_TIGHT ? 'on' : 'off');
   var MOVED = { '#your-month': 'how-it-works/', '#how': 'methodology/', '#how-built': 'methodology/', '#vproof-h': 'track-record/' };
   try { var to = MOVED[location.hash]; if (to) location.replace(to); if (location.hash === '#already' && !ALREADY) location.replace('#doors'); if (location.hash === '#free-tools' && !FREE_BAND) location.replace('#strategies'); } catch (e) {}
 })();</script>
@@ -4740,6 +4778,110 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
 /* v1.0.5 — the five rules' links were 17px tall on touch screens (iPad and phones); a 44px pad, no layout change */
 @media (hover:none) and (pointer:coarse){ .pr-list a{ position:relative; } .pr-list a::after{ content:""; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); } }
 </style>
+<!-- v1.2.1 — the career-first newbie (markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md, section 7.1). One
+     switch each, in mf-v423-flags. A rule that hides v1.2.1's markup keys on its switch being "off", and one that hides
+     v1.2.0's keys on it not being "off", so a reader without scripts gets v1.2.1. The two switches that wait on the
+     owner (NO_COMMISSION_LINE, TEAM_TIGHT) keep their words in <template>s, so nothing unapproved is ever rendered. -->
+<style id="mf-v121-home">
+/* GLOSSARY: a term that explains itself (assets/mfc-gloss.js). Same font, a dotted underline, nothing shifts; a 44px
+   pad on touch. "html button.gl" outranks the phone rule that makes every button a 44px inline-flex box. */
+html button.gl{ position:relative; display:inline; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:none;
+  box-shadow:none; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; line-height:inherit;
+  text-align:inherit; vertical-align:baseline; text-decoration:underline dotted; text-decoration-thickness:1px;
+  text-underline-offset:3px; cursor:help; -webkit-tap-highlight-color:transparent; }
+@media (pointer:coarse){ html button.gl::after{ content:''; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); } }
+html button.gl:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; border-radius:3px; }
+/* HERO_PLAIN: the footnote that says what a backtest is */
+html[data-hero-plain="off"] .hvf-bt{ display:none; }
+.hvf-bt b{ color:var(--text2); font-weight:700; }
+/* PROOF_ONE: two words where a count was */
+.proof-one .proof-num{ white-space:nowrap; }
+/* QUANT_STEPS: the league table as three steps */
+html[data-quant-steps="off"] #qs{ display:none; }
+html:not([data-quant-steps="off"]) #how-it-chooses p.pm-desc{ display:none; }
+.qs{ margin:0 0 18px; max-width:980px; }
+.qs-lead{ margin:0 0 14px; font-size:17px; font-weight:650; line-height:1.5; color:var(--white); }
+.qs-steps{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+.qs-steps li{ position:relative; padding:14px 16px 14px 52px; border-radius:14px; background:var(--ink2); border:0.5px solid var(--border);
+  font-size:14.5px; line-height:1.6; color:var(--text2); }
+.qs-steps b{ color:var(--white); font-weight:750; }
+.qs-n{ position:absolute; left:15px; top:14px; width:24px; height:24px; border-radius:50%; display:grid; place-items:center;
+  font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; color:#fff; background:#1a50d8; }
+.qs-foot{ margin:12px 0 0; font-size:13.5px; line-height:1.65; color:var(--text3); max-width:80ch; }
+@media (min-width:768px){ .qs-steps{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; } .qs-steps li{ padding:16px 18px 16px 54px; } }
+/* CARD_CTA = 'choose': "Choose this plan" is each card's filled button and "Learn more" its quiet link. Both keep their
+   hrefs and their place; both are 44px tall. */
+html[data-card-cta="choose"] a.strat-pick{ display:flex; align-items:center; justify-content:center; min-height:44px; margin-top:8px;
+  padding:11px; border-radius:var(--r-sm,10px); font-size:14px; font-weight:650; color:#fff; text-decoration:none;
+  background:linear-gradient(135deg,var(--accent) 0%,#2563eb 100%);
+  transition:background .25s ease, box-shadow .2s ease, transform .2s ease; }
+html[data-card-cta="choose"] a.strat-pick:hover{ color:#fff; background:linear-gradient(135deg,#2a5ef5 0%,#1e40af 100%);
+  box-shadow:0 14px 28px -10px rgba(26,80,216,.55); transform:translateY(-1px); }
+html[data-theme="dark"][data-card-cta="choose"] a.strat-pick{ background:linear-gradient(135deg,var(--accent) 0%,#3b6ae3 100%); }
+html[data-card-cta="choose"] a.strat-cta.cta-filled{ background:none; background-image:none; box-shadow:none; transform:none;
+  color:var(--ink-link,#0a5de3); font-size:13px; font-weight:700; padding:7px 10px; border:0; }
+html[data-card-cta="choose"] a.strat-cta.cta-filled:hover{ background:rgba(37,99,235,.07); background-image:none; color:var(--accent2);
+  box-shadow:none; transform:none; }
+html[data-card-cta="choose"] a.strat-cta.cta-filled::after{ display:none; }
+html[data-theme="dark"][data-card-cta="choose"] a.strat-cta.cta-filled{ color:#9dbcff; }
+@media (prefers-reduced-motion: reduce){ html[data-card-cta="choose"] a.strat-pick{ transition:none; } html[data-card-cta="choose"] a.strat-pick:hover{ transform:none; } }
+/* FEE_SIMPLE: the intro, then one year's fee in rupees at an amount you pick; everything else folds */
+html[data-fee-simple="off"] .fd-desc-v121{ display:none; }
+html:not([data-fee-simple="off"]) #fee-drag p.fd-desc-v120{ display:none; }
+.fyr{ max-width:760px; margin:4px 0 6px; }
+.fyr-amt{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 16px; }
+.fyr-k{ font-size:13px; font-weight:750; color:var(--text2); margin-right:2px; }
+.fyr-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.fyr-chip{ font:inherit; font-size:13.5px; font-weight:650; min-height:44px; padding:0 15px; border-radius:999px; cursor:pointer;
+  color:var(--accent2); background:rgba(37,99,235,.07); border:1px solid rgba(37,99,235,.22); font-variant-numeric:tabular-nums;
+  transition:background .2s, border-color .2s, color .2s; }
+.fyr-chip:hover{ background:rgba(37,99,235,.13); border-color:var(--accent2); }
+.fyr-chip:focus-visible{ outline:2px solid var(--accent3); outline-offset:2px; }
+.fyr-chip[aria-pressed="true"]{ color:#fff; background:#1a50d8; border-color:#1a50d8; }
+html[data-theme="dark"] .fyr-chip[aria-pressed="true"]{ background:#2f5fe0; border-color:#2f5fe0; }
+/* an unpressed chip's label: #2563eb on the chip's own tint measured 4.31:1 in pixels (light theme), under the 4.5 a
+   13px label needs; #1a50d8 is 5.5:1. The section's older chips (.fd-chip, now in the fold) had the same 4.31. */
+html:not([data-theme="dark"]) .fyr-chip[aria-pressed="false"],
+html:not([data-theme="dark"]) .fd-chip[aria-pressed="false"]{ color:#1a50d8; }
+.fyr-bars{ list-style:none; margin:0; padding:16px 16px 14px; display:grid; gap:12px; border-radius:16px; background:var(--ink2);
+  border:0.5px solid var(--border); }
+.fyr-r{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; gap:4px 12px; }
+.fyr-l{ font-size:14px; font-weight:600; color:var(--text); }
+.fyr-v{ font-size:14px; font-weight:800; color:var(--white); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.fyr-t{ grid-column:1 / -1; display:block; height:10px; border-radius:999px; background:rgba(100,116,139,.14); overflow:hidden; }
+.fyr-bar{ display:block; height:100%; width:0; min-width:0; border-radius:999px; background:#64748b;
+  transition:width .9s cubic-bezier(.22,1,.36,1); }
+.fyr.is-in .fyr-bar{ width:var(--w,0%); }
+.fyr-r.is-flat .fyr-bar{ background:var(--accent,#1a50d8); }
+.fyr-r.is-flat .fyr-l{ color:var(--white); }
+html[data-theme="dark"] .fyr-bar{ background:#94a3b8; }
+html[data-theme="dark"] .fyr-r.is-flat .fyr-bar{ background:#5b8cff; }
+html[data-theme="dark"] .fyr-t{ background:rgba(148,163,184,.16); }
+.fyr-say{ margin:14px 0 0; font-size:15.5px; line-height:1.7; color:var(--text2); }
+.fyr-ten, .fyr-chg{ margin:10px 0 0; font-size:14px; line-height:1.7; color:var(--text2); }
+.fyr-chg{ color:var(--text3); font-size:13.5px; }
+@media (prefers-reduced-motion: reduce){ .fyr-bar, .fyr-chip{ transition:none; } }
+@media print{ .fyr-bar, .fyr-t{ -webkit-print-color-adjust:exact; print-color-adjust:exact; } .fyr .fyr-bar{ width:var(--w,0%); } }
+/* the two folds: a summary in two lines, so it is a rounded box rather than a pill */
+.tl-more.fyr-fold{ margin-top:16px; }
+.tl-more.fyr-fold > summary{ display:flex; width:100%; max-width:760px; justify-content:space-between; border-radius:14px; padding:12px 18px; text-align:left; }
+.tl-more.fyr-fold > summary > span{ display:block; color:var(--white); font-weight:700; font-size:15px; line-height:1.35; }
+.tl-more.fyr-fold > summary small{ display:block; margin-top:3px; font-size:12.5px; font-weight:500; line-height:1.45; color:var(--text3); }
+.tl-more.fyr-fold[open] > summary{ margin-bottom:18px; }
+.tl-more.fmap-fold + .tl-more.fyr-fold{ margin-top:10px; }
+/* the fund map, folded inside the fee section: its own section's padding, label and heading stand down (the summary
+   says what it is), and its chips still run to the screen edge on a phone */
+.fmap-fold > #fund-map{ padding:0; }
+.fmap-fold > #fund-map > .container{ padding:0; max-width:none; }
+.fmap-fold > #fund-map .section-label, .fmap-fold > #fund-map #fmap-h{ display:none; }
+/* one full fee explanation: the plan cards' fee fold and "Where this fits" point to it */
+html[data-fee-simple="off"] .fs-ptr{ display:none; }
+html:not([data-fee-simple="off"]) #fee-more > :not(summary):not(.fs-ptr),
+html:not([data-fee-simple="off"]) #fit-more > :not(summary):not(.fs-ptr){ display:none !important; }
+.fs-ptr{ margin:4px 0 0; font-size:14px; line-height:1.7; color:var(--text2); max-width:70ch; }
+.fs-ptr a{ color:var(--ink-link,#0951c6); font-weight:700; white-space:nowrap; text-decoration:underline; text-underline-offset:2px; }
+html[data-theme="dark"] .fs-ptr a{ color:#9dbcff; }
+</style>
 </head>
 <body>
 <script>try{if(sessionStorage.getItem('mfc-offer-dismissed')==='1')document.documentElement.classList.add('mfc-offer-off')}catch(e){}</script>
@@ -4805,7 +4947,8 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
              V45.3 — prices now Rs 499 / Rs 999: 0.60% of LargeMidcap's Rs 10 lakh and 0.80% of SmallMicro's Rs 15 lakh,
              about a regular-plan index fund's fee; the headline is the owner's and stands. -->
         <h1>A quant-researched stock portfolio built to outperform active mutual funds, <em>for a passive fund&rsquo;s fee</em>.</h1>
-        <p class="hero-desc">On the 1st, a SEBI-registered Research Analyst&rsquo;s rules publish fifteen Indian companies and how much of each to buy. You place the orders in your own demat &mdash; about ten minutes &mdash; and get back to work. We never hold your money.</p>
+        <!-- v1.2.1 — HERO_PLAIN: the same promise without the shorthand ("the rules publish", "your own demat") -->
+        <p class="hero-desc">On the 1st of every month, a SEBI-registered Research Analyst publishes fifteen Indian companies picked by tested rules, and how much of each to buy. You place the orders in your own <button type="button" class="gl" data-gl="demat" aria-haspopup="dialog" aria-expanded="false">demat account</button> in about ten minutes, then get back to work. We never hold your money.</p>
         <div class="hero-actions">
           <!-- V41.2 — C1. "Get Started" opened the paid form (0%, "1 month" preselected,
                a phone field) for a reader this page tells to start free. It now opens
@@ -4818,7 +4961,7 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
                in #free-tools. 'free-book' brings back the V41.2 button. -->
           <a href="signup.html" class="btn-primary hero-cta-m1">Start month one free →</a>
           <a href="signup.html?strategy=multiasset" class="btn-primary hero-cta-free">Try the routine free →</a>
-          <a href="dashboard.html?demo=1" class="btn-ghost">See the member dashboard (sample)&nbsp;→</a>
+          <a href="dashboard.html?demo=first" class="btn-ghost hero-sample">Walk through a sample month&nbsp;→</a>
           <a href="start/" class="hero-new">New to investing? Start here&nbsp;→</a>
         </div>
         <ul class="hero-benefits" aria-label="Why MindForge in three points">
@@ -4877,8 +5020,8 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
             <caption class="sr-only">Each MindForge portfolio: its backtested return a year, after tax and its fee, beside the best of the three funds we compare in its category (for MultiAsset, beside the Nifty 50 total return index), over the same months, after tax</caption>
             <thead><tr>
               <th scope="col">Portfolio<small>fund type, months</small></th>
-              <th scope="col">MindForge<small>a year, after tax and our fee (backtest)</small></th>
-              <th scope="col">Best of three funds<small>in its category (MultiAsset: its index), a year, real, after tax</small></th>
+              <th scope="col">MindForge<small>a year, <button type="button" class="gl" data-gl="aftertax" aria-haspopup="dialog" aria-expanded="false">after tax</button> and our fee (<button type="button" class="gl" data-gl="backtest" aria-haspopup="dialog" aria-expanded="false">backtest</button>)</small></th>
+              <th scope="col">Best of three funds<small class="hvf-colnote">in its category, a year, actual, after tax (MultiAsset: its <button type="button" class="gl" data-gl="index" aria-haspopup="dialog" aria-expanded="false">index</button>)</small></th>
             </tr></thead>
             <tbody>
               <tr data-hvf="lm">
@@ -4894,12 +5037,14 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
               <tr data-hvf="ma" data-hvf-vs="index">
                 <th scope="row">MultiAsset<small class="hvf-type">Multi asset</small><small><!--MFPEER:ma:span-->Mar&nbsp;2023 → Nov&nbsp;2026<!--/MFPEER--></small></th>
                 <td><b class="hvf-us"><!--MFSTAT:ma:cagr_posttax-->12.0%<!--/MFSTAT--></b><span class="hvn-i">free, no fee</span><span class="hvn-gap hvf-gap" data-hvf-gap></span></td>
-                <td><b class="hvf-fund"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></b><span class="hvn-i">Nifty&nbsp;50 TRI, held</span></td>
+                <td><b class="hvf-fund"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></b><span class="hvn-i hvf-ma-ix">Nifty&nbsp;50 with dividends, held</span></td>
               </tr>
             </tbody>
           </table>
           <p class="hvn-note hvf-live" data-hvf-live hidden></p>
           <p class="hvn-ver">LargeMidcap&nbsp;250 and SmallMicro&nbsp;500 also trade in their own Zerodha accounts. <a href="track-record/#vproof-h">See the two accounts&nbsp;&rarr;</a></p>
+          <!-- v1.2.1 — HERO_PLAIN: what "backtest" means, where the word first carries a number -->
+          <p class="hvn-note hvf-bt"><b>Backtest:</b> our rules run on past prices, as if they had been followed then. A test, not a promise. Fund figures are what the funds actually returned.</p>
         </div>
         <div class="hvp" role="group" aria-label="What a member's dashboard shows on the 1st (placeholder stocks)">
           <div class="hvp-head"><span class="hvp-k">On the 1st, on your dashboard</span><span class="hvp-tag">Placeholder stocks</span></div>
@@ -5008,9 +5153,119 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
           </div>
           <div class="hv-foot">
             <span class="hv-alpha" id="hv-alpha"><!--MFSTAT:lm:alpha_posttax-->+8.17%<!--/MFSTAT--> annual alpha&nbsp;· backtest, after&nbsp;tax</span>
-            <span class="hv-period" id="hv-period">2021–2026&nbsp;· Backtest, compounded at the CAGR</span>
+            <span class="hv-period" id="hv-period">2021–2026&nbsp;· Backtest, at its average yearly return</span>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- v1.2.1 — NOTWHAT_UP: "What this is not" moved here in the markup, right under the hero card (it sat at screen 8.7
+     on a phone). Off: mf-v450-rules-js puts it back after the plain rules, where v1.2.0 had it. -->
+<!-- V45.0 — the styles of "What this is not" travel with it, so they are parsed before it paints -->
+<style>
+.notwhat{ padding:34px 0 6px; }
+/* V39.0 — THE SECOND TRACK WAS `auto` AND IT ATE THE CARD. `auto` sizes to
+   MAX-content, and .notwhat-vs ends in a two-sentence footnote whose max-content
+   is about 770px — so the sidebar claimed 768px at every width from 901 up and
+   the main column, the actual message, was left 111px. Measured at 901 / 960 /
+   1024: five pills stacked into a vertical list 219px tall, "WHAT THIS IS NOT"
+   broken across two lines, the sentence set 3 words to a line, and a ~180px void
+   under the sidebar. The first track needs minmax(0,1fr) rather than 1fr for the
+   same family of reason — a bare 1fr floors at min-content and cannot give way.
+   Bounded both: the sidebar gets a range it cannot exceed, the message gets the
+   rest. Checked at 901 (the breakpoint edge), 960, 1024, 1100, 1200 and 1440. */
+.notwhat-card{ background:var(--ink2); border:1px solid var(--border); border-radius:16px;
+  padding:22px 24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(236px,320px);
+  gap:20px 32px; align-items:center; }
+.notwhat-k{ font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text3); margin-bottom:9px; }
+.notwhat-pills{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:11px; }
+.notwhat-pill{ font-size:12.5px; font-weight:700; color:var(--text2);
+  background:rgba(220,38,38,.06); border:1px solid rgba(220,38,38,.18); border-radius:999px; padding:6px 12px;
+  display:inline-flex; align-items:center; gap:6px; line-height:1.2; }
+html[data-theme="dark"] .notwhat-pill{ background:rgba(248,113,113,.10); border-color:rgba(248,113,113,.24); }
+.notwhat-pill i{ font-style:normal; color:var(--ink-neg,#c92020); font-weight:800; font-size:13px; }
+html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
+.notwhat-p{ font-size:13.5px; color:var(--text2); line-height:1.75; margin:0; max-width:70ch; }
+.notwhat-p b{ color:var(--white); font-weight:700; }
+/* V39.5 — the employer-rules pointer reads as a link, in the same ink as "See both" beside it */
+.notwhat-p a{ color:var(--accent2); font-weight:700; text-decoration:underline; text-underline-offset:2px; }
+.notwhat-vs{ border-left:1px solid var(--border); padding-left:32px; min-width:236px; }
+.notwhat-vs .nv-k{ font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text3); margin-bottom:10px; }
+.notwhat-vs .nv-row{ display:flex; align-items:baseline; justify-content:space-between; gap:14px;
+  font-variant-numeric:tabular-nums; margin-bottom:7px; }
+.notwhat-vs .nv-nm{ font-size:12px; color:var(--text2); }
+.notwhat-vs .nv-n{ font-size:17px; font-weight:800; color:var(--data-strong); }
+.notwhat-vs .nv-row.is-fund .nv-n{ font-size:15px; color:var(--text3); font-weight:700; }
+.notwhat-vs a{ font-size:12px; font-weight:700; color:var(--accent2); text-decoration:none;
+  display:inline-block; margin-top:7px; }
+.notwhat-vs a:hover{ text-decoration:underline; }
+/* V39.0 — this is a standalone call-to-action on its own line, not a link inside
+   a sentence, so the WCAG 2.5.8 inline exemption does not cover it. Measured
+   38px tall on a 390px phone. The pad goes on the link's own box rather than a
+   min-height, which would square a text link and push the footnote below it. */
+@media (hover:none) and (pointer:coarse){
+  .notwhat-vs a{ padding:12px 0; margin-top:0; }
+}
+.notwhat-vs .nv-f{ font-size:10.5px; color:var(--text3); line-height:1.6; margin:8px 0 0; }
+/* V40.1 — the after-fee figure under our row: same ink as the footnote, one step larger */
+.notwhat-vs .nv-sub{ font-size:11px; color:var(--text3); line-height:1.5; margin:-3px 0 8px;
+  font-variant-numeric:tabular-nums; }
+.notwhat-vs .nv-sub b{ color:var(--text2); font-weight:700; }
+@media (max-width:900px){
+  .notwhat-card{ grid-template-columns:1fr; gap:18px; }
+  .notwhat-vs{ border-left:none; border-top:1px solid var(--border); padding-left:0; padding-top:18px; min-width:0; }
+}
+@media (max-width:768px){ .notwhat{ padding:26px 0 4px; } .notwhat-card{ padding:18px 16px; } }
+</style>
+<section class="notwhat" aria-labelledby="notwhat-h">
+  <div class="container">
+    <div class="notwhat-card fade-up">
+      <div>
+        <div class="notwhat-k" id="notwhat-h">What this is not</div>
+        <div class="notwhat-pills">
+          <span class="notwhat-pill"><i>✕</i>No leverage</span>
+          <span class="notwhat-pill" title="No futures or options"><i>✕</i>No F&amp;O</span>
+          <span class="notwhat-pill"><i>✕</i>No intraday</span>
+          <span class="notwhat-pill"><i>✕</i>No margin</span>
+          <span class="notwhat-pill"><i>✕</i>No tips</span>
+          <span class="notwhat-pill"><i>✕</i>No daily alerts</span>
+        </div>
+        <!-- v1.2.1 — NOTWHAT_UP: plainer words ("delivery equity", "held in your own demat"); v1.2.0's are in mf-v121-home-js -->
+        <p class="notwhat-p">Shares and <button type="button" class="gl" data-gl="etf" aria-haspopup="dialog" aria-expanded="false">ETFs</button> you buy with your own money and keep in your own demat account. No tips
+        group, no 9:20&nbsp;am messages, no borrowed money: <b>you can lose what you put in, never more</b>.
+        <!-- V42.3 — the rest of this paragraph (the backtest window, the months below a previous high, the
+             horizon) moved word for word to /risk/, which this sentence now links. -->
+        <a href="risk/">What can go wrong, and how badly&nbsp;&rarr;</a>
+        Work under an employee trading code? <a href="#faq-employer">Here is how the dashboard respects it&nbsp;&rarr;</a></p>
+        <!-- v1.2.1 — NO_COMMISSION_LINE (Q3, off until the owner confirms there is no referral or affiliate income): kept in a
+             template, so an unconfirmed claim is never rendered; mf-v121-home-js puts it in place when the switch is on -->
+        <template id="notwhat-nc-t"><p class="notwhat-p notwhat-nc">The only money we take is the flat fee. No commissions, and no product to sell you.</p></template>
+      </div>
+      <div class="notwhat-vs">
+        <div class="nv-k">And the reason people leave funds</div>
+        <!-- V40.1 — A1. Both sides over the SAME months. The fund figure used to be
+             a typed "5-year trailing" return from ~Jul 2026 (IP config PEER_FUNDS),
+             i.e. different months from the backtest beside it; it is now measured
+             from AMFI NAVs over the backtest's own window by runner/peer_window.py
+             (MFPEER). The after-fee line says what the reader keeps after OUR fee,
+             at the capital the tax arithmetic assumes. -->
+        <div class="nv-row">
+          <span class="nv-nm">MindForge LargeMidcap&nbsp;250</span>
+          <span class="nv-n"><!--MFSTAT:lm:cagr_posttax-->19.3%<!--/MFSTAT--></span>
+        </div>
+        <p class="nv-sub">after our fee as well, at <!--MFPEER:lm:capital-->₹10,00,000<!--/MFPEER-->: <b><!--MFSTAT:lm:cagr_posttax_postfee-->18.9%<!--/MFSTAT--></b></p>
+        <div class="nv-row is-fund">
+          <span class="nv-nm"><!--MFPEER:lm:best_name-->Motilal Oswal Large &amp; Midcap<!--/MFPEER--></span>
+          <span class="nv-n"><!--MFPEER:lm:best_post-->16.6%<!--/MFPEER--></span>
+        </div>
+        <a href="strategies.html#compare">See both, and every other fund →</a>
+        <p class="nv-f">Both over the same <!--MFPEER:lm:months-->62<!--/MFPEER--> months, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->.
+        Ours is a <b>backtest</b>, after 20% short-term tax. The fund's is its real Direct Plan
+        return, measured from AMFI's published NAVs, after 12.5% LTCG. Not a recommendation of any fund.</p>
       </div>
     </div>
   </div>
@@ -5111,7 +5366,7 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
     <figure class="fmap-fig" id="fmap-fig">
       <div class="fmap-plot" id="fmap-plot" aria-hidden="true"></div>
       <div class="fmap-read" id="fmap-read" aria-live="polite"><p class="fmap-hint">Tap any dot to see the fund, and use its fee in the calculator below.</p></div>
-      <figcaption class="fmap-cap">Funds: direct plans, five-year return a year before tax, and expense ratio, from AMFI NAVs, <span data-fmap-asof>Nov 2026</span>.<span class="fm-v-dots"> Ours: backtests, not live trading, after 20% tax on every gain booked and our fee at the recommended amount, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->.</span><span class="fm-v-fee"> Ours: the listed monthly fee for a year, over the amount each portfolio is built for.</span></figcaption>
+      <figcaption class="fmap-cap">Funds: direct plans, five-year return a year before tax, and <button type="button" class="gl" data-gl="expense" aria-haspopup="dialog" aria-expanded="false">expense ratio</button>, from AMFI NAVs, <span data-fmap-asof>Nov 2026</span>.<span class="fm-v-dots"> Ours: backtests, not live trading, after 20% tax on every gain booked and our fee at the recommended amount, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->.</span><span class="fm-v-fee"> Ours: the listed monthly fee for a year, over the amount each portfolio is built for.</span></figcaption>
       <table class="sr-only" id="fmap-table"><caption>Active funds and the two MindForge stock portfolios: yearly fee and five-year return</caption></table>
     </figure>
     <p class="fmap-sum" id="fmap-sum">The cheapest of the 187 funds charges 0.43%; the median direct plan, 0.94%. Our fees: LargeMidcap&nbsp;250 0.60% a year at ₹10 lakh and SmallMicro&nbsp;500 0.80% a year at ₹15 lakh, before trading charges, which the next section counts.</p>
@@ -5121,11 +5376,26 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
 
 <section class="feedrag" id="fee-drag" aria-labelledby="fd-h">
   <div class="container">
-    <div class="section-label">The fee that grows with you</div>
+    <div class="section-label" id="fd-label">What you pay, in rupees</div>
     <!-- V44.8 — the heading named 1% while the figures below open on 2% (the calculator twin's default,
          which the twin test holds). It now names both, so the first figures match it. -->
     <h2 class="fd-h2" id="fd-h">A 1% or 2% fee sounds small. Over ten years, it isn&rsquo;t.</h2>
-    <p class="fd-desc">A fund&rsquo;s expense ratio is a share of everything you hold, taken every year in good years and bad, so it grows as fast as your savings do. <span class="fd-desc-chart">Our fee is a fixed number of rupees. Pick your fund, your amount and the years: the table counts every cost we know of, and the chart runs both at the same return.</span><span class="fd-desc-bars">Our fee is a fixed number of rupees. Choose your amount and your fund&rsquo;s fee to see the difference over the same years and the same return.</span></p>
+    <p class="fd-desc fd-desc-v120">A fund&rsquo;s expense ratio is a share of everything you hold, taken every year in good years and bad, so it grows as fast as your savings do. <span class="fd-desc-chart">Our fee is a fixed number of rupees. Pick your fund, your amount and the years: the table counts every cost we know of, and the chart runs both at the same return.</span><span class="fd-desc-bars">Our fee is a fixed number of rupees. Choose your amount and your fund&rsquo;s fee to see the difference over the same years and the same return.</span></p>
+    <!-- v1.2.1 — FEE_SIMPLE (mf-v423-flags; markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md 6.3, 7.1.2).
+         The section opens on one year's fee in rupees at an amount the reader picks: two funds' percentage fees against
+         our two flat fees, as bars with the figures printed, and a sentence that says where a flat fee costs MORE (the
+         honesty rule). Every figure is machine-made: the flat fees from STRAT_MONTHLY, the fund fees and the ten-year
+         figure from window.mfcFeeCalc, the trading charges from the MFTURN markers in #fd-chg. Painted by mf-v121-fee-js;
+         hidden until then, so a reader without scripts gets the intro, ending at "a fixed amount in rupees.", and the
+         two folds below. With the switch off, the intro above shows instead of this one and #fee-yr never paints. -->
+    <p class="fd-desc fd-desc-v121">A fund takes its fee as a share of everything you hold, every year, in good years and bad, so the fee grows as your money grows. Ours is a fixed amount in rupees<span id="fyr-prices">.</span></p>
+    <div class="fyr" id="fee-yr" hidden>
+      <div class="fyr-amt" role="group" aria-labelledby="fyr-k"><span class="fyr-k" id="fyr-k">Your amount:</span><span class="fyr-chips" id="fyr-chips"></span></div>
+      <ul class="fyr-bars" id="fyr-bars"></ul>
+      <p class="fyr-say" id="fyr-say" aria-live="polite"></p>
+      <p class="fyr-ten" id="fyr-ten"></p>
+      <p class="fyr-chg" id="fyr-chg"></p>
+    </div>
     <!-- V45.2 — the controls a reader can drive: their own fund (the 187 active funds in assets/active-funds.json,
          filled by mf-v452-funds-js) or a typical fee, an amount slider over a fixed ladder, a years slider, and a
          line that turns the percentage into this month's rupees. Every figure still goes through window.mfcFeeCalc;
@@ -5279,6 +5549,7 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
 (function () {
   var R = document.documentElement;
   if (R.getAttribute('data-fee-fold') !== 'on') return;
+  if (R.getAttribute('data-fee-simple') === 'on') return;   // v1.2.1: mf-v121-feefold-js builds #fee-full instead
   var box = document.getElementById('fee-drag'), an = document.getElementById('feeAnchor'), chart = document.getElementById('fd-chart');
   if (!box || !an || !chart || document.getElementById('fee-full')) return;
   var det = document.createElement('details');
@@ -5287,6 +5558,164 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
   chart.parentNode.insertBefore(det, chart.nextSibling);
   ['.fa-head', '.fa-figs', '#fa-scale', '#fa-scaleN', '#fa-be', '#fa-counter', '.fa-foot'].forEach(function (q) { var e = an.querySelector(q); if (e) det.appendChild(e); });
   ['.fd-tax', '#fd-allin-line'].forEach(function (q) { var e = box.querySelector(q); if (e) det.appendChild(e); });
+})();
+</script>
+
+<!-- v1.2.1 — FEE_SIMPLE and FUND_MAP_FOLD (mf-v423-flags): the two folds under the one-year fee (#fee-yr). Run while
+     the page is parsed, like mf-v104-feefold-js above (which stands down while FEE_SIMPLE is on, since #fee-full is
+     built here), so nothing jumps. Every element keeps its id, so mf-v447-feedrag-js, mf-v450-fee-js and
+     mf-v452-funds-js still find them.
+       Fold 1, "Compare with your own fund": the fund map (#fund-map), moved here from its own section.
+       Fold 2, #fee-full, "See it over ten years": the controls, this month's line, the ledger, the chart and its
+       trading-charges toggle, then the arithmetic v1.0.4 folded under the chart, in v1.0.4's order.
+     Both charts measure their width when drawn and fall back to 600px inside a closed fold, so opening a fold fires
+     'mfc:relayout' and each redraws at its real width. With FEE_SIMPLE off and FUND_MAP_FOLD on, the map folds in
+     under the v1.2.0 intro instead. -->
+<script id="mf-v121-feefold-js">
+(function () {
+  var D = document, R = D.documentElement;
+  var box = D.getElementById('fee-drag');
+  if (!box || R.getAttribute('data-fee-drag') === 'off') return;
+  var simple = R.getAttribute('data-fee-simple') === 'on';
+  var anchor = simple ? D.getElementById('fee-yr') : box.querySelector('p.fd-desc-v120');
+  if (!anchor) return;
+  function head(t, s) { return '<summary><span>' + t + ' <small>' + s + '</small></span><i aria-hidden="true"></i></summary>'; }
+  function relayout(det) {
+    det.addEventListener('toggle', function () {
+      if (!det.open) return;
+      try { window.dispatchEvent(new Event('mfc:relayout')); } catch (e) {}
+    });
+  }
+  if (simple && !D.getElementById('fee-full')) {
+    var an = D.getElementById('feeAnchor'), chart = D.getElementById('fd-chart');
+    var det = D.createElement('details');
+    det.className = 'tl-more tl-keep fee-full fyr-fold'; det.id = 'fee-full';
+    det.innerHTML = head('See it over ten years', 'the full table, the chart, and trading charges on or off');
+    anchor.parentNode.insertBefore(det, anchor.nextSibling);
+    // inside the anchor panel the chart comes first, then the arithmetic in v1.0.4's order
+    if (an && chart) ['.fa-head', '.fa-figs', '#fa-scale', '#fa-scaleN', '#fa-be', '#fa-counter', '.fa-foot'].forEach(function (q) {
+      var e = an.querySelector(q); if (e) an.appendChild(e);
+    });
+    ['#fd-ctl', '#fd-month', '#fee-ledger', '#feeAnchor', '.fd-tax', '#fd-allin-line'].forEach(function (q) {
+      var e = box.querySelector(q); if (e) det.appendChild(e);
+    });
+    relayout(det);
+  }
+  var fm = D.getElementById('fund-map');
+  if (fm && R.getAttribute('data-fund-map-fold') === 'on' && R.getAttribute('data-fund-map') !== 'off') {
+    var n = D.querySelector('[data-fmap-n]');   // the count mf-v452-funds-js keeps current; no second typed copy
+    var f1 = D.createElement('details');
+    f1.className = 'tl-more tl-keep fmap-fold fyr-fold'; f1.id = 'fmap-fold';
+    f1.innerHTML = head('Compare with your own fund', '<span data-fmap-n>' + (n ? n.textContent : '') + '</span> active funds, each one dot: its return against its fee');
+    anchor.parentNode.insertBefore(f1, anchor.nextSibling);
+    f1.appendChild(fm);
+    relayout(f1);
+    // inside the fee section, "the next section" is the cost table below it
+    var tw = D.createTreeWalker(fm, NodeFilter.SHOW_TEXT), tn;
+    while ((tn = tw.nextNode())) if (tn.nodeValue.indexOf('the next section counts') > -1) tn.nodeValue = tn.nodeValue.replace('the next section counts', 'the cost table below counts');
+    // "Use this fee in the calculator" scrolls to the calculator, which may be folded: open it first
+    var rd = D.getElementById('fmap-read');
+    if (rd) rd.addEventListener('click', function (e) {
+      var full = D.getElementById('fee-full');
+      if (full && !full.open && e.target.closest && e.target.closest('[data-use]')) full.open = true;
+    }, true);
+  }
+  // a link to anything inside one of these folds opens it
+  function fromHash() {
+    var id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+    var t = id && D.getElementById(id), d = t && t.closest && t.closest('details.fyr-fold');
+    if (d && !d.open) d.open = true;
+  }
+  fromHash();
+  window.addEventListener('hashchange', fromHash);
+})();
+</script>
+
+<!-- v1.2.1 — FEE_SIMPLE: paints #fee-yr and the intro's prices (#fyr-prices). Nothing here is typed. The flat fees are
+     STRAT_MONTHLY x 12; the funds' fees and the ten-year figure are window.mfcFeeCalc (the calculator twin's loop in
+     mf-v348-anchor-js), the arithmetic the chart in "See it over ten years" uses; the trading charges are the MFTURN
+     markers in #fd-chg, quoted at the amount each is measured at (MFSTAT tax_capital, also in #fd-chg). The sentence
+     under the bars picks one of three cases for each paid plan, so wherever a flat fee costs more than a fund's, it
+     says so itself. The bars grow from 0 when the block is first seen (the site's bar idiom) and move to new widths
+     when the amount changes; no motion under reduced motion. Runs once every DOMContentLoaded handler has run, the
+     twin's among them. -->
+<script id="mf-v121-fee-js">
+(function () {
+  var D = document, R = D.documentElement;
+  if (R.getAttribute('data-fee-simple') !== 'on') return;
+  var AMTS = [500000, 1000000, 1500000, 2500000, 5000000], FIRST = 1;   // Rs 5, 10, 15, 25 and 50 lakh; Rs 10 lakh first
+  var NB = '\u00a0';
+  function inr(n) { return '\u20b9' + Math.round(n).toLocaleString('en-IN'); }
+  function lakh(n) { return '\u20b9' + (Math.round(n / 10000) / 10).toLocaleString('en-IN') + NB + 'lakh'; }
+  function lakhNear(n) { return '\u20b9' + Math.max(1, Math.round(n / 100000)).toLocaleString('en-IN') + NB + 'lakh'; }
+  function about(n) { return inr(Math.round(n / 1000) * 1000); }
+  function mark(k) { var e = D.querySelector('#fd-chg [data-k="' + k + '"]'); return e ? e.textContent.trim() : ''; }
+  function gl(term, label) { return R.getAttribute('data-glossary') === 'on' ? '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' : label; }
+
+  function paint() {
+    var M = window.STRAT_MONTHLY, calc = window.mfcFeeCalc, box = D.getElementById('fee-yr');
+    if (!box || !M || typeof calc !== 'function' || !calc.D || !(M.lm > 0) || !(M.sm > 0)) return;
+    var chips = D.getElementById('fyr-chips'), bars = D.getElementById('fyr-bars'), say = D.getElementById('fyr-say'),
+        ten = D.getElementById('fyr-ten'), chg = D.getElementById('fyr-chg'), pr = D.getElementById('fyr-prices');
+    if (!chips || !bars || !say) return;
+    var ret = calc.D.ret, amt = AMTS[FIRST];
+    var PLANS = [['LargeMidcap', M.lm * 12], ['SmallMicro', M.sm * 12]];
+    if (pr) pr.textContent = ': ' + inr(M.lm) + ' a month for LargeMidcap, ' + inr(M.sm) + ' for SmallMicro, and ' +
+      (M.ma > 0 ? inr(M.ma) + ' for MultiAsset.' : 'MultiAsset is free.');
+    chips.innerHTML = AMTS.map(function (a, i) {
+      return '<button type="button" class="fyr-chip" data-amt="' + a + '" aria-pressed="' + (i === FIRST ? 'true' : 'false') + '">' + lakh(a) + '</button>';
+    }).join('');
+    var ROWS = [['is-fund', 'A fund charging 2%'], ['is-fund', 'A fund charging 1%']].concat(PLANS.map(function (p) { return ['is-flat', p[0] + ', flat fee']; }));
+    bars.innerHTML = ROWS.map(function (r) {
+      return '<li class="fyr-r ' + r[0] + '"><span class="fyr-l">' + r[1] + '</span> <span class="fyr-v"></span><span class="fyr-t" aria-hidden="true"><span class="fyr-bar"></span></span></li>';
+    }).join('');
+    function sentence(p, f1, f2) {
+      var name = p[0], fee = p[1];
+      if (fee < f1) return name + '\u2019s flat fee is ' + inr(fee) + ': less than either.';
+      if (fee < f2) return name + '\u2019s flat fee, ' + inr(fee) + ', is less than the 2% fund\u2019s but more than the 1% fund\u2019s until about ' + lakhNear(fee / 0.01) + '.';
+      return 'At this amount ' + name + '\u2019s flat fee, ' + inr(fee) + ', is more than even the 2% fund\u2019s; it costs less from about ' + lakhNear(fee / 0.02) + '.';
+    }
+    function update() {
+      var f2 = calc(amt, ret, 1, 2, M.lm).aumFees, f1 = calc(amt, ret, 1, 1, M.lm).aumFees;
+      var v = [f2, f1].concat(PLANS.map(function (p) { return p[1]; })), max = Math.max.apply(null, v);
+      bars.querySelectorAll('.fyr-r').forEach(function (li, i) {
+        li.querySelector('.fyr-v').textContent = inr(v[i]) + ' a year';
+        li.querySelector('.fyr-bar').style.setProperty('--w', (max > 0 ? Math.max(1, v[i] / max * 100) : 0).toFixed(2) + '%');
+      });
+      say.textContent = 'At ' + lakh(amt) + ', a fund charging 2% takes about ' + inr(f2) + ' this year; one charging 1%, about ' + inr(f1) + '. ' +
+        PLANS.map(function (p) { return sentence(p, f1, f2); }).join(' ');
+      if (ten) ten.textContent = 'Over ten years, at the return the chart below uses, a 2% fund would take about ' +
+        about(calc(amt, ret, 10, 2, M.lm).aumFees) + ' in all; LargeMidcap\u2019s fee comes to ' + inr(M.lm * 120) + '.';
+    }
+    var lp = mark('lm:pct'), sp = mark('sm:pct'), la = Number(mark('lm:at').replace(/[^0-9]/g, '')), sa = Number(mark('sm:at').replace(/[^0-9]/g, ''));
+    if (chg && lp && sp && la > 0 && sa > 0) {
+      chg.innerHTML = 'Fees aren\u2019t the only cost. Buying and selling each month adds ' + gl('charges', 'trading charges') +
+        ', about ' + lp + '% a year for LargeMidcap at ' + lakh(la) + ' and ' + sp + '% for SmallMicro at ' + lakh(sa) +
+        '; they go to the exchange and the government, not to us. Funds pay trading costs too, out of their own price. ' +
+        'All in, a monthly portfolio costs about what a ' + gl('plans', 'regular plan') + ' does and more than a direct plan, so we never sell it on the fee alone. ' +
+        'What counts is the return after costs: the comparison at the top of this page is after tax, our fee and the backtest\u2019s own trading costs.';
+    } else if (chg) chg.hidden = true;
+    chips.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.fyr-chip') : null;
+      if (!b) return;
+      amt = Number(b.getAttribute('data-amt')) || amt;
+      chips.querySelectorAll('.fyr-chip').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      update();
+      try { if (typeof window.mfcTrack === 'function') window.mfcTrack('fee_amt', String(amt)); } catch (x) {}
+    });
+    update();
+    box.hidden = false;
+    // grow on first sight: threshold 0 on the block, never on a 0-wide bar; at once under reduced motion or without IO
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function grow() { box.classList.add('is-in'); }
+    if (reduce || !('IntersectionObserver' in window)) { grow(); return; }
+    var io = new IntersectionObserver(function (es) {
+      if (es.some(function (x) { return x.isIntersecting; })) { io.disconnect(); requestAnimationFrame(grow); }
+    }, { threshold: 0, rootMargin: '0px 0px -12% 0px' });
+    io.observe(box);
+  }
+  function go() { setTimeout(paint, 0); }
+  if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', go); else go();
 })();
 </script>
 
@@ -5300,6 +5729,17 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
          signal families, TOP_N, the industry cap, equal sizing, the monthly cadence; no measure, weight or
          look-back is named). -->
     <p class="pm-desc">Think of a league table, redrawn on the 1st of every month. Every company in the index is ranked on how its share price has behaved lately: how far and how steadily it has risen, how much it swings, how easily it trades. The fifteen at the top get a place, no more than two from any one industry, each with the same amount. Each month a few drop out and a few come in; most stay. Nobody can add a favourite or remove a name by hand.</p>
+    <!-- v1.2.1 — QUANT_STEPS: the paragraph above as three steps. The same public facts (IP off the public site): the
+         index, the price behaviour, the top fifteen, two per industry, equal amounts, monthly, no hand edits. -->
+    <div class="qs" id="qs">
+      <p class="qs-lead">Think of a league table, redrawn on the 1st of every month.</p>
+      <ol class="qs-steps">
+        <li><span class="qs-n" aria-hidden="true">1</span><b>Score.</b> Every company in the portfolio&rsquo;s index (250 for LargeMidcap, 500 for SmallMicro) is ranked on how its share price has behaved lately: how far and how steadily it has risen, how much it swings, how easily it trades.</li>
+        <li><span class="qs-n" aria-hidden="true">2</span><b>Pick.</b> The fifteen at the top get a place, no more than two from any one industry, each with the same amount.</li>
+        <li><span class="qs-n" aria-hidden="true">3</span><b>Repeat.</b> The same rules on the 1st of every month. No name is added, removed or resized by hand, and every list stays on the public record.</li>
+      </ol>
+      <p class="qs-foot">Run on past prices back to 2021, after tax and our fee, these rules give the backtest figures at the top of this page. Since going live, every month&rsquo;s list is on the record.</p>
+    </div>
     <ol class="pm-list">
       <li><b>The same starting list</b> Every company in the portfolio&rsquo;s index, the same list every month: 250 for LargeMidcap&nbsp;250, 500 for SmallMicro&nbsp;500.</li>
       <li><b>One score from prices and trading</b> Momentum, trend, volatility and liquidity, read from prices and traded volumes. Not forecasts, not tips, not the news.</li>
@@ -5317,120 +5757,19 @@ html:not([data-notready-lean="on"]) .notready .nr-v-lean{ display:none; }
 
 <!-- V45.0 — PLAIN_RULES: four plain rules the product was built on, each restating something the site already
      does (markdowns/V45.0 brief, 5.1), then "What this is not", moved here in the markup. -->
-<!-- V45.0 — the styles of "What this is not" travel with it, so they are parsed before it paints -->
-<style>
-.notwhat{ padding:34px 0 6px; }
-/* V39.0 — THE SECOND TRACK WAS `auto` AND IT ATE THE CARD. `auto` sizes to
-   MAX-content, and .notwhat-vs ends in a two-sentence footnote whose max-content
-   is about 770px — so the sidebar claimed 768px at every width from 901 up and
-   the main column, the actual message, was left 111px. Measured at 901 / 960 /
-   1024: five pills stacked into a vertical list 219px tall, "WHAT THIS IS NOT"
-   broken across two lines, the sentence set 3 words to a line, and a ~180px void
-   under the sidebar. The first track needs minmax(0,1fr) rather than 1fr for the
-   same family of reason — a bare 1fr floors at min-content and cannot give way.
-   Bounded both: the sidebar gets a range it cannot exceed, the message gets the
-   rest. Checked at 901 (the breakpoint edge), 960, 1024, 1100, 1200 and 1440. */
-.notwhat-card{ background:var(--ink2); border:1px solid var(--border); border-radius:16px;
-  padding:22px 24px; display:grid; grid-template-columns:minmax(0,1fr) minmax(236px,320px);
-  gap:20px 32px; align-items:center; }
-.notwhat-k{ font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
-  color:var(--text3); margin-bottom:9px; }
-.notwhat-pills{ display:flex; flex-wrap:wrap; gap:7px; margin-bottom:11px; }
-.notwhat-pill{ font-size:12.5px; font-weight:700; color:var(--text2);
-  background:rgba(220,38,38,.06); border:1px solid rgba(220,38,38,.18); border-radius:999px; padding:6px 12px;
-  display:inline-flex; align-items:center; gap:6px; line-height:1.2; }
-html[data-theme="dark"] .notwhat-pill{ background:rgba(248,113,113,.10); border-color:rgba(248,113,113,.24); }
-.notwhat-pill i{ font-style:normal; color:var(--ink-neg,#c92020); font-weight:800; font-size:13px; }
-html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
-.notwhat-p{ font-size:13.5px; color:var(--text2); line-height:1.75; margin:0; max-width:70ch; }
-.notwhat-p b{ color:var(--white); font-weight:700; }
-/* V39.5 — the employer-rules pointer reads as a link, in the same ink as "See both" beside it */
-.notwhat-p a{ color:var(--accent2); font-weight:700; text-decoration:underline; text-underline-offset:2px; }
-.notwhat-vs{ border-left:1px solid var(--border); padding-left:32px; min-width:236px; }
-.notwhat-vs .nv-k{ font-size:10.5px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
-  color:var(--text3); margin-bottom:10px; }
-.notwhat-vs .nv-row{ display:flex; align-items:baseline; justify-content:space-between; gap:14px;
-  font-variant-numeric:tabular-nums; margin-bottom:7px; }
-.notwhat-vs .nv-nm{ font-size:12px; color:var(--text2); }
-.notwhat-vs .nv-n{ font-size:17px; font-weight:800; color:var(--data-strong); }
-.notwhat-vs .nv-row.is-fund .nv-n{ font-size:15px; color:var(--text3); font-weight:700; }
-.notwhat-vs a{ font-size:12px; font-weight:700; color:var(--accent2); text-decoration:none;
-  display:inline-block; margin-top:7px; }
-.notwhat-vs a:hover{ text-decoration:underline; }
-/* V39.0 — this is a standalone call-to-action on its own line, not a link inside
-   a sentence, so the WCAG 2.5.8 inline exemption does not cover it. Measured
-   38px tall on a 390px phone. The pad goes on the link's own box rather than a
-   min-height, which would square a text link and push the footnote below it. */
-@media (hover:none) and (pointer:coarse){
-  .notwhat-vs a{ padding:12px 0; margin-top:0; }
-}
-.notwhat-vs .nv-f{ font-size:10.5px; color:var(--text3); line-height:1.6; margin:8px 0 0; }
-/* V40.1 — the after-fee figure under our row: same ink as the footnote, one step larger */
-.notwhat-vs .nv-sub{ font-size:11px; color:var(--text3); line-height:1.5; margin:-3px 0 8px;
-  font-variant-numeric:tabular-nums; }
-.notwhat-vs .nv-sub b{ color:var(--text2); font-weight:700; }
-@media (max-width:900px){
-  .notwhat-card{ grid-template-columns:1fr; gap:18px; }
-  .notwhat-vs{ border-left:none; border-top:1px solid var(--border); padding-left:0; padding-top:18px; min-width:0; }
-}
-@media (max-width:768px){ .notwhat{ padding:26px 0 4px; } .notwhat-card{ padding:18px 16px; } }
-</style>
 <section class="prules" id="plain-rules" aria-labelledby="pr-h">
   <div class="container">
     <div class="section-label">Built on common sense</div>
-    <h2 class="pr-h2" id="pr-h">Five plain rules, and what we left out because of them.</h2>
+    <h2 class="pr-h2" id="pr-h">Six plain rules behind every list.</h2>
     <ol class="pr-list">
-      <li><b>Fees compound too.</b> A percentage fee is taken from everything you hold, every year, good or bad, so it grows as fast as your savings. Ours is a fixed number of rupees, and every other cost, including the ones that don&rsquo;t come to us, is printed beside it. <a href="fees-and-tax/">What it costs, all in&nbsp;&rarr;</a></li>
-      <li><b>Next month is nobody&rsquo;s to know.</b> The rules forecast nothing. They rank what prices have already done, once a month, and then stop. Nothing alerts you in between, because nothing in between changes what you hold. <a href="how-it-works/">What you do each month&nbsp;&rarr;</a></li>
-      <li><b>You should be able to say what each company does.</b> Every holding on your dashboard comes with two plain lines: what it sells, and what makes that business busier or quieter. You didn&rsquo;t pick it, but you will always know what it is. <a href="dashboard.html?demo=1">See a sample&nbsp;&rarr;</a></li>
-      <li><b>Falls come with owning companies. Know yours in rupees.</b> Some months fall, and some falls are deep. Before you start, each portfolio&rsquo;s worst backtested fall is shown on your own amount, so the first bad month is a number you already knew. <a href="#where-this-fits">Work out yours&nbsp;&rarr;</a></li>
-      <li><b>Ten minutes, then back to work.</b> Your career gets your attention. This asks for one sitting on the 1st; the other days of the month, there is nothing to do. <a href="#get-started">What the month looks like&nbsp;&rarr;</a></li>
+      <!-- v1.2.1 — RULES_V2: six rules, each with what we do because of it; v1.2.0's five are in mf-v121-home-js -->
+      <li><b>A fee shouldn&rsquo;t grow just because your money did.</b> A fund takes its percentage of everything you hold, every year. Ours is a fixed amount in rupees. <a href="#fee-drag">What you pay, in rupees&nbsp;&rarr;</a></li>
+      <li><b>Nobody knows next month, so we don&rsquo;t guess.</b> No forecasts, no market calls, no stock of the week. The same tested rules run on the 1st, whatever the headlines say. <a href="#how-it-chooses">How the list is made&nbsp;&rarr;</a></li>
+      <li><b>No mystery holdings.</b> Every company on your list comes with its full name and a plain line on what it does, not just a stock code. <a href="dashboard.html?demo=1">See a sample list&nbsp;&rarr;</a></li>
+      <li><b>Spread the risk.</b> Fifteen companies, no more than two from any one industry, each the same size, so no single company decides your month. <a href="how-it-works/">How it works&nbsp;&rarr;</a></li>
+      <li><b>Know your bad year in rupees, before it comes.</b> Each portfolio&rsquo;s <button type="button" class="gl" data-gl="fall" aria-haspopup="dialog" aria-expanded="false">deepest fall</button> in the backtest, shown in rupees on the amount you type, so a bad month is no surprise. <a href="#where-this-fits">Try it with your amount&nbsp;&rarr;</a></li>
+      <li><b>Your career compounds too.</b> About ten minutes on the 1st, then nothing to watch until the next list. <a href="#get-started">What the ten minutes look like&nbsp;&rarr;</a></li>
     </ol>
-  </div>
-</section>
-<section class="notwhat" aria-labelledby="notwhat-h">
-  <div class="container">
-    <div class="notwhat-card fade-up">
-      <div>
-        <div class="notwhat-k" id="notwhat-h">What this is not</div>
-        <div class="notwhat-pills">
-          <span class="notwhat-pill"><i>✕</i>No leverage</span>
-          <span class="notwhat-pill" title="No futures or options"><i>✕</i>No F&amp;O</span>
-          <span class="notwhat-pill"><i>✕</i>No intraday</span>
-          <span class="notwhat-pill"><i>✕</i>No margin</span>
-          <span class="notwhat-pill"><i>✕</i>No tips</span>
-          <span class="notwhat-pill"><i>✕</i>No daily alerts</span>
-        </div>
-        <p class="notwhat-p">Delivery equity and ETFs, bought with your own money, held in your own demat. Nobody
-        messages you at 9:20&nbsp;am. <b>You can lose what you put in, never more</b> — there is no margin call.
-        <!-- V42.3 — the rest of this paragraph (the backtest window, the months below a previous high, the
-             horizon) moved word for word to /risk/, which this sentence now links. -->
-        <a href="risk/">What can go wrong, and how badly&nbsp;&rarr;</a>
-        Work under an employee trading code? <a href="#faq-employer">Here is how the dashboard respects it&nbsp;&rarr;</a></p>
-      </div>
-      <div class="notwhat-vs">
-        <div class="nv-k">And the reason people leave funds</div>
-        <!-- V40.1 — A1. Both sides over the SAME months. The fund figure used to be
-             a typed "5-year trailing" return from ~Jul 2026 (IP config PEER_FUNDS),
-             i.e. different months from the backtest beside it; it is now measured
-             from AMFI NAVs over the backtest's own window by runner/peer_window.py
-             (MFPEER). The after-fee line says what the reader keeps after OUR fee,
-             at the capital the tax arithmetic assumes. -->
-        <div class="nv-row">
-          <span class="nv-nm">MindForge LargeMidcap&nbsp;250</span>
-          <span class="nv-n"><!--MFSTAT:lm:cagr_posttax-->19.3%<!--/MFSTAT--></span>
-        </div>
-        <p class="nv-sub">after our fee as well, at <!--MFPEER:lm:capital-->₹10,00,000<!--/MFPEER-->: <b><!--MFSTAT:lm:cagr_posttax_postfee-->18.9%<!--/MFSTAT--></b></p>
-        <div class="nv-row is-fund">
-          <span class="nv-nm"><!--MFPEER:lm:best_name-->Motilal Oswal Large &amp; Midcap<!--/MFPEER--></span>
-          <span class="nv-n"><!--MFPEER:lm:best_post-->16.6%<!--/MFPEER--></span>
-        </div>
-        <a href="strategies.html#compare">See both, and every other fund →</a>
-        <p class="nv-f">Both over the same <!--MFPEER:lm:months-->62<!--/MFPEER--> months, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->.
-        Ours is a <b>backtest</b>, after 20% short-term tax. The fund's is its real Direct Plan
-        return, measured from AMFI's published NAVs, after 12.5% LTCG. Not a recommendation of any fund.</p>
-      </div>
-    </div>
   </div>
 </section>
 
@@ -5444,17 +5783,17 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
         <ol class="mfw-steps">
           <li class="mfw-step is-on">
             <button type="button" class="mfw-sbtn" aria-current="step"><span class="mfw-n">01</span><span class="mfw-t">Choose a portfolio</span></button>
-            <p class="mfw-d">MultiAsset is free; LargeMidcap 250 and SmallMicro 500 are monthly plans. Most people need one book &mdash; if you are unsure, start with the free one.<span class="ma-honest" data-ma-honest> It is the book to learn the routine on, built for a smaller fall rather than a bigger number, and it is measured against the Nifty&nbsp;50, not against funds.</span></p>
+            <p class="mfw-d">MultiAsset is free; LargeMidcap 250 and SmallMicro 500 are monthly plans. Most people need one. If you are unsure, start with the free one:<span class="ma-honest" data-ma-honest> it is the one to learn the routine on, built for a smaller fall rather than a bigger number, and measured against the Nifty&nbsp;50, not against funds.</span></p>
             <span class="mfw-bar" aria-hidden="true"><i></i></span>
           </li>
           <li class="mfw-step">
             <button type="button" class="mfw-sbtn"><span class="mfw-n">02</span><span class="mfw-t">Sign up</span></button>
-            <p class="mfw-d">Your email, the book and, for a paid plan, how long. The free book&rsquo;s dashboard link arrives by email in minutes; a paid plan&rsquo;s within 24 hours, its payment is set up with you on WhatsApp, and its first month is free.</p>
+            <p class="mfw-d">Your email, your portfolio and, for a paid plan, how long. The free portfolio&rsquo;s dashboard link arrives by email in minutes; a paid plan&rsquo;s within 24 hours. We set up its payment with you on WhatsApp, and its first month is free.</p>
             <span class="mfw-bar" aria-hidden="true"><i></i></span>
           </li>
           <li class="mfw-step">
             <button type="button" class="mfw-sbtn"><span class="mfw-n">03</span><span class="mfw-t">Place the month&rsquo;s orders</span></button>
-            <p class="mfw-d">On the 1st your dashboard lists the orders for your capital. Send them to Zerodha as a basket, or work down the list in any broker, and tick each one off. You place every order; we never touch your money.</p>
+            <p class="mfw-d">On the 1st, your dashboard lists each order for your amount. With Zerodha you can send them all in one go; with any other broker, work down the list. You place every order; we never touch your money.</p>
             <span class="mfw-bar" aria-hidden="true"><i></i></span>
           </li>
         </ol>
@@ -5985,9 +6324,15 @@ var HERO_PRICE_LINE = false;
      with PLAIN_RULES off, mf-v450-rules-js moves it back here. -->
 <div id="notwhat-home" hidden></div>
 <script id="mf-v450-rules-js">(function () {
-  if (document.documentElement.getAttribute('data-plain-rules') !== 'off') return;
-  var nw = document.querySelector('section.notwhat'), home = document.getElementById('notwhat-home');
-  if (nw && home && home.parentNode) home.parentNode.insertBefore(nw, home);
+  var R = document.documentElement, nw = document.querySelector('section.notwhat');
+  if (!nw || R.getAttribute('data-notwhat-up') === 'on') return;   // v1.2.1 NOTWHAT_UP: it stays under the hero card
+  if (R.getAttribute('data-plain-rules') !== 'off') {               // v1.2.0's place: after the plain rules
+    var pr = document.getElementById('plain-rules');
+    if (pr && pr.parentNode) pr.parentNode.insertBefore(nw, pr.nextSibling);
+    return;
+  }
+  var home = document.getElementById('notwhat-home');
+  if (home && home.parentNode) home.parentNode.insertBefore(nw, home);
 })();</script>
 
 <!-- V15.3: MARKET PULSE — live, lightweight; uses the auto-refreshed fii-dii.json -->
@@ -6021,9 +6366,10 @@ var HERO_PRICE_LINE = false;
            record, and "5Y" was not true of MultiAsset (2023–2026). The live count is
            machine-written by mfc-live.js from live-history.json and grows every month;
            the fallback is a dash, never a hand-typed number. Still three items. -->
-      <div class="proof-item">
-        <span class="proof-num" data-live="record:count">&mdash;</span>
-        <span class="proof-label">Live <span data-live="record:countword">cycle</span> published</span>
+      <!-- v1.2.1 — PROOF_ONE: no second count here. The hero card counts the closed months; this says every list is out. -->
+      <div class="proof-item proof-one">
+        <span class="proof-num">Every month</span>
+        <span class="proof-label">published, none revised</span>
       </div>
       <!-- V32.8 — THE VERIFIED-P&L PROOF ITEM IS GONE, and its absence is the point.
            It carried the same two Zerodha links that the broker-verified strip
@@ -7475,6 +7821,8 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
             clearTimeout(tmr);
             tmr = setTimeout(function () { var p = $('fd-plot'); if (p && Math.round(p.clientWidth) !== lastW) draw(); }, 150);
           });
+          // v1.2.1 — drawn at 600px while folded (mf-v121-feefold-js): its fold opening redraws it at once
+          window.addEventListener('mfc:relayout', function () { var p = $('fd-plot'); if (p && p.clientWidth && Math.round(p.clientWidth) !== lastW) draw(); });
         }
         // the all-in totals, each at the amount its MFTURN figure is quoted at: the book's recommended investment (V45.2)
         var tot = $('fd-allin-tot');
@@ -7638,7 +7986,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
           var dearer = function (o, rows) { return rows.filter(function (f) { return f[3] > o.fee; }).length; };
           if (grp[0] === 'all') {
             el.innerHTML = 'The cheapest of the ' + F.length + ' funds charges ' + pct(min) + (MED != null ? '; the median direct plan, ' + pct(MED) : '') +
-              '. Our fees: ' + [lm, sm].filter(Boolean).map(feeTxt).join(' and ') + ', before trading charges, which the next section counts.';
+              '. Our fees: ' + [lm, sm].filter(Boolean).map(feeTxt).join(' and ') + ', before trading charges, which ' + (D.getElementById('fmap-fold') ? 'the cost table below' : 'the next section') + ' counts.';
             return;
           }
           var rws = F.filter(function (f) { return inGroup(f, grp); });
@@ -7779,6 +8127,8 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
           clearTimeout(tmr);
           tmr = setTimeout(function () { var p = $('fmap-plot'); if (F && p && Math.round(p.clientWidth) !== lastW) draw(); }, 150);
         });
+        // v1.2.1 — drawn at 600px while folded (FUND_MAP_FOLD): its fold opening redraws it at once
+        window.addEventListener('mfc:relayout', function () { var p = $('fmap-plot'); if (F && p && p.clientWidth && Math.round(p.clientWidth) !== lastW) draw(); });
       }
       if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', start); else start();
     })();
@@ -7804,7 +8154,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
            page promised "Ten minutes on the 1st. Then nothing." Until the owner
            decides whether to drop the pin (MONTHLY_PLAN_UPDATES below), the plan
            says what it is. Rewritten by setDuration(). -->
-      <p class="dur-note" id="dur-note" aria-live="polite"><b>1 month is one book</b> — the picks current when your access starts. The next month's set needs a renewal. <a href="#faq-plans">How the plans differ</a></p>
+      <p class="dur-note" id="dur-note" aria-live="polite"><b>A 1-month plan covers one month&rsquo;s list</b>, the one current when you join. To get the next month&rsquo;s list, renew. <a href="#faq-plans">How the plans differ</a></p>
     </div>
 
     <div class="strat-grid">
@@ -7827,7 +8177,127 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
            and the trade-off strip sorts by drawdown. `.strat-grid` is
            `repeat(3,1fr)` with no `:nth-child` rule anywhere, and `.featured` is
            a class rather than a position. ══════════════════════════════════ -->
-<!-- SmallMicro -->
+      <!-- v1.2.1 — CARDS_ORDER: the free book first, then LargeMidcap, then SmallMicro, the steadiest first, in the markup
+           and so on every screen, for keyboards and screen readers too (no CSS `order`). V34.8's audit above still
+           holds: nothing reads these cards by position. 'v120' in mf-v423-flags puts back v1.2.0's order. -->
+      <!-- MultiAsset — free for everyone (V18.3) -->
+      <div class="strat-card tilt-host fade-up" data-live-host data-bt-start="2023-03" data-bt-end="2026-11">
+        <!-- V30.0: white on emerald-500 measured 2.54:1. Same one-step darkening
+             as the amber ribbon (emerald-700 -> emerald-800) takes it to 5.48:1;
+             the glow keeps the brighter green. -->
+        <span class="badge-pop" style="background:linear-gradient(135deg,#047857,#065f46);box-shadow:0 6px 16px -8px rgba(5,150,105,.7);">Free</span>
+        <span class="strat-badge badge-teal">Multi-Asset</span>
+        <div class="strat-name"><span class="mf-brand">MindForge</span> MultiAsset</div>
+        <!-- V28.9: was "8 assets · Weekly signals · Monthly rebalance". The model
+             has no weekly leg: IP/shared/config.py sets STRATEGY_CADENCE="monthly"
+             for all three and MultiAsset's own lookbacks are commented "in months
+             — same monthly cadence as LM/SM". The line now says what the other two
+             cards say in the same slot: what the universe is. -->
+        <div class="strat-universe">8 funds: Indian shares, gold, silver, bonds, US tech&nbsp;· re-weighted on the&nbsp;1st</div>
+        <div class="strat-metrics">
+          <div class="strat-metric">
+            <div class="val proof-num" data-count="12.0" data-suffix="%" data-decimals="1" style="color:var(--green);"><!--MFSTAT:ma:cagr_posttax-->12.0%<!--/MFSTAT--></div>
+            <!-- V28.2: the backtest WINDOW, per strategy. MultiAsset only has history from Feb 2023 (one of its ETFs), which index.html's hero META and multiasset.html's own bt-note have said since V23.9 — while these labels kept the headline "5Y" framing for all three. Keep in step with those two. -->
+            <div class="lbl">A year, 2023&ndash;2026 backtest, after&nbsp;tax</div>
+          </div>
+          <div class="strat-metric">
+            <div class="val proof-num" data-count="11.60" data-suffix="%" data-decimals="2" style="color:var(--text2);font-size:18px;"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></div>
+            <div class="lbl">Nifty&nbsp;50, same months, after&nbsp;tax</div>
+          </div>
+        <div class="strat-metric strat-metric-live" data-live-wrap>
+            <div class="live-val flat" data-live="ma:live">—</div>
+            <div class="lbl"><span class="ls-dot"></span>Live&nbsp;· this cycle</div>
+            <div class="live-vs">vs <span data-live="ma:benchname">benchmark</span> <b class="live-vs-b flat" data-live="ma:bench">—</b> <span class="live-vs-sep" aria-hidden="true">·</span> <b class="live-vs-a flat" data-live="ma:alpha">—</b></div>
+          </div>
+          </div>
+        <div class="risk-cmp" data-risk="ma">
+          <!-- V38.9 — SHARPE IS OFF THE PRICING CARDS. It is a real number and it
+               stays on the strategy pages, where a reader who wants to audit
+               the model is. On the card where the buy decision is made it cost
+               a line of attention to a ratio this reader cannot act on: the
+               drawdown beside it already says the thing Sharpe is being used
+               to imply, in rupees they can feel. -->
+          <div class="risk-freq">Deepest fall <b class="risk-cmp-num"><!--MFSTAT:ma:max_dd-->-12.8%<!--/MFSTAT--></b><span class="risk-freq-sep" aria-hidden="true">·</span>down in <b><!--MFRISK:ma:neg-->9<!--/MFRISK-->&nbsp;of&nbsp;<!--MFRISK:ma:months-->45<!--/MFRISK--></b>&nbsp;months<span class="risk-freq-sep" aria-hidden="true">·</span>longest wait to get back to a&nbsp;high: <b><!--MFRISK:ma:underwater-->6<!--/MFRISK-->&nbsp;months</b><span class="risk-freq-basis">backtest, before tax</span></div>
+        </div>
+        <!-- V39.1 — the "How it works" chips and the proprietary-model sentence were
+             auditor content at the decision point; the method lives on the strategy
+             page. What stays is what the book is FOR. -->
+        <p class="strat-desc">Eight ETFs across equity, gold, silver and debt, <button type="button" class="gl" data-gl="rebalance" aria-haspopup="dialog" aria-expanded="false">rebalanced</button> on the 1st, and free.<span class="ma-notrial"> Not a sample or a trial: the full portfolio, every month, on the same dashboard as the paid ones.</span> <span class="perf-line">The backtest shows <!--MFSTAT:ma:alpha_posttax-->+0.37%<!--/MFSTAT--> a year over the Nifty&nbsp;50, after tax. <a class="mf-slab" href="disclosures.html#ma-slab">At a 30% tax slab the real after-tax figure is lower&nbsp;— why&nbsp;&rarr;</a></span></p>
+        <div class="strat-footer">
+          <div class="strat-min">
+            <span class="strat-works">Works from <span><!--MFMIN:ma:capital-->₹15,000<!--/MFMIN--></span></span>
+            <span class="strat-rec">Matches the model closely from <span data-rec>₹1,00,000</span></span>
+          </div>
+          <div class="price-row">
+            <span class="price-amt" id="ma-price-amt" style="color:#059669;">FREE</span>
+            <span class="price-mo"  id="ma-price-unit">for everyone</span>
+          </div>
+          <div class="price-annual-note" id="ma-price-note" style="display:none;"></div>
+          <div class="strat-tenyr" id="ma-tenyr"><b>₹0</b> over 10 years — there is no fee to compare</div>
+          <a href="multiasset.html" class="strat-cta cta-filled">Learn more →</a>
+          <a href="signup.html?strategy=multiasset" class="strat-pick">Choose this plan →</a>
+          <!-- V40.8 — the free book activates itself (signup.html FREE_INSTANT, proven by a
+               real signup on 27 Sep 2026); the two paid cards keep "within 24 hours". -->
+          <p class="strat-sla">Dashboard link by email in minutes&nbsp;· no&nbsp;card</p>
+        </div>
+      </div>
+      <!-- LargeMidcap -->
+      <div class="strat-card featured tilt-host fade-up" data-live-host data-bt-start="2021-10" data-bt-end="2026-11">
+        <span class="strat-badge badge-purple">Large &amp; Midcap</span>
+        <div class="strat-name"><span class="mf-brand">MindForge</span> LargeMidcap&nbsp;250</div>
+        <div class="strat-universe">15 large and mid-sized companies&nbsp;· changed on the&nbsp;1st</div>
+        <div class="strat-metrics">
+          <div class="strat-metric">
+            <div class="val proof-num" data-count="19.3" data-suffix="%" data-decimals="1" style="color:var(--green);"><!--MFSTAT:lm:cagr_posttax-->19.3%<!--/MFSTAT--></div>
+            <div class="lbl">A year, 2021&ndash;2026 backtest, after&nbsp;tax, before our&nbsp;fee</div>
+          </div>
+          <div class="strat-metric">
+            <div class="val proof-num" data-count="11.13" data-suffix="%" data-decimals="2" style="color:var(--text2);font-size:18px;"><!--MFSTAT:lm:bench_cagr_posttax-->11.13%<!--/MFSTAT--></div>
+            <div class="lbl">LargeMidcap&nbsp;250, same months, after&nbsp;tax</div>
+          </div>
+        <div class="strat-metric strat-metric-live" data-live-wrap>
+            <div class="live-val flat" data-live="lm:live">—</div>
+            <div class="lbl"><span class="ls-dot"></span>Live&nbsp;· this cycle</div>
+            <div class="live-vs">vs <span data-live="lm:benchname">benchmark</span> <b class="live-vs-b flat" data-live="lm:bench">—</b> <span class="live-vs-sep" aria-hidden="true">·</span> <b class="live-vs-a flat" data-live="lm:alpha">—</b></div>
+          </div>
+          </div>
+        <div class="risk-cmp" data-risk="lm">
+          <!-- V38.9 — SHARPE IS OFF THE PRICING CARDS. It is a real number and it
+               stays on the strategy pages, where a reader who wants to audit
+               the model is. On the card where the buy decision is made it cost
+               a line of attention to a ratio this reader cannot act on: the
+               drawdown beside it already says the thing Sharpe is being used
+               to imply, in rupees they can feel. -->
+          <div class="risk-freq">Deepest fall <b class="risk-cmp-num"><!--MFSTAT:lm:max_dd-->-23.1%<!--/MFSTAT--></b><span class="risk-freq-sep" aria-hidden="true">·</span>down in <b><!--MFRISK:lm:neg-->19<!--/MFRISK-->&nbsp;of&nbsp;<!--MFRISK:lm:months-->62<!--/MFRISK--></b>&nbsp;months<span class="risk-freq-sep" aria-hidden="true">·</span>longest wait to get back to a&nbsp;high: <b><!--MFRISK:lm:underwater-->16<!--/MFRISK-->&nbsp;months</b><span class="risk-freq-basis">backtest, before tax</span></div>
+        </div>
+        <!-- V39.1 — the "How it works" chips and the proprietary-model sentence were
+             auditor content at the decision point; the method lives on the strategy
+             page. What stays is what the book is FOR. -->
+        <p class="strat-desc">Fifteen large and mid-sized companies, in the part of the market funds also hold. The same amount in each, changed on the 1st. <span class="perf-line">The backtest shows <!--MFSTAT:lm:alpha_posttax-->+8.17%<!--/MFSTAT--> a year over the Nifty LargeMidcap&nbsp;250, after tax.</span></p>
+        <div class="strat-footer">
+          <div class="strat-min">
+            <span class="strat-works">Works from <span><!--MFMIN:lm:capital-->₹7,35,000<!--/MFMIN--></span></span>
+            <span class="strat-rec">Matches the model closely from <span data-rec>₹10,00,000</span></span>
+          </div>
+          <div class="price-row">
+            <span class="price-amt" id="lm-price-amt">₹499</span>
+            <span class="price-mo"  id="lm-price-unit">/ month</span>
+          </div>
+          <div class="price-annual-note" id="lm-price-note" style="display:none;"></div>
+          <!-- V34.8 — the same price in the anchor's units, so the two are
+               comparable without arithmetic. Written by mf-v348-anchor-js from
+               STRAT_MONTHLY; the static text is the no-JS fallback. -->
+          <div class="strat-tenyr" id="lm-tenyr"></div>
+          <a href="largemidcap.html" class="strat-cta cta-filled">Learn more →</a>
+          <!-- The direct route, carrying the strategy so signup.html can open on
+               step 2 with step 1 already done. That pre-select has existed since
+               V8.6 and nothing on this page had ever used it. -->
+          <a href="signup.html?strategy=largemidcap" class="strat-pick">Choose this plan →</a>
+          <p class="strat-sla">Dashboard link by email within 24&nbsp;hours&nbsp;· no&nbsp;card</p>
+        </div>
+      </div>
+
+      <!-- SmallMicro -->
       <div class="strat-card tilt-host fade-up" data-live-host data-bt-start="2021-10" data-bt-end="2026-11">
         <span class="strat-badge badge-gold">Small &amp; Microcap</span>
         <div class="strat-name"><span class="mf-brand">MindForge</span> SmallMicro&nbsp;500</div>
@@ -7835,7 +8305,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
         <div class="strat-metrics">
           <div class="strat-metric">
             <div class="val proof-num" data-count="43.2" data-suffix="%" data-decimals="1" style="color:var(--green);"><!--MFSTAT:sm:cagr_posttax-->43.2%<!--/MFSTAT--></div>
-            <div class="lbl">A year, 2021&ndash;2026 backtest, after&nbsp;tax</div>
+            <div class="lbl">A year, 2021&ndash;2026 backtest, after&nbsp;tax, before our&nbsp;fee</div>
           </div>
           <div class="strat-metric">
             <div class="val proof-num" data-count="12.79" data-suffix="%" data-decimals="2" style="color:var(--text2);font-size:18px;"><!--MFSTAT:sm:bench_cagr_posttax-->12.79%<!--/MFSTAT--></div>
@@ -7883,7 +8353,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
                figure, same data-rec hook, same fee ladder — only the words. -->
           <div class="strat-min">
             <span class="strat-works">Works from <span><!--MFMIN:sm:capital-->₹75,000<!--/MFMIN--></span></span>
-            <span class="strat-rec">Close to the model from <span data-rec>₹15,00,000</span></span>
+            <span class="strat-rec">Matches the model closely from <span data-rec>₹15,00,000</span></span>
           </div>
           <div class="price-row">
             <span class="price-amt" id="sm-price-amt">₹999</span>
@@ -7902,126 +8372,6 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
           <p class="strat-sla">Dashboard link by email within 24&nbsp;hours&nbsp;· no&nbsp;card</p>
         </div>
       </div>
-
-      <!-- LargeMidcap -->
-      <div class="strat-card featured tilt-host fade-up" data-live-host data-bt-start="2021-10" data-bt-end="2026-11">
-        <span class="strat-badge badge-purple">Large &amp; Midcap</span>
-        <div class="strat-name"><span class="mf-brand">MindForge</span> LargeMidcap&nbsp;250</div>
-        <div class="strat-universe">15 large and mid-sized companies&nbsp;· changed on the&nbsp;1st</div>
-        <div class="strat-metrics">
-          <div class="strat-metric">
-            <div class="val proof-num" data-count="19.3" data-suffix="%" data-decimals="1" style="color:var(--green);"><!--MFSTAT:lm:cagr_posttax-->19.3%<!--/MFSTAT--></div>
-            <div class="lbl">A year, 2021&ndash;2026 backtest, after&nbsp;tax</div>
-          </div>
-          <div class="strat-metric">
-            <div class="val proof-num" data-count="11.13" data-suffix="%" data-decimals="2" style="color:var(--text2);font-size:18px;"><!--MFSTAT:lm:bench_cagr_posttax-->11.13%<!--/MFSTAT--></div>
-            <div class="lbl">LargeMidcap&nbsp;250, same months, after&nbsp;tax</div>
-          </div>
-        <div class="strat-metric strat-metric-live" data-live-wrap>
-            <div class="live-val flat" data-live="lm:live">—</div>
-            <div class="lbl"><span class="ls-dot"></span>Live&nbsp;· this cycle</div>
-            <div class="live-vs">vs <span data-live="lm:benchname">benchmark</span> <b class="live-vs-b flat" data-live="lm:bench">—</b> <span class="live-vs-sep" aria-hidden="true">·</span> <b class="live-vs-a flat" data-live="lm:alpha">—</b></div>
-          </div>
-          </div>
-        <div class="risk-cmp" data-risk="lm">
-          <!-- V38.9 — SHARPE IS OFF THE PRICING CARDS. It is a real number and it
-               stays on the strategy pages, where a reader who wants to audit
-               the model is. On the card where the buy decision is made it cost
-               a line of attention to a ratio this reader cannot act on: the
-               drawdown beside it already says the thing Sharpe is being used
-               to imply, in rupees they can feel. -->
-          <div class="risk-freq">Deepest fall <b class="risk-cmp-num"><!--MFSTAT:lm:max_dd-->-23.1%<!--/MFSTAT--></b><span class="risk-freq-sep" aria-hidden="true">·</span>down in <b><!--MFRISK:lm:neg-->19<!--/MFRISK-->&nbsp;of&nbsp;<!--MFRISK:lm:months-->62<!--/MFRISK--></b>&nbsp;months<span class="risk-freq-sep" aria-hidden="true">·</span>longest wait to get back to a&nbsp;high: <b><!--MFRISK:lm:underwater-->16<!--/MFRISK-->&nbsp;months</b><span class="risk-freq-basis">backtest, before tax</span></div>
-        </div>
-        <!-- V39.1 — the "How it works" chips and the proprietary-model sentence were
-             auditor content at the decision point; the method lives on the strategy
-             page. What stays is what the book is FOR. -->
-        <p class="strat-desc">Fifteen large and mid-sized companies, in the part of the market funds also hold. The same amount in each, changed on the 1st. <span class="perf-line">The backtest shows <!--MFSTAT:lm:alpha_posttax-->+8.17%<!--/MFSTAT--> a year over the Nifty LargeMidcap&nbsp;250, after tax.</span></p>
-        <div class="strat-footer">
-          <div class="strat-min">
-            <span class="strat-works">Works from <span><!--MFMIN:lm:capital-->₹7,35,000<!--/MFMIN--></span></span>
-            <span class="strat-rec">Close to the model from <span data-rec>₹10,00,000</span></span>
-          </div>
-          <div class="price-row">
-            <span class="price-amt" id="lm-price-amt">₹499</span>
-            <span class="price-mo"  id="lm-price-unit">/ month</span>
-          </div>
-          <div class="price-annual-note" id="lm-price-note" style="display:none;"></div>
-          <!-- V34.8 — the same price in the anchor's units, so the two are
-               comparable without arithmetic. Written by mf-v348-anchor-js from
-               STRAT_MONTHLY; the static text is the no-JS fallback. -->
-          <div class="strat-tenyr" id="lm-tenyr"></div>
-          <a href="largemidcap.html" class="strat-cta cta-filled">Learn more →</a>
-          <!-- The direct route, carrying the strategy so signup.html can open on
-               step 2 with step 1 already done. That pre-select has existed since
-               V8.6 and nothing on this page had ever used it. -->
-          <a href="signup.html?strategy=largemidcap" class="strat-pick">Choose this plan →</a>
-          <p class="strat-sla">Dashboard link by email within 24&nbsp;hours&nbsp;· no&nbsp;card</p>
-        </div>
-      </div>
-
-      <!-- MultiAsset — free for everyone (V18.3) -->
-      <div class="strat-card tilt-host fade-up" data-live-host data-bt-start="2023-03" data-bt-end="2026-11">
-        <!-- V30.0: white on emerald-500 measured 2.54:1. Same one-step darkening
-             as the amber ribbon (emerald-700 -> emerald-800) takes it to 5.48:1;
-             the glow keeps the brighter green. -->
-        <span class="badge-pop" style="background:linear-gradient(135deg,#047857,#065f46);box-shadow:0 6px 16px -8px rgba(5,150,105,.7);">Free</span>
-        <span class="strat-badge badge-teal">Multi-Asset</span>
-        <div class="strat-name"><span class="mf-brand">MindForge</span> MultiAsset</div>
-        <!-- V28.9: was "8 assets · Weekly signals · Monthly rebalance". The model
-             has no weekly leg: IP/shared/config.py sets STRATEGY_CADENCE="monthly"
-             for all three and MultiAsset's own lookbacks are commented "in months
-             — same monthly cadence as LM/SM". The line now says what the other two
-             cards say in the same slot: what the universe is. -->
-        <div class="strat-universe">8 funds: Indian shares, gold, silver, bonds, US tech&nbsp;· re-weighted on the&nbsp;1st</div>
-        <div class="strat-metrics">
-          <div class="strat-metric">
-            <div class="val proof-num" data-count="12.0" data-suffix="%" data-decimals="1" style="color:var(--green);"><!--MFSTAT:ma:cagr_posttax-->12.0%<!--/MFSTAT--></div>
-            <!-- V28.2: the backtest WINDOW, per strategy. MultiAsset only has history from Feb 2023 (one of its ETFs), which index.html's hero META and multiasset.html's own bt-note have said since V23.9 — while these labels kept the headline "5Y" framing for all three. Keep in step with those two. -->
-            <div class="lbl">A year, 2023&ndash;2026 backtest, after&nbsp;tax</div>
-          </div>
-          <div class="strat-metric">
-            <div class="val proof-num" data-count="11.60" data-suffix="%" data-decimals="2" style="color:var(--text2);font-size:18px;"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></div>
-            <div class="lbl">Nifty&nbsp;50, same months, after&nbsp;tax</div>
-          </div>
-        <div class="strat-metric strat-metric-live" data-live-wrap>
-            <div class="live-val flat" data-live="ma:live">—</div>
-            <div class="lbl"><span class="ls-dot"></span>Live&nbsp;· this cycle</div>
-            <div class="live-vs">vs <span data-live="ma:benchname">benchmark</span> <b class="live-vs-b flat" data-live="ma:bench">—</b> <span class="live-vs-sep" aria-hidden="true">·</span> <b class="live-vs-a flat" data-live="ma:alpha">—</b></div>
-          </div>
-          </div>
-        <div class="risk-cmp" data-risk="ma">
-          <!-- V38.9 — SHARPE IS OFF THE PRICING CARDS. It is a real number and it
-               stays on the strategy pages, where a reader who wants to audit
-               the model is. On the card where the buy decision is made it cost
-               a line of attention to a ratio this reader cannot act on: the
-               drawdown beside it already says the thing Sharpe is being used
-               to imply, in rupees they can feel. -->
-          <div class="risk-freq">Deepest fall <b class="risk-cmp-num"><!--MFSTAT:ma:max_dd-->-12.8%<!--/MFSTAT--></b><span class="risk-freq-sep" aria-hidden="true">·</span>down in <b><!--MFRISK:ma:neg-->9<!--/MFRISK-->&nbsp;of&nbsp;<!--MFRISK:ma:months-->45<!--/MFRISK--></b>&nbsp;months<span class="risk-freq-sep" aria-hidden="true">·</span>longest wait to get back to a&nbsp;high: <b><!--MFRISK:ma:underwater-->6<!--/MFRISK-->&nbsp;months</b><span class="risk-freq-basis">backtest, before tax</span></div>
-        </div>
-        <!-- V39.1 — the "How it works" chips and the proprietary-model sentence were
-             auditor content at the decision point; the method lives on the strategy
-             page. What stays is what the book is FOR. -->
-        <p class="strat-desc">Eight ETFs across equity, gold, silver and debt, rebalanced on the 1st, and free.<span class="ma-notrial"> Not a sample or a trial: the full portfolio, every month, on the same dashboard as the paid ones.</span> <span class="perf-line">The backtest shows <!--MFSTAT:ma:alpha_posttax-->+0.37%<!--/MFSTAT--> a year over the Nifty&nbsp;50, after tax. <a class="mf-slab" href="disclosures.html#ma-slab">At a 30% tax slab the real after-tax figure is lower&nbsp;— why&nbsp;&rarr;</a></span></p>
-        <div class="strat-footer">
-          <div class="strat-min">
-            <span class="strat-works">Works from <span><!--MFMIN:ma:capital-->₹15,000<!--/MFMIN--></span></span>
-            <span class="strat-rec">Close to the model from <span data-rec>₹1,00,000</span></span>
-          </div>
-          <div class="price-row">
-            <span class="price-amt" id="ma-price-amt" style="color:#059669;">FREE</span>
-            <span class="price-mo"  id="ma-price-unit">for everyone</span>
-          </div>
-          <div class="price-annual-note" id="ma-price-note" style="display:none;"></div>
-          <div class="strat-tenyr" id="ma-tenyr"><b>₹0</b> over 10 years — there is no fee to compare</div>
-          <a href="multiasset.html" class="strat-cta cta-filled">Learn more →</a>
-          <a href="signup.html?strategy=multiasset" class="strat-pick">Choose this plan →</a>
-          <!-- V40.8 — the free book activates itself (signup.html FREE_INSTANT, proven by a
-               real signup on 27 Sep 2026); the two paid cards keep "within 24 hours". -->
-          <p class="strat-sla">Dashboard link by email in minutes&nbsp;· no&nbsp;card</p>
-        </div>
-      </div>
-
-
     </div>
 
     <!-- V41.2 — A2. Every card prices a book as a lump sum ("Works from"). This reader is
@@ -8042,6 +8392,8 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
          tl-keep: this sits in no phone accordion, so it must not flatten. -->
     <details class="tl-more tl-keep fee-more" id="fee-more">
       <summary><span>What the fee is as a share of your money</span><i aria-hidden="true"></i></summary>
+      <!-- v1.2.1 — FEE_SIMPLE: one full fee explanation, in the fee section; this fold keeps its first sentence and points there -->
+      <p class="fs-ptr">A flat fee is a fixed number of rupees, so its share of your corpus falls as the corpus grows. <a href="#fee-drag">The full comparison&nbsp;&rarr;</a></p>
     <div class="fee-lad fade-up" id="fee-lad" hidden>
       <div class="fl-head">
         <span class="fl-title">What the fee actually costs</span>
@@ -8105,6 +8457,8 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
        first tab click quietly rewrote it to "MindForge SmallMicro" and it could
        not be restored — the hero disagreed with the strategy card, the footer
        links, the FAQ and the product itself, and only after you touched it. */
+    // v1.2.1 FIT_PLAIN: "at its average yearly return" says the same construction without the word CAGR
+    var V121_PERIOD = document.documentElement.getAttribute('data-fit-plain') === 'on' ? 'Backtest, at its average yearly return' : 'Backtest, compounded at the CAGR';
     var META = {
       /* V35.8 — the period string now names the CONSTRUCTION as well as the window.
          This curve is not the month-by-month path: build() compounds the published
@@ -8113,9 +8467,9 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
          rate does to money" and an illegitimate way to imply a track. shared/config.py
          makes exactly this argument about a smooth benchmark ("a constant hurdle is
          not a benchmark: it has no down months"); the same honesty is owed here. */
-      ma: { name: 'MultiAsset',  label: 'MultiAsset',      bench: 'Nifty\u00A050',              period: '2023–2026\u00A0· Backtest, compounded at the CAGR' },
-      lm: { name: 'LargeMidcap', label: 'LargeMidcap\u00A0250', bench: 'Nifty LargeMidcap\u00A0250', period: '2021–2026\u00A0· Backtest, compounded at the CAGR' },
-      sm: { name: 'SmallMicro',  label: 'SmallMicro\u00A0500',  bench: 'Nifty Smallcap\u00A0250',    period: '2021–2026\u00A0· Backtest, compounded at the CAGR' }
+      ma: { name: 'MultiAsset',  label: 'MultiAsset',      bench: 'Nifty\u00A050',              period: '2023–2026\u00A0· ' + V121_PERIOD },
+      lm: { name: 'LargeMidcap', label: 'LargeMidcap\u00A0250', bench: 'Nifty LargeMidcap\u00A0250', period: '2021–2026\u00A0· ' + V121_PERIOD },
+      sm: { name: 'SmallMicro',  label: 'SmallMicro\u00A0500',  bench: 'Nifty Smallcap\u00A0250',    period: '2021–2026\u00A0· ' + V121_PERIOD }
     };
     var COLORS = {
       ma: ['#0891b2', '#06b6d4'], lm: ['#1a50d8', '#2dd4bf'], sm: ['#d97706', '#f59e0b']
@@ -8814,9 +9168,11 @@ html[data-theme="dark"] .fit-chip[aria-pressed="true"]{ color:#fff; background:#
         </table>
       </div>
 
-      <p class="fit-foot" id="fit-note">Each figure is the paper loss at the bottom of that strategy's worst stretch in the backtest, on the slice of your corpus shown — arithmetic on the published drawdown and the number you typed, not a forecast and not a recommendation. The honest test is not whether you like the CAGR; it is whether you would still have been holding at the bottom of that column. We publish research as a SEBI-registered Research Analyst and do not give personalised advice — how much belongs here is your decision, and a qualified adviser's.</p>
+      <p class="fit-foot" id="fit-note">Each figure is the paper loss at the bottom of that strategy's worst stretch in the backtest, on the slice of your corpus shown — arithmetic on the published drawdown and the number you typed, not a forecast and not a recommendation. The honest test is not whether you like the <span class="fit-yr">yearly return</span>; it is whether you would still have been holding at the bottom of that column. We publish research as a SEBI-registered Research Analyst and do not give personalised advice — how much belongs here is your decision, and a qualified adviser's.</p>
       <details class="tl-more tl-keep fit-more" id="fit-more">
         <summary><span>The fee against a fund, at your size</span><i aria-hidden="true"></i></summary>
+        <!-- v1.2.1 — FEE_SIMPLE: as in #fee-more, one sentence and the way to the fee section, which now opens on your amount -->
+        <p class="fs-ptr">A flat fee is a fixed number of rupees, so its share falls as the corpus grows. <a href="#fee-drag">The full comparison&nbsp;&rarr;</a></p>
       <!-- V38.9 — A3: the salaried motion, stated once, in the reader's own
            numbers. Contributions only — no return is assumed and none is drawn,
            because the honest thing this can say is "your corpus grows by what you
@@ -9343,7 +9699,7 @@ html[data-theme="dark"] .fun-track{ background: rgba(120,150,255,.10); }
         <!-- V45.0 — "No black-box claims. You see what the model sees" said what the site deliberately does not
              do: the rules stay private (IP off the public site, V29.6). What is true is said instead. -->
         <p>Each month&rsquo;s list reaches members in full: every stock, every weight, every order. The rules behind it stay private, as any research firm&rsquo;s do; how each list did is public on the track record, and no published cycle has been rewritten.</p>
-        <div class="why-stat"><span class="why-stat-val" data-live="record:count">0</span> <span class="why-stat-lbl"><span data-live="record:countword">cycles</span> published, none revised</span></div>
+        <div class="why-stat"><span class="why-stat-val" data-live="record:count">0</span> <span class="why-stat-lbl"><span class="why-lists">lists</span> published, none revised</span></div>
       </div>
 
       <div class="why-card fade-up tilt-host">
@@ -9634,7 +9990,7 @@ html[data-theme="dark"] .fun-track{ background: rgba(120,150,255,.10); }
           'A <b>regular plan or PMS</b> takes ' + AUM_LO + '–' + AUM_HI + '% of everything you have, every year; ' +
           'the <b>direct plan</b> you are more likely to be holding takes ' + DP_LO + '–' + DP_HI + '%. ' +
           (paid.length
-            ? 'At each card\u2019s \u201cClose to the model from\u201d size, the widest MindForge drag is <b>' + hi.toFixed(2) + '% a year</b>' +
+            ? 'At each card\u2019s ' + (document.documentElement.getAttribute('data-cards-plain') === 'on' ? '\u201cMatches the model closely from\u201d' : '\u201cClose to the model from\u201d') + ' size, the widest MindForge drag is <b>' + hi.toFixed(2) + '% a year</b>' +
               (months > 1 ? ' on the ' + months + '-month term' : '') + '.'
             : '') +
           ' Below each break-even the flat fee is the worse deal of the two, and every one of them is named ' +
@@ -9733,7 +10089,11 @@ html[data-theme="dark"] .fun-track{ background: rgba(120,150,255,.10); }
         <div>
           <div class="team-name">Sagar Shekhawath</div>
           <div class="team-role">Founder &amp; Chief Investment Strategist</div>
-          <div class="team-bio">Primary architect of MindForge Capital's quantitative strategies, with 8+ years of retail investing experience spanning multiple market cycles. Holds an MBA in Finance with advanced certifications from IIT Kanpur and IIM Kozhikode. Brings 5&nbsp;years of professional experience leading delivery of critical AI/ML applications for global enterprise clients. SEBI-registered Research Analyst, registration no.&nbsp;INH000032179.</div>
+          <div class="team-bio" id="team-bio-founder">Primary architect of MindForge Capital's quantitative strategies, with 8+ years of retail investing experience spanning multiple market cycles. Holds an MBA in Finance with advanced certifications from IIT Kanpur and IIM Kozhikode. Brings 5&nbsp;years of professional experience leading delivery of critical AI/ML applications for global enterprise clients. SEBI-registered Research Analyst, registration no.&nbsp;INH000032179.</div>
+          <!-- v1.2.1 — TEAM_TIGHT (Q2, off until the owner answers): the same facts, shorter and without pronouns; the
+               certifications stay certifications, and the last sentence is verbatim. A template, so it is never rendered
+               until mf-v121-home-js swaps it in. -->
+          <template id="team-bio-tight">Founder. MBA in Finance, with advanced certifications from IIT Kanpur and IIM Kozhikode. Five years leading AI and machine-learning projects for global companies, and more than eight years as a retail investor. Designs and runs the rules behind every list. SEBI-registered Research Analyst, registration no.&nbsp;INH000032179.</template>
         </div>
       </div>
       <div class="team-card tilt-host" style="flex-direction:column;align-items:flex-start;">
@@ -10287,13 +10647,13 @@ html[data-theme="dark"] .fun-track{ background: rgba(120,150,255,.10); }
 <section class="notready" aria-labelledby="nr-h">
   <div class="container">
     <div class="section-label">Not ready yet?</div>
-    <h2 class="fade-up" id="nr-h"><span class="nr-v-full">Start with the basics, or with what you own.</span><span class="nr-v-lean">One e-mail when the new report is out.</span></h2>
-    <p class="nr-desc fade-up"><span class="nr-v-full">What to check before you invest anything, or a private map of what you already hold. Or the monthly India Factor Report by e-mail. None of them needs an account.</span><span class="nr-v-lean">The monthly India Factor Report: what moved Indian shares, by e-mail. No account needed.</span></p>
+    <h2 class="fade-up" id="nr-h"><span class="nr-v-full">Start with the basics, or with what you own.</span><span class="nr-v-lean">One plain e-mail a month.</span></h2>
+    <p class="nr-desc fade-up"><span class="nr-v-full">What to check before you invest anything, or a private map of what you already hold. Or the monthly India Factor Report by e-mail. None of them needs an account.</span><span class="nr-v-lean">The India Factor Report: which kinds of companies led the market last month, in plain words. No account needed.</span></p>
     <div class="dp-fr fade-up" style="margin-top:6px">
       <form data-fr novalidate>
         <label class="sr-only" for="fr-email-home">E-mail address</label>
         <input type="email" id="fr-email-home" name="email" autocomplete="email" inputmode="email" placeholder="you@example.com" required>
-        <button type="submit">Send me the Factor Report</button>
+        <button type="submit" class="nr-btn">Send me the monthly report</button>
         <p class="dp-fr-msg" role="status" aria-live="polite"></p>
       </form>
       <p class="dp-fr-fine">One e-mail each time a new report is published; one-click unsubscribe. We use the address only to send it. <a href="privacy.html">Privacy policy</a>.</p>
@@ -10480,10 +10840,14 @@ function setDuration(durKey) {
    and update the "How the plans differ" FAQ with it. */
 var MONTHLY_PLAN_UPDATES = false;
 function durNote(k){
+  var plain = document.documentElement.getAttribute('data-cards-plain') === 'on';   // v1.2.1 CARDS_PLAIN: "list", not "book"
   if (k === '1' && !MONTHLY_PLAN_UPDATES)
-    return '<b>1 month is one book</b> — the picks current when your access starts. ' +
-           'The next month\u2019s set needs a renewal. <a href="#faq-plans">How the plans differ</a>';
-  return '<b>A new book on the 1st, automatically</b>, with an email when it lands, for the whole ' +
+    return plain
+      ? '<b>A 1-month plan covers one month\u2019s list</b>, the one current when you join. ' +
+        'To get the next month\u2019s list, renew. <a href="#faq-plans">How the plans differ</a>'
+      : '<b>1 month is one book</b> — the picks current when your access starts. ' +
+        'The next month\u2019s set needs a renewal. <a href="#faq-plans">How the plans differ</a>';
+  return '<b>' + (plain ? 'A new list on the 1st, automatically' : 'A new book on the 1st, automatically') + '</b>, with an email when it lands, for the whole ' +
          (k === '1' ? 'month' : 'term') + '. <a href="#faq-plans">How the plans differ</a>';
 }
 </script>
@@ -11595,6 +11959,90 @@ html[data-theme="dark"] .strat-card .price-amt.mf102-pop{ animation: mf102-pop-g
   .mobile-cta-bar{ animation:none; }
 }
 </style>
+<!-- v1.2.1 — the other half of each homepage switch (mf-v423-flags). The markup carries v1.2.1's words; for a switch
+     that is off, this puts v1.2.0's back word for word (taken from v1.2.0's own markup, its comments and machine markers
+     dropped), before the deferred scripts below run, so mfc-live.js still fills a restored [data-live] span. It also puts
+     the two lines the owner has not approved yet (NO_COMMISSION_LINE, TEAM_TIGHT) in place, and only when their switch
+     is on. CSS does the rest (mf-v121-home). -->
+<script id="mf-v121-home-js">
+(function () {
+  var D = document, R = D.documentElement;
+  function off(n) { return R.getAttribute('data-' + n) === 'off'; }
+  function on(n) { return R.getAttribute('data-' + n) === 'on'; }
+  function $(q) { return D.querySelector(q); }
+  function all(q) { return Array.prototype.slice.call(D.querySelectorAll(q)); }
+  function html(el, h) { if (el) el.innerHTML = h; }
+  function text(el, t) { if (el) el.textContent = t; }
+  function firstText(el, t) {
+    if (!el) return;
+    for (var n = el.firstChild; n; n = n.nextSibling) if (n.nodeType === 3 && n.nodeValue.trim()) { n.nodeValue = t; return; }
+  }
+  var V = {"heroDesc": "On the 1st, a SEBI-registered Research Analyst&rsquo;s rules publish fifteen Indian companies and how much of each to buy. You place the orders in your own demat &mdash; about ten minutes &mdash; and get back to work. We never hold your money.", "sampleHref": "dashboard.html?demo=1", "sampleText": "See the member dashboard (sample)&nbsp;→", "colNote": "in its category (MultiAsset: its index), a year, real, after tax", "maIx": "Nifty&nbsp;50 TRI, held", "notwhat": "Delivery equity and ETFs, bought with your own money, held in your own demat. Nobody\nmessages you at 9:20&nbsp;am. <b>You can lose what you put in, never more</b> — there is no margin call. <a href=\"risk/\">What can go wrong, and how badly&nbsp;&rarr;</a>\nWork under an employee trading code? <a href=\"#faq-employer\">Here is how the dashboard respects it&nbsp;&rarr;</a>", "prH": "Five plain rules, and what we left out because of them.", "prList": "<li><b>Fees compound too.</b> A percentage fee is taken from everything you hold, every year, good or bad, so it grows as fast as your savings. Ours is a fixed number of rupees, and every other cost, including the ones that don&rsquo;t come to us, is printed beside it. <a href=\"fees-and-tax/\">What it costs, all in&nbsp;&rarr;</a></li>\n<li><b>Next month is nobody&rsquo;s to know.</b> The rules forecast nothing. They rank what prices have already done, once a month, and then stop. Nothing alerts you in between, because nothing in between changes what you hold. <a href=\"how-it-works/\">What you do each month&nbsp;&rarr;</a></li>\n<li><b>You should be able to say what each company does.</b> Every holding on your dashboard comes with two plain lines: what it sells, and what makes that business busier or quieter. You didn&rsquo;t pick it, but you will always know what it is. <a href=\"dashboard.html?demo=1\">See a sample&nbsp;&rarr;</a></li>\n<li><b>Falls come with owning companies. Know yours in rupees.</b> Some months fall, and some falls are deep. Before you start, each portfolio&rsquo;s worst backtested fall is shown on your own amount, so the first bad month is a number you already knew. <a href=\"#where-this-fits\">Work out yours&nbsp;&rarr;</a></li>\n<li><b>Ten minutes, then back to work.</b> Your career gets your attention. This asks for one sitting on the 1st; the other days of the month, there is nothing to do. <a href=\"#get-started\">What the month looks like&nbsp;&rarr;</a></li>", "steps": ["MultiAsset is free; LargeMidcap 250 and SmallMicro 500 are monthly plans. Most people need one book &mdash; if you are unsure, start with the free one.<span class=\"ma-honest\" data-ma-honest> It is the book to learn the routine on, built for a smaller fall rather than a bigger number, and it is measured against the Nifty&nbsp;50, not against funds.</span>", "Your email, the book and, for a paid plan, how long. The free book&rsquo;s dashboard link arrives by email in minutes; a paid plan&rsquo;s within 24 hours, its payment is set up with you on WhatsApp, and its first month is free.", "On the 1st your dashboard lists the orders for your capital. Send them to Zerodha as a basket, or work down the list in any broker, and tick each one off. You place every order; we never touch your money."], "durNote": "<b>1 month is one book</b> — the picks current when your access starts. The next month's set needs a renewal. <a href=\"#faq-plans\">How the plans differ</a>", "hvPeriod": "2021–2026&nbsp;· Backtest, compounded at the CAGR", "lbl": "A year, 2021&ndash;2026 backtest, after&nbsp;tax", "rec": "Close to the model from ", "fitYr": "CAGR", "proof": "<span class=\"proof-num\" data-live=\"record:count\">&mdash;</span>\n<span class=\"proof-label\">Live <span data-live=\"record:countword\">cycle</span> published</span>", "whyWord": "<span data-live=\"record:countword\">cycles</span>", "nrH": "One e-mail when the new report is out.", "nrDesc": "The monthly India Factor Report: what moved Indian shares, by e-mail. No account needed.", "nrBtn": "Send me the Factor Report", "feeLabel": "The fee that grows with you"};
+  function step(f) { try { f(); } catch (e) {} }
+  step(function () {   // GLOSSARY: the terms go back to plain words
+    if (!off('glossary')) return;
+    all('button.gl').forEach(function (b) {
+      var f = D.createDocumentFragment();
+      while (b.firstChild) f.appendChild(b.firstChild);
+      b.parentNode.replaceChild(f, b);
+    });
+  });
+  step(function () {
+    if (!off('hero-plain')) return;
+    html($('p.hero-desc'), V.heroDesc); html($('.hvf-colnote'), V.colNote); html($('.hvf-ma-ix'), V.maIx);
+  });
+  step(function () {
+    if (!off('sample-first')) return;
+    var a = $('a.hero-sample'); if (a) { a.setAttribute('href', V.sampleHref); a.innerHTML = V.sampleText; }
+  });
+  step(function () { if (off('notwhat-up')) html($('.notwhat p.notwhat-p'), V.notwhat); });
+  step(function () { if (off('rules-v2')) { html($('#pr-h'), V.prH); html($('ol.pr-list'), V.prList); } });
+  step(function () {
+    if (!off('steps-plain')) return;
+    all('p.mfw-d').forEach(function (p, i) { if (V.steps[i] != null) p.innerHTML = V.steps[i]; });
+  });
+  step(function () {   // CARDS_ORDER 'v120': v1.2.0's markup order, SmallMicro, LargeMidcap, MultiAsset
+    if (R.getAttribute('data-cards-order') !== 'v120') return;
+    var g = $('.strat-grid'); if (!g) return;
+    ['smallmicro', 'largemidcap', 'multiasset'].forEach(function (k) {
+      var a = g.querySelector('a.strat-cta[href="' + k + '.html"]'), c = a && a.closest('.strat-card');
+      if (c) g.appendChild(c);
+    });
+  });
+  step(function () {
+    if (!off('cards-plain')) return;
+    all('span.strat-rec').forEach(function (e) { firstText(e, V.rec); });
+    all('.strat-card .lbl').forEach(function (e) { if (/before our/.test(e.textContent)) e.innerHTML = V.lbl; });
+    html($('#dur-note'), V.durNote);
+  });
+  step(function () {
+    if (!off('fit-plain')) return;
+    all('.fit-yr').forEach(function (e) { text(e, V.fitYr); });
+    html($('#hv-period'), V.hvPeriod);
+  });
+  step(function () {
+    if (!off('proof-one')) return;
+    var p = $('.proof-item.proof-one'); if (p) { p.innerHTML = V.proof; p.classList.remove('proof-one'); }
+    var w = $('.why-lists'); if (w) w.outerHTML = V.whyWord;
+  });
+  step(function () {
+    if (!off('notready-plain')) return;
+    text($('#nr-h .nr-v-lean'), V.nrH); text($('.nr-desc .nr-v-lean'), V.nrDesc); text($('.nr-btn'), V.nrBtn);
+  });
+  step(function () { if (off('fee-simple')) text($('#fd-label'), V.feeLabel); });
+  step(function () {   // Q3, only when the owner has said yes
+    if (!on('no-commission')) return;
+    var t = $('#notwhat-nc-t'), p = $('.notwhat p.notwhat-p');
+    if (t && p && t.content) p.parentNode.insertBefore(t.content.cloneNode(true), p.nextSibling);
+  });
+  step(function () {   // Q2, only when the owner has said yes
+    if (!on('team-tight')) return;
+    var t = $('#team-bio-tight'), b = $('#team-bio-founder');
+    if (t && b) b.innerHTML = t.innerHTML;
+  });
+})();
+</script>
+<script src="assets/mfc-gloss.js?v=1" defer></script>
 <script src="assets/mfc-offer.js?v=4430" defer></script>
 <script src="assets/mfc-member.js?v=1" defer></script>
 <script src="assets/mfc-live.js?v=4430" defer></script>

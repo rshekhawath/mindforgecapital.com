@@ -94,7 +94,10 @@
     if (Number(s) === 0) return (0).toFixed(dp) + unit;
     return (v > 0 ? '+' : '−') + s + unit;
   }
-  function pts(v, dp) { return sgn(v, dp == null ? 2 : dp, ' pts'); }
+  function flag(n) { return D.documentElement.getAttribute('data-' + n) === 'on'; }   // v1.2.1: dashboard.html's page switches
+  // v1.2.1 GLOSSARY: a term that explains itself on a tap (assets/mfc-gloss.js); plain words with the switch off
+  function gl(term, label) { return flag('glossary') ? '<button type="button" class="gl" data-gl="' + term + '" aria-haspopup="dialog" aria-expanded="false">' + label + '</button>' : label; }
+  function pts(v, dp) { return sgn(v, dp == null ? 2 : dp, flag('plain-stats') ? ' points' : ' pts'); }
   function tone(v) { return v > 0.05 ? 'mi-up' : (v < -0.05 ? 'mi-down' : 'mi-flat'); }
   function span(v, txt) { return '<span class="' + tone(v) + '">' + txt + '</span>'; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
@@ -297,6 +300,16 @@
      DEMO_INSIGHT: the sample opens on "How it's going", and its glance card shows the rows that carry no return. */
   var GLANCE_LUMP = true, GLANCE_SPARK = true, CALM_INK = true, MONTH_FOLD = true, FOLD_LEAN = true, OWN_CURATED = true, DEMO_INSIGHT = true;
   D.documentElement.setAttribute('data-calm-ink', CALM_INK ? 'on' : 'off');
+  /* v1.2.1 — the career-first newbie (markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md). One switch each;
+     all off = v1.2.0. PLAIN_STATS, PART_MONTH_QUIET and GLOSSARY are page switches in dashboard.html's
+     mf-v121-dash-flags, read here through <html data-…> with flag().
+     INSIGHT_LEAN: "You and the model" joins "More about this month". What stays open: your money, the month, what you
+       own and the record.
+     ALLIN_FAIR: "A year, all in" says a fund's own trading costs come out of its price, on top of the fund fee it shows.
+     OWN_PLAIN_FIRST: "What you own" leads each holding with what kind of business it is, then its name and ticker. A
+       hand-checked line (OWN_CURATED) leads where there is one; otherwise the industry, never the scraped description. */
+  var INSIGHT_LEAN = true, ALLIN_FAIR = true, OWN_PLAIN_FIRST = true;
+  D.documentElement.setAttribute('data-insight-lean', INSIGHT_LEAN ? 'on' : 'off');
   /* TWIN of STRAT_MONTHLY and DURATIONS in index.html (and DURATIONS in signup.html): the listed monthly price
      and each plan's discount. The dashboard has no price table of its own; a QA check asserts the three agree. */
   var PLAN_PRICES = { ma: 0, lm: 499, sm: 999 };
@@ -356,7 +369,7 @@
       OWNC[t] = Promise.all([getJSON('screener/prose/' + f), getJSON('screener/co/' + f),
                              OWN_CURATED ? getJSON('assets/plain-lines.json') : Promise.resolve(null)]).then(function (v) {
         var pr = v[0] || {}, co = v[1] || {}, cu = v[2] && v[2].lines ? v[2].lines[String(t).toUpperCase()] : null;
-        if (cu && cu.sells) return { line: String(cu.sells), busier: cu.busier ? String(cu.busier) : '', cap: Number(co.market_cap_cr) || 0 };   // v1.0.4
+        if (cu && cu.sells) return { line: String(cu.sells), busier: cu.busier ? String(cu.busier) : '', cap: Number(co.market_cap_cr) || 0, curated: true };   // v1.0.4
         return { line: oneLine(pr.description, co.name), cap: Number(co.market_cap_cr) || 0 };
       }).catch(function () { return { line: '', cap: 0 }; });
     }
@@ -367,10 +380,11 @@
     ownLoad(t).then(function (o) {
       if (!o || !root) return;
       var l = root.querySelector('[data-own-line="' + attrEsc(t) + '"]');
-      if (l && o.line) l.textContent = (prefix || '') + o.line;
+      var first = l && l.hasAttribute('data-own-first');                    // v1.2.1 OWN_PLAIN_FIRST: a hand-checked line or nothing
+      if (l && o.line && (!first || o.curated)) l.textContent = (prefix || '') + o.line;
       if (l && o.busier) {                                                   // v1.0.4 — OWN_CURATED
         var x = l.parentNode && l.parentNode.querySelector('.mi-own-x');
-        if (!x) { x = D.createElement('span'); x.className = 'mi-own-x'; l.parentNode.insertBefore(x, l.nextSibling); }
+        if (!x) { x = D.createElement('span'); x.className = 'mi-own-x'; if (first) l.parentNode.appendChild(x); else l.parentNode.insertBefore(x, l.nextSibling); }
         x.textContent = 'Busier when ' + o.busier.charAt(0).toLowerCase() + o.busier.slice(1);
       }
       var c = root.querySelector('[data-own-cap="' + attrEsc(t) + '"]');
@@ -466,6 +480,12 @@
     return ' Trading charges come on top: about ' + ca.pct.toFixed(2) + '% of the money a year' + atLakh(ca) +
       (cap && ca.chg != null ? ', about ' + esc(inr(r100(ca.chg))) + ' on your ' + esc(inr(cap)) + ', so about <b>' + esc(inr(r100(yearly + ca.chg))) + '</b> a year all in' : '') +
       ' (an estimate from this book’s average month in its backtest' + (ca.asof ? ', at Zerodha’s rates on ' + esc(ca.asof) : '') + ').';
+  }
+  // the end of "That's N% of your amount…": a fund's fee in rupees at 1% and 2%
+  function fundFees(cap) {
+    return ALLIN_FAIR   // v1.2.1: a fund's trading costs come out of its price, on top of the fee it shows
+      ? '. A 1% fund’s fee would be ' + esc(inr(cap * 0.01)) + ' and a 2% fund’s ' + esc(inr(cap * 0.02)) + ', before the fund’s own trading costs, which come out of its price.'
+      : '; a 1% fund’s fee would be ' + esc(inr(cap * 0.01)) + ', a 2% fund’s ' + esc(inr(cap * 0.02)) + '.';
   }
   function feeBlock(s) {
     if (!FEE_LINE || !s.key || PLAN_PRICES[s.key] == null) return '';
@@ -625,7 +645,7 @@
       else {
         var lead = 'Since <b>' + esc(dshort(sd.start)) + '</b>';
         if (sd.from && sd.fromIso > iso(sd.start)) lead = 'Since <b>' + esc(dshort(sd.from)) + '</b>, ' + (sd.recStart ? 'when the live record began' : 'your first full month');
-        t2 = lead + ': the model portfolio ' + span(sd.mp, sgn(sd.mp)) + ', its index ' + span(sd.bp, sgn(sd.bp)) + '.';
+        t2 = lead + ': the model portfolio ' + span(sd.mp, sgn(sd.mp)) + ', its ' + gl('index', 'index') + ' ' + span(sd.bp, sgn(sd.bp)) + '.';
         var rs = needCap ? 0 : s.capital * (sd.m - 1), rr = Math.round(Math.abs(rs));
         if (rr) t2 += ' On your ' + esc(inr(s.capital)) + ', that path comes to ' + span(rs, '<span style="white-space:nowrap">' + (rs > 0 ? '+' : '−') + esc(inr(rr)) + '</span>') + ', before tax and charges.';
       }
@@ -639,12 +659,12 @@
         var tot = ca.fee + ca.chg;
         t3 = GLANCE_LUMP
           ? 'About <b>' + esc(inr(r100(tot))) + '</b>: your fee ' + esc(inr(ca.fee)) + ' plus about ' + esc(inr(r100(ca.chg))) +
-            ' in trading charges, which go to the exchange and the government, not to us (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) +
-            '% of your amount; a 1% fund’s fee would be ' + esc(inr(ca.cap * 0.01)) + ', a 2% fund’s ' + esc(inr(ca.cap * 0.02)) + '.'
-          : 'About <b>' + esc(inr(r100(tot))) + '</b>: your fee ' + esc(inr(ca.fee)) + ' plus trading charges of about ' + esc(inr(r100(ca.chg))) +
-            ' (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) + '% of your amount; a 1% fund’s fee would be ' + esc(inr(ca.cap * 0.01)) + ', a 2% fund’s ' + esc(inr(ca.cap * 0.02)) + '.';
+            ' in ' + gl('charges', 'trading charges') + ', which go to the exchange and the government, not to us (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) +
+            '% of your amount' + fundFees(ca.cap)
+          : 'About <b>' + esc(inr(r100(tot))) + '</b>: your fee ' + esc(inr(ca.fee)) + ' plus ' + gl('charges', 'trading charges') + ' of about ' + esc(inr(r100(ca.chg))) +
+            ' (estimate). That’s ' + (tot / ca.cap * 100).toFixed(1) + '% of your amount' + fundFees(ca.cap);
       } else {
-        t3 = 'Your fee: <b>' + esc(inr(ca.fee)) + '</b> a year.' + (ca.pct != null ? ' Trading charges come on top: about ' + ca.pct.toFixed(2) + '% of the money a year' + atLakh(ca) + '.' : '');
+        t3 = 'Your fee: <b>' + esc(inr(ca.fee)) + '</b> a year.' + (ca.pct != null ? ' ' + gl('charges', 'Trading charges') + ' come on top: about ' + ca.pct.toFixed(2) + '% of the money a year' + atLakh(ca) + '.' : '');
       }
       rows.push(['A year, all in', t3]);
     }
@@ -709,6 +729,12 @@
       '<p class="mi-p">' + esc(OWN_WHY[s.key] || '') + '</p>' +
       '<ul class="mi-own-list' + (open || n <= 5 ? '' : ' is-short') + '">' + rows.map(function (x) {
         var t = String(x.ticker);
+        if (OWN_PLAIN_FIRST) {   // v1.2.1: what kind of business, then the name and the ticker a broker knows it by
+          var pl = ma ? etfLine(t) : (plainFor(x.industry) || x.industry || ''), ind = !ma && plainFor(x.industry) && x.industry;
+          return '<li class="mi-own-pf"><span class="mi-own-l" data-own-line="' + esc(t) + '" data-own-first="1">' + esc(pl) + '</span>' +
+            '<span class="mi-own-m"><a class="mi-own-n" href="/scores/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">' + esc(shortName(x.company_name || t)) + '</a>' +
+            ' · ' + esc(t) + (ind ? ' · ' + esc(ind) : '') + '<span data-own-cap="' + esc(t) + '"></span></span></li>';
+        }
         return '<li><a class="mi-own-n" href="/scores/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">' + esc(shortName(x.company_name || t)) + '</a>' +
           '<span class="mi-own-m"> · ' + esc(x.industry || (ma ? 'ETF' : '')) + '<span data-own-cap="' + esc(t) + '"></span></span>' +
           '<span class="mi-own-l" data-own-line="' + esc(t) + '">' + (ma ? esc(etfLine(t)) : '') + '</span>' +
@@ -747,7 +773,10 @@
     var port = lb.port, parts = [];
     var dir = port > 0.05 ? 'up' : port < -0.05 ? 'down' : 'flat';
     var since = s.rebal ? ' since the list changed on ' + esc(dshort(s.rebal)) : ' since the list changed';
-    var head = 'Your ' + esc(s.book) + ' portfolio is ' + (dir === 'flat' ? 'flat' : dir + ' ' + span(port, Math.abs(port).toFixed(2) + '%')) + since;
+    // v1.2.1 PART_MONTH_QUIET: the figure is printed once, in the profit card under this paragraph
+    var quiet = flag('part-month-quiet');
+    var head = 'Your ' + esc(s.book) + ' portfolio is ' + (dir === 'flat' || quiet ? dir : dir + ' ' + span(port, Math.abs(port).toFixed(2) + '%')) + since +
+      (quiet && dir !== 'flat' && shown(D.getElementById('profit-card')) ? ' (the figure is in <a href="#profit-card">This month so far</a>, below)' : '');
     if (bench && bench.live) {
       var gap = r2(port) - r2(bench.bench);
       var g = Math.abs(gap) <= 0.05 ? 'level with it' : (span(gap, Math.abs(gap).toFixed(2) + ' points') + (gap > 0 ? ' ahead' : ' behind'));
@@ -755,7 +784,7 @@
     } else head += '.';
     parts.push(head);
     var plain = plainMonth(s), drivers = '';
-    if (plain && W._capEntered && s.capital > 0 && dir !== 'flat') {
+    if (plain && !quiet && W._capEntered && s.capital > 0 && dir !== 'flat') {
       /* V44.6: the same rupees the profit card prints below this paragraph. Capital times the percentage left out
          the cash whole shares leave over, so one screen read +₹26,169 here and +₹26,027 there. */
       var pa = W._profitAbs, own = pa && pa.cap === s.capital && Math.abs(pa.port - port) < 0.005;
@@ -816,7 +845,7 @@
     var next = new Date(); next = new Date(next.getFullYear(), next.getMonth() + 1, 1);
     parts.push(left ? 'You still have ' + plural(left, 'order') + ' to place this month.' : 'The next list lands on ' + esc(dshort(next)) + '.');
 
-    show(el, '<div class="mi-head"><h2>' + (PLAIN_ALWAYS ? 'This month, in plain words' : 'Your month in one paragraph') + '</h2><span class="mi-sub">Live prices</span></div>' +
+    show(el, '<div class="mi-head"><h2>' + (PLAIN_ALWAYS ? 'This month, in plain words' : 'Your month in one paragraph') + '</h2><span class="mi-sub">' + (flag('plain-stats') ? 'Today’s prices' : 'Live prices') + '</span></div>' +
       '<p class="mi-p">' + parts.join(' ') + '</p>' +
       learn((plain && drivers ? [drivers] : []).concat(mkt ? [mkt] : []).concat(['Written by the page from its own numbers each time it loads: the weighted move of the book’s holdings since the rebalance (model weights, published prices), the same index the profit card uses, and the contributions in “What moved your number”. Nothing in it is typed by hand, and it never says what to do beyond the model’s published orders.'])));
   }
@@ -844,30 +873,35 @@
       // calendar days, midnight to midnight: a rounded elapsed time read 21 after noon on a 20-day cycle
       var dayN = null;
       if (s.rebal) { var d0 = new Date(s.rebal.getTime()), d1 = new Date(); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); dayN = Math.max(1, Math.round((d1 - d0) / 864e5)); }
-      var lead = port != null
+      // v1.2.1 PLAIN_STATS: "8 in 10 months" for "the middle 80%", "a typical month" for "the median month".
+      // PART_MONTH_QUIET: the range alone; this cycle stays a dot on the bar, its figure is in the profit card.
+      var ps = flag('plain-stats'), quiet = flag('part-month-quiet');
+      var lead = port != null && !quiet
         ? 'This cycle so far: ' + span(port, sgn(port)) + (dayN ? ' after ' + plural(dayN, 'day') : '') + '. In the backtest the middle 80% of months ended between ' + sgn(p10, 1) + ' and ' + sgn(p90, 1) +
           ', and <b>' + below + ' of ' + months.length + '</b> months ended lower than this. The worst was ' + span(lo, sgn(lo, 1)) + (worstM ? ' (' + esc(monthName(worstM[0])) + ')' : '') + '.'
-        : 'In the backtest the middle 80% of months ended between ' + sgn(p10, 1) + ' and ' + sgn(p90, 1) + ', the median month was ' + sgn(p50, 1) + ' and the worst was ' + span(lo, sgn(lo, 1)) + (worstM ? ' (' + esc(monthName(worstM[0])) + ')' : '') + '.' +
+        : (ps ? 'In the ' + gl('backtest', 'backtest') + ', 8 in 10 months ended between ' + sgn(p10, 1) + ' and ' + sgn(p90, 1) + '. A typical month was ' + sgn(p50, 1) + '; the worst was '
+              : 'In the backtest the middle 80% of months ended between ' + sgn(p10, 1) + ' and ' + sgn(p90, 1) + ', the median month was ' + sgn(p50, 1) + ' and the worst was ') +
+          span(lo, sgn(lo, 1)) + (worstM ? ' (' + esc(monthName(worstM[0])) + ')' : '') + '.' +
           (s.demo ? ' On a member’s dashboard, this cycle’s figure appears as a dot on the range.' : '');
       var rup = '';
       if (NORMAL_RUPEES && !s.demo && s.capEntered && s.capital > 0) {         // V45.0
         var rr = function (p) { var v = r100(s.capital * p / 100); return (v > 0 ? '+' : v < 0 ? '\u2212' : '') + esc(inr(Math.abs(v))); };
-        rup = '<p class="mi-p">On your ' + esc(inr(s.capital)) + ', the middle 80% of backtest months ran from ' + rr(p10) + ' to ' + rr(p90) +
+        rup = '<p class="mi-p">On your ' + esc(inr(s.capital)) + (ps ? ', 8 in 10 backtest months ran from ' : ', the middle 80% of backtest months ran from ') + rr(p10) + ' to ' + rr(p90) +
           '; the worst month was ' + rr(lo) + '.</p>';
       }
       html += '<p class="mi-p">' + lead + '</p>' + rup +
-        '<div class="mi-range" role="img" aria-label="' + esc('Backtest monthly returns from ' + sgn(lo, 1) + ' to ' + sgn(hi, 1) + '; middle 80% between ' + sgn(p10, 1) + ' and ' + sgn(p90, 1) + (port != null ? '; this cycle so far ' + sgn(port) : '')) + '">' +
+        '<div class="mi-range" role="img" aria-label="' + esc('Backtest monthly returns from ' + sgn(lo, 1) + ' to ' + sgn(hi, 1) + (ps ? '; 8 in 10 months between ' : '; middle 80% between ') + sgn(p10, 1) + ' and ' + sgn(p90, 1) + (port != null ? '; this cycle so far ' + sgn(port) : '')) + '">' +
           '<span class="mi-rtrack"></span>' +
           '<span class="mi-rband" style="left:' + pos(p10) + ';width:' + ((p90 - p10) / span_ * 100).toFixed(2) + '%"></span>' +
           '<span class="mi-rtick" style="left:' + pos(p50) + '"></span>' +
           (port != null ? '<span class="mi-rdot ' + tone(port) + '" style="left:' + pos(port) + '"></span><span class="mi-rcap ' + tone(port) + '" style="left:' + pos(port) + '">This cycle</span>' : '') +
           '<span class="mi-rlbl mi-l0" style="left:0">' + sgn(lo, 1) + '</span><span class="mi-rlbl mi-l1">' + sgn(hi, 1) + '</span>' +
         '</div>' +
-        '<div class="mi-legend"><span><i></i>Middle 80% of backtest months</span><span><i class="mi-lk-tick"></i>Median month</span></div>';
+        '<div class="mi-legend"><span><i></i>' + (ps ? '8 in 10 backtest months' : 'Middle 80% of backtest months') + '</span><span><i class="mi-lk-tick"></i>' + (ps ? 'Typical month' : 'Median month') + '</span></div>';
     } else {
       W.__miNormal = null;
       html += '<p class="mi-p">In its backtest, <b>' + neg + ' of ' + tot + '</b> months ended negative' + (worstTxt ? ' and the worst was ' + span(-1, esc(worstTxt.replace('-', '−'))) : '') + '.' +
-        (port != null ? ' This cycle so far: ' + span(port, sgn(port)) + '.' : '') + '</p>';
+        (port != null && !flag('part-month-quiet') ? ' This cycle so far: ' + span(port, sgn(port)) + '.' : '') + '</p>';
     }
     // the live record against that range
     var cyc = hist && hist.cycles ? hist.cycles.filter(function (c) { return c.strategies && c.strategies[s.key] && c.strategies[s.key].live_pct != null; }) : [];
@@ -915,7 +949,7 @@
         // the two sides net to the gap printed above (4.10 − 1.72 = 2.38), so the share is never of the gap itself
         html += '<p class="mi-k">Put it ahead of the index</p><div class="mi-chips">' + pos.slice(0, 3).map(chip).join('') + '</div>' +
           (pos.length > 3 ? '<p class="mi-note" style="margin-top:4px">These three added ' + top3.toFixed(2) + ' of the ' + sumPos.toFixed(2) +
-            ' pts that the names ahead of the index added' + (sumNeg < -0.005 ? '; the names behind it took ' + Math.abs(sumNeg).toFixed(2) + ' pts back' : '') + '.</p>' : '');
+            (flag('plain-stats') ? ' points' : ' pts') + ' that the names ahead of the index added' + (sumNeg < -0.005 ? '; the names behind it took ' + Math.abs(sumNeg).toFixed(2) + (flag('plain-stats') ? ' points' : ' pts') + ' back' : '') + '.</p>' : '');
       }
       if (neg.length) html += '<p class="mi-k">Held it back</p><div class="mi-chips">' + neg.slice(0, 3).map(chip).join('') + '</div>';
       any = true;
@@ -935,7 +969,8 @@
       any = true;
     }
     if (!any) { hide('mi-vs'); return; }
-    show(el, '<div class="mi-head"><h2>Ahead or behind the index, and why</h2><span class="mi-sub">Live prices · industry split to the last close</span></div>' + html +
+    show(el, '<div class="mi-head"><h2>Ahead or behind the index, and why</h2><span class="mi-sub">' +
+      (flag('plain-stats') ? 'Today’s prices · industries as of the last close' : 'Live prices · industry split to the last close') + '</span></div>' + html +
       learn(['A holding’s share of the gap is its weight times how far its own move beat or trailed the index’s. The shares add up to the gap exactly.',
              '“Industry choice” is what the book gained or lost by holding more or less of each NSE industry than its index; “stock choice” is what the particular stocks did within their industries (the Brinson-Fachler method). The index is rebuilt from its own constituents’ official closes with free-float weights from the MindForge snapshot, so it can differ a little from the published level; NSE publishes official weights monthly.']));
   }
@@ -1629,7 +1664,8 @@
   // before()/after(), so the fold is a class on <html>, screen only (print as before).
   var INSIGHT_FOLD = true;
   var FOLD = (TODAY_FOLD ? [['mi-today', 'today’s biggest moves']] : []).concat([['attrib-card', 'what moved your number'], ['mi-vs', 'the index'], ['mi-weather', 'the market'],
-              ['mi-risk', 'what could move it'], ['why25', 'why these names'], ['alloc-card', 'the mix'], ['pmap-card', 'the map']]);
+              ['mi-risk', 'what could move it']].concat(INSIGHT_LEAN ? [['mi-you', 'you and the model']] : [],   // v1.2.1
+              [['why25', 'why these names'], ['alloc-card', 'the mix'], ['pmap-card', 'the map']]));
   function foldKey(s) { return 'mfc_insight_more' + (s && s.demo ? '::demo' : ''); }
   function shown(el) { return el && !el.hidden && el.style.display !== 'none' && (el.textContent || '').trim() ? el : null; }
   function renderFold(s) {
@@ -1698,7 +1734,9 @@
     root.classList.toggle('mi-month-folded', !open);
     b.hidden = false;
     b.setAttribute('aria-expanded', open ? 'true' : 'false');
-    b.innerHTML = open ? '<span>Less about this month so far</span>'
+    b.innerHTML = flag('plain-stats')   // v1.2.1
+      ? (open ? '<span>Hide this month’s detail</span>' : '<span>This month in detail <small>how it’s going against the index, and whether that’s normal</small></span>')
+      : open ? '<span>Less about this month so far</span>'
       : '<span>This month in detail<small>the month so far, against its index &middot; is this normal?</small></span>';
   }
   function renderInsight() {

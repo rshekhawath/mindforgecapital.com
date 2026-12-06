@@ -951,7 +951,12 @@
 // v1.2.0 -> mfc-v165. The dashboard's orders work (iPad basket in the same tab, "This month, step by step", Match my
 // orders, the broker list, Market or Limit): mfc-dash.js's token, and two new cache-first assets with their own ?v
 // (mfc-orders.js 1, mfc-orders.css 1). No precached document changed.
-const CACHE = 'mfc-v165';
+// v1.2.1 -> mfc-v166. The career-first newbie (markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md): plainer
+// words and switches on the homepage and the dashboard, the fee in rupees, the one order count everywhere (ONE_COUNT).
+// mfc-dash.js's token, mfc-insight.js 17, mfc-insight.css 10, mfc-orders.js 2, mfc-orders.css 2, and one new
+// cache-first asset with its own ?v, mfc-gloss.js 1, like v1.2.0's two (not precached: no script is). No precached
+// document changed.
+const CACHE = 'mfc-v166';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

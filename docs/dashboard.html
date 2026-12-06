@@ -28,7 +28,7 @@
      the way down. Measured on slow 4G: with this hint the first visit's main content comes 0.7 s
      sooner than without it. (The stylesheet stayed inline in this page on purpose: as a file of
      its own it delayed first paint by 0.55 s and saved a repeat visitor nothing that matters.) -->
-<link rel="preload" as="script" href="assets/mfc-dash.js?v=4bf6073e">
+<link rel="preload" as="script" href="assets/mfc-dash.js?v=7248ffe9">
 <script id="mf-v443-early">
 /* V44.3 — START THE MEMBER'S TWO READS AT THE TOP OF THE PAGE. init() sits 76% of the way
    down this file, so on a slow 4G phone the request for the member's picks did not even
@@ -3317,6 +3317,55 @@ html[data-bps-text="off"] .sc-gap{ display:none !important; }
   R.setAttribute('data-choice-labels', CHOICE_LABELS === 'plain' ? 'plain' : 'v103');
   R.setAttribute('data-cycle-charges', CYCLE_CHARGES === 'rates' ? 'on' : 'off');
 })();</script>
+<script id="mf-v121-dash-flags">(function(){
+  // v1.2.1 — the career-first newbie (markdowns/persona-audit-2026-12-05-homepage-and-dashboard.md). One switch each;
+  // all off = v1.2.0. ORDER_NAMES and LIMIT_LATER are in mfc-orders.js; INSIGHT_LEAN, ALLIN_FAIR and OWN_PLAIN_FIRST
+  // in mfc-insight.js. The order count (ONE_COUNT) is a bug fix in mfc-dash.js, with no switch.
+  var PLAIN_ORDERS = true;      // the orders card, its subtitle and the sticky bar in plain words ("went through", "Amount")
+  var PILLS_ONE = true;         // "Plan active until {date}"; the foot line gives the next list's date and drops the repeat
+  var PART_MONTH_QUIET = true;  // the month-so-far return once, in the profit card: body ink, one size smaller, no pulsing dot
+  var PLAIN_STATS = true;       // "points" for "pts", "8 in 10 months" for "the middle 80%", "Today's prices" for "Live prices"
+  var GLOSSARY = true;          // DDPI, TPIN, the two order prices, index, trading charges and backtest explain themselves on a tap (assets/mfc-gloss.js)
+  var INVEST_RISK = false;      // Q4, off until the owner answers: "Invest at your own risk." in the disclaimer
+  var R = document.documentElement;
+  R.setAttribute('data-plain-orders', PLAIN_ORDERS ? 'on' : 'off');
+  R.setAttribute('data-pills-one', PILLS_ONE ? 'on' : 'off');
+  R.setAttribute('data-part-month-quiet', PART_MONTH_QUIET ? 'on' : 'off');
+  R.setAttribute('data-plain-stats', PLAIN_STATS ? 'on' : 'off');
+  R.setAttribute('data-glossary', GLOSSARY ? 'on' : 'off');
+  R.setAttribute('data-invest-risk', INVEST_RISK ? 'on' : 'off');
+  // the words that live in this page's markup (the scripts write the rest). Both cards start hidden, so nothing flashes.
+  document.addEventListener('DOMContentLoaded', function () {
+    function say(sel, from, to) {
+      var e = document.querySelector(sel), t = e && e.firstChild;
+      if (t && t.nodeType === 3 && t.nodeValue === from) t.nodeValue = to;
+    }
+    if (PART_MONTH_QUIET) say('#profit-card .pc-label-t', 'Your portfolio this month', 'This month so far');
+    if (PLAIN_ORDERS) say('#mf-abar .mf-abar-cap-k', 'Capital', 'Amount');
+    if (INVEST_RISK) {
+      var d = document.querySelector('.disclaimer'), w = d && document.createTreeWalker(d, NodeFilter.SHOW_TEXT), n;
+      while (w && (n = w.nextNode())) if (n.nodeValue.indexOf('Trade at your own risk.') >= 0) { n.nodeValue = n.nodeValue.replace('Trade at your own risk.', 'Invest at your own risk.'); break; }
+    }
+  });
+})();</script>
+<style id="mf-v121-dash">
+/* v1.2.1 — PART_MONTH_QUIET: a few days of a monthly book, said once and quietly. The sign carries the direction. */
+html[data-part-month-quiet="on"] #profit-card .pc-livedot{ display:none; animation:none; }
+html[data-part-month-quiet="on"] #profit-card .pc-pct{ font-size:26px; color:var(--text,#0c1831); }
+/* v1.2.1 — OWN_PLAIN_FIRST: what kind of business first, in body ink; the name, ticker and industry under it */
+.mi-own-pf .mi-own-l{ margin-top:0; font-size:14px; color:var(--text); }
+.mi-own-pf .mi-own-m{ display:block; margin-top:3px; font-size:12.5px; }
+.mi-own-pf .mi-own-n{ font-weight:700; }
+/* v1.2.1 — GLOSSARY: a term that explains itself (assets/mfc-gloss.js). Same font, a dotted underline, no layout shift. */
+/* "html button.gl" outranks the phone rule (html button{min-height:44px; display:inline-flex}) that would make the
+   term a 44px box and open a gap in its sentence; the 44px touch pad is the ::after below instead. */
+html button.gl{ position:relative; display:inline; min-height:0; margin:0; padding:0; border:0; border-radius:0; background:none;
+  box-shadow:none; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; line-height:inherit;
+  text-align:inherit; vertical-align:baseline; text-decoration:underline dotted; text-decoration-thickness:1px;
+  text-underline-offset:3px; cursor:help; -webkit-tap-highlight-color:transparent; }
+@media (pointer:coarse){ html button.gl::after{ content:''; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); } }
+html button.gl:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; border-radius:3px; }
+</style>
 <style id="mf-v104-dash">
 /* v1.0.4 — the calm compounder: one rule set per switch (mf-v104-dash-flags; the insight switches in mfc-insight.js) */
 /* GLANCE_SPARK: the amount at each month end, the index dashed; no axis, no colour */
@@ -5987,7 +6036,7 @@ html[data-theme="dark"] .new-tag{ color:#34d399; background:rgba(52,211,153,.13)
   <span id="toast-msg">Copied</span>
 </div>
 
-<script src="assets/mfc-dash.js?v=4bf6073e"></script>
+<script src="assets/mfc-dash.js?v=7248ffe9"></script>
 <script>
 // MF-SCROLL-PROG v3.4
 (function() {
@@ -8464,10 +8513,11 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <script defer src="assets/mfc-chrome.js?v=4490"></script>
 <!-- V42.3 — the two modes and the insight cards (markdowns/dashboard_updates.md). A separate file,
      so this page only gains the hook calls above. -->
-<script defer src="assets/mfc-insight.js?v=16"></script>
+<script defer src="assets/mfc-insight.js?v=17"></script>
 <!-- v1.2.0 — "This month, step by step", "Match my orders" and the return from Kite (mfc-orders.js). After
      mfc-insight.js, because the step card sits under its view switch. SIMPLE / MATCH / KITE_RETURN in that file. -->
-<script defer src="assets/mfc-orders.js?v=1"></script>
+<script defer src="assets/mfc-orders.js?v=2"></script>
+<script defer src="assets/mfc-gloss.js?v=1"></script>
 
 <!-- ═══ V27.6 · MOBILE DENSITY — PHONES ONLY (max-width:600px) ════════════════
      Mobile users reported too much scrolling. Every rule below is scoped to
@@ -8487,8 +8537,8 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
      to the page's own body styles. Measured — moving it to the head took
      .vfy-card on the dashboard from 16px to 18px of phone padding. -->
 <link rel="stylesheet" href="assets/mfc-chrome.css?v=10">
-<link rel="stylesheet" href="assets/mfc-insight.css?v=9">
-<link rel="stylesheet" href="assets/mfc-orders.css?v=1">
+<link rel="stylesheet" href="assets/mfc-insight.css?v=10">
+<link rel="stylesheet" href="assets/mfc-orders.css?v=2">
 
 <!-- ============================================================================
      V29.5 — THE 16px RULE: MOBILE SAFARI ZOOMS INTO ANY FIELD SMALLER THAN THIS.
