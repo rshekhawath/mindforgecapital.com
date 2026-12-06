@@ -37,7 +37,7 @@
 <meta name="twitter:description" content="Answers to what people ask before subscribing to MindForge Capital: cost, capital, your job and tax, stopping, risk and the alternatives. And the three people behind every list.">
 <meta name="twitter:image" content="https://mindforgecapital.com/assets/og/home.png">
 
-<link rel="stylesheet" href="/assets/mfc-calc.css?v=409">
+<link rel="stylesheet" href="/assets/mfc-calc.css?v=410">
 <script>/* MFC theme (V17.5): FOUC-free apply + injected nav toggle. Default LIGHT; dark is explicit opt-in. Self-contained, no deps. */
 (function(){var D=document,R=D.documentElement;
 function get(){try{return localStorage.getItem('mfc-theme')==='dark'?'dark':'light';}catch(e){return'light';}}
@@ -54,7 +54,7 @@ sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')=
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
 <link rel="stylesheet" href="/assets/mfc-finish.css?v=4430">
-<link rel="stylesheet" href="/assets/mfc-deep.css?v=7">
+<link rel="stylesheet" href="/assets/mfc-deep.css?v=8">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -440,7 +440,7 @@ html[data-theme="dark"] .tm-role{ color:#9dbcff; }
 <footer class="cfoot">
   <div class="cfoot-in">
     <nav class="cfoot-nav" aria-label="Footer">
-      <a href="/">Home</a><a href="/how-it-works/">How it works</a><a href="/strategies.html">Strategies</a><a href="/methodology/">How a book is built</a><a href="/risk/">Risks</a><a href="/compare/">Compare</a><a href="/fees-and-tax/">Fees and tax</a><a href="/learn/">Learn</a><a href="/faq/">FAQ</a><a href="/factor-report/">Factor Report</a><a href="/calculators/">Calculators</a><a href="/disclosures.html">Disclosures</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
+      <a href="/">Home</a><a href="/how-it-works/">How it works</a><a href="/strategies.html">Strategies</a><a href="/performance/">Performance</a><a href="/methodology/">How a book is built</a><a href="/risk/">Risks</a><a href="/compare/">Compare</a><a href="/fees-and-tax/">Fees and tax</a><a href="/learn/">Learn</a><a href="/faq/">FAQ</a><a href="/factor-report/">Factor Report</a><a href="/calculators/">Calculators</a><a href="/disclosures.html">Disclosures</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
     </nav>
     <div class="cfoot-legal">
       <p class="cfoot-cred"><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span></p>
@@ -478,6 +478,22 @@ html[data-theme="dark"] .tm-role{ color:#9dbcff; }
   window.addEventListener('scroll', function(){ if (!t) { t = true; requestAnimationFrame(upd); } }, {passive:true});
   window.addEventListener('resize', upd, {passive:true});
   upd();
+})();
+/* v1.0.3 — a link to one answer (/faq/#faq-sip, #faq-plans, from 30 places on the
+   site) landed on a CLOSED question: the id sits on the <details>, and nothing
+   opened it. Ported from the homepage's V39.5 fix. */
+(function(){
+  function openFaq(id){
+    try { var d = id && document.getElementById(id);
+      if (d && d.tagName === 'DETAILS' && d.classList.contains('faq-item')) d.open = true; } catch (e) {}
+  }
+  function fromHash(){ if (/^#faq-/.test(location.hash)) openFaq(decodeURIComponent(location.hash.slice(1))); }
+  document.addEventListener('click', function(e){
+    var a = e.target.closest && e.target.closest('a[href*="#faq-"]');
+    if (a) { var h = a.getAttribute('href'); openFaq(h.slice(h.indexOf('#') + 1)); }
+  }, true);
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
 })();
 (function(){
   var ham = document.querySelector('.nav-hamburger'), links = document.getElementById('primary-nav');

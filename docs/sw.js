@@ -961,7 +961,11 @@
 // v1.2.2 -> mfc-v168. SIMPLE2 (the owner's "simplify further"): the member dashboard is the amount, a smallcase-style
 // rebalance and the member's own holdings; two new cache-first assets with their own ?v, mfc-simple.js 1 and
 // mfc-simple.css 1 (not precached). Public pages that named the removed tools are reworded (index.html among them).
-const CACHE = 'mfc-v171';
+// v1.0.3 (12-06, the re-baselined numbering) -> mfc-v172. Device QA on desktop, iPhone and iPad: mfc-deep.css 8
+// (an anchor lands below the sticky header) and mfc-calc.css 410 (the calculators' bars share one baseline); the
+// Performance tabs, edge cue and dark charts, the FAQ's deep links, sign-up's nav button, the 404's order and the
+// homepage (no longer loads the retired walkthrough's files) changed.
+const CACHE = 'mfc-v172';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

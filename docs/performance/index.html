@@ -37,7 +37,7 @@
 <meta name="twitter:description" content="The backtest of each MindForge model portfolio after tax: growth, year by year, deepest falls, every month, and against real funds and its index. Switch between MultiAsset, LargeMidcap 250 and SmallMicro 500.">
 <meta name="twitter:image" content="https://mindforgecapital.com/assets/og/home.png">
 
-<link rel="stylesheet" href="/assets/mfc-calc.css?v=409">
+<link rel="stylesheet" href="/assets/mfc-calc.css?v=410">
 <script>/* MFC theme (V17.5): FOUC-free apply + injected nav toggle. Default LIGHT; dark is explicit opt-in. Self-contained, no deps. */
 (function(){var D=document,R=D.documentElement;
 function get(){try{return localStorage.getItem('mfc-theme')==='dark'?'dark':'light';}catch(e){return'light';}}
@@ -54,7 +54,7 @@ sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')=
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
 <link rel="stylesheet" href="/assets/mfc-finish.css?v=4430">
-<link rel="stylesheet" href="/assets/mfc-deep.css?v=7">
+<link rel="stylesheet" href="/assets/mfc-deep.css?v=8">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -94,10 +94,14 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
 </script>
 <style id="mf-v102-perf">
 .pf-tabs{ display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 18px; padding:6px; border-radius:14px; background:var(--ink2,#fff); border:0.5px solid var(--border2,rgba(37,99,235,.2)); width:max-content; max-width:100%; }
-.pf-tab{ min-height:44px; padding:0 18px; border-radius:10px; border:0; background:transparent; font:inherit; font-size:15px; font-weight:700; color:var(--text2,#1e3a5f); cursor:pointer; }
+.pf-tab{ display:inline-flex; flex-direction:column; align-items:center; justify-content:center; min-height:44px; padding:0 18px; border-radius:10px; border:0; background:transparent; font:inherit; font-size:15px; font-weight:700; line-height:1.25; color:var(--text2,#1e3a5f); cursor:pointer; }
 .pf-tab[aria-selected="true"]{ background:var(--accent,#1a50d8); color:#fff; }
 .pf-tab:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; }
-.pf-tab small{ display:block; font-size:11px; font-weight:600; opacity:.8; margin-top:-2px; }
+/* v1.0.3 — Safari lays a <button> out as a flex row, so display:block on the label
+   did not drop it under the name there ("LargeMidcap 250Established", on iPhone,
+   iPad and Mac). The tab itself is now a column flexbox: name, then label, in
+   every engine. */
+.pf-tab small{ display:block; font-size:11px; font-weight:600; opacity:.8; margin-top:1px; }
 .pf-loading{ padding:40px 0; color:var(--text3,#475569); }
 .pf-head{ display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px 20px; margin:0 0 16px; }
 .pf-role{ margin:0; font-size:17px; font-weight:650; color:var(--text,#0c1831); }
@@ -147,8 +151,17 @@ html[data-theme="dark"] .pf-up{ color:#4ade80 !important; } html[data-theme="dar
 .pf-gal{ display:grid; gap:18px; }
 .pf-fig{ margin:0; } .pf-fig figcaption{ font-size:13px; font-weight:700; color:var(--text2,#1e3a5f); margin:0 0 6px; }
 .pf-fig img{ width:100%; height:auto; border-radius:10px; display:block; }
+/* v1.0.3 — these are the strategy pages' matplotlib PNGs (white figures). The strategy
+   pages re-map them on the dark theme (mfc-finish.css, V33.3); here they stayed white
+   slabs. Same measured recipe, and paper stays white. */
+html[data-theme="dark"] .pf-fig img{ filter:invert(1) hue-rotate(185deg) brightness(1.15) saturate(1.2); }
+@media print{ html[data-theme="dark"] .pf-fig img{ filter:none; } }
 .pf-sr{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
 .pf-cmp-w{ overflow-x:auto; }
+/* v1.0.3 — the house edge cue (V34.0): the month grid and the three-portfolio table
+   scroll sideways on a phone and gave no sign of it. The class goes on only while
+   something is hidden to the right (script at the foot of the page). */
+.mfx-more-r{ -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent); }
 .pf-cmp{ width:100%; min-width:720px; border-collapse:collapse; font-size:14px; }
 .pf-cmp th,.pf-cmp td{ padding:11px 10px; text-align:left; border-bottom:0.5px solid var(--border,rgba(37,99,235,.12)); vertical-align:top; }
 .pf-cmp thead th{ font-size:11.5px; letter-spacing:.05em; text-transform:uppercase; color:var(--text3,#475569); }
@@ -170,7 +183,12 @@ html[data-theme="dark"] .pf-strong{ color:#4ade80; } html[data-theme="dark"] .pf
 .by-v{ font-size:19px; font-weight:800; color:#b42318; font-variant-numeric:tabular-nums; white-space:nowrap; }
 html[data-theme="dark"] .by-v{ color:#fca5a5; }
 @media (max-width:900px){ .pf-kpis{ grid-template-columns:repeat(2,minmax(0,1fr)); } .pf-two{ grid-template-columns:minmax(0,1fr); } }
-@media (max-width:560px){ .pf-kv{ font-size:20px; } .pf-card{ padding:16px 14px; } .pf-rr{ grid-template-columns:minmax(0,1fr) 4rem; } .pf-rr .pf-rt{ grid-column:1 / -1; grid-row:2; } .pf-tab{ padding:0 12px; font-size:14px; } }
+@media (max-width:560px){ .pf-kv{ font-size:20px; } .pf-card{ padding:16px 14px; } .pf-rr{ grid-template-columns:minmax(0,1fr) 4rem; } .pf-rr .pf-rt{ grid-column:1 / -1; grid-row:2; }
+  /* the three tabs share one row, each as wide as its name (instead of two and an
+     orphan); a name only wraps below 375px */
+  .pf-tabs{ flex-wrap:nowrap; width:100%; gap:4px; padding:4px; }
+  .pf-tab{ flex:1 1 auto; min-width:0; padding:7px 6px; font-size:14px; text-align:center; } }
+@media (max-width:400px){ .pf-tab{ font-size:13px; padding:7px 4px; } }
 </style>
 </head>
 <body class="dp-page">
@@ -248,7 +266,7 @@ html[data-theme="dark"] .by-v{ color:#fca5a5; }
 <footer class="cfoot">
   <div class="cfoot-in">
     <nav class="cfoot-nav" aria-label="Footer">
-      <a href="/">Home</a><a href="/how-it-works/">How it works</a><a href="/strategies.html">Strategies</a><a href="/methodology/">How a book is built</a><a href="/risk/">Risks</a><a href="/compare/">Compare</a><a href="/fees-and-tax/">Fees and tax</a><a href="/learn/">Learn</a><a href="/faq/">FAQ</a><a href="/factor-report/">Factor Report</a><a href="/calculators/">Calculators</a><a href="/disclosures.html">Disclosures</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
+      <a href="/">Home</a><a href="/how-it-works/">How it works</a><a href="/strategies.html">Strategies</a><a href="/performance/">Performance</a><a href="/methodology/">How a book is built</a><a href="/risk/">Risks</a><a href="/compare/">Compare</a><a href="/fees-and-tax/">Fees and tax</a><a href="/learn/">Learn</a><a href="/faq/">FAQ</a><a href="/factor-report/">Factor Report</a><a href="/calculators/">Calculators</a><a href="/disclosures.html">Disclosures</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a>
     </nav>
     <div class="cfoot-legal">
       <p class="cfoot-cred"><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span></p>
@@ -269,6 +287,29 @@ html[data-theme="dark"] .by-v{ color:#fca5a5; }
 
 <script src="/assets/mfc-deep.js?v=3" defer></script>
 <script src="/assets/mfc-perf.js?v=1" defer></script>
+<script id="mfc-scroll-cue">
+/* v1.0.3 — mark a sideways scroller that still has content to its right (the
+   site's V34.0 cue). The month grid is drawn again on every tab switch, so this
+   watches the panel rather than a fixed list. Fail-soft. */
+(function(){
+  try{
+    var SEL='.pf-heat-scroll,.pf-cmp-w';
+    function sync(el){
+      var max=el.scrollWidth-el.clientWidth;
+      el.classList.toggle('mfx-more-r', max>8 && el.scrollLeft < max-4);
+    }
+    function all(){ [].forEach.call(document.querySelectorAll(SEL), sync); }
+    document.addEventListener('scroll', function(e){
+      var t=e.target; if (t && t.nodeType===1 && t.matches && t.matches(SEL)) sync(t);
+    }, {capture:true, passive:true});
+    window.addEventListener('resize', all, {passive:true});
+    window.addEventListener('load', all);
+    var p=document.getElementById('pf-panel');
+    if (p && typeof MutationObserver==='function') new MutationObserver(all).observe(p,{childList:true,subtree:true});
+    all();
+  }catch(e){}
+})();
+</script>
 
 <script src="/assets/mfc-offer.js?v=4430" defer></script>
 <script defer src="/assets/mfc-chrome.js?v=4490"></script>
