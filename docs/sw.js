@@ -961,7 +961,7 @@
 // v1.2.2 -> mfc-v168. SIMPLE2 (the owner's "simplify further"): the member dashboard is the amount, a smallcase-style
 // rebalance and the member's own holdings; two new cache-first assets with their own ?v, mfc-simple.js 1 and
 // mfc-simple.css 1 (not precached). Public pages that named the removed tools are reworded (index.html among them).
-const CACHE = 'mfc-v168';
+const CACHE = 'mfc-v169';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

@@ -57,7 +57,12 @@ IP = ROOT / "IP"
 OUT = ROOT / "docs" / "live-perf.json"
 # V35.3 — the same figures, kept instead of overwritten. See append_history().
 HIST = ROOT / "docs" / "live-history.json"
-HIST_MAX = 36          # three years of monthly cycles; older ones drop off the front
+HIST_MAX = 36
+# v1.0.0 (re-baseline) — model performance is published through PaRRVA, not on this site. The public file keeps
+# only what the dashboard needs to date a book (each book's publish day, the close the data runs to); the live
+# figures, the benchmark legs and docs/live-history.json are no longer written. True brings all of them back.
+PUBLISH_LIVE = False
+PUBLIC_KEYS = ("name", "rebalance_date", "bench_name", "n", "currency")          # three years of monthly cycles; older ones drop off the front
 sys.path.insert(0, str(IP))
 
 from shared.benchmark import REAL_BENCHMARKS  # noqa: E402  (V23.8 real-index map)
@@ -497,9 +502,13 @@ def main() -> None:
     # inside live-perf.json. append_history() only reads `out`; it never needed
     # the file on disk, so the reorder is safe and keeps the count derived in
     # exactly one place.
-    record = append_history(out, write=not dry)
-    if record:
-        out["record"] = record
+    if PUBLISH_LIVE:
+        record = append_history(out, write=not dry)
+        if record:
+            out["record"] = record
+    else:
+        out.pop("basis", None)
+        out["strategies"] = {k: {f: v[f] for f in PUBLIC_KEYS if f in v} for k, v in strategies.items()}
     if dry:
         print(json.dumps(out, ensure_ascii=False, indent=1))
         print("dry run — nothing written")

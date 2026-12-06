@@ -2834,12 +2834,7 @@ function _kbCapNote() {
    EMPTY until the owner supplies it, and empty renders nothing. The public pages
    read the same two dates from DEDICATED_SINCE in assets/mfc-live.js — set both
    together (and bump mfc-live.js's ?v on the pages that load it). */
-var VERIFIED_ACCOUNTS = [
-  { re: /largemidcap/i, name: 'MindForge LargeMidcap\u00A0250',
-    url: 'https://console.zerodha.com/verified/ddd3611c', since: '' },
-  { re: /smallmicro/i,  name: 'MindForge SmallMicro\u00A0500',
-    url: 'https://console.zerodha.com/verified/9eafe0ef', since: '' }
-];
+var VERIFIED_ACCOUNTS = [];   // v1.0.0 — the verified-P&L links are retired: model performance goes through PaRRVA
 function renderVerified(strategy) {
   var card = document.getElementById('vfy-card');
   if (!card) return;
@@ -5597,7 +5592,7 @@ function csRender(){
   if (cost){
     var ln = [];
     if (nRs > 0) ln.push('Your book now differs from the model: <b>' + nIn + ' of ' + nb + '</b> names, each sized a little larger. ' +
-      'The published record, the live figures and the verified account are the model’s, not your book’s.');
+      'The published model figures are the model’s, not your book’s.');
     if (nRs > 0 && nIn * 2 < nb) ln.push('<b>Fewer than half the model’s names are left</b> — your book no longer resembles this strategy, and it may not suit your rules.');
     cost.innerHTML = ln.join(' '); cost.hidden = !ln.length;
   }
@@ -10553,10 +10548,7 @@ var _trkP = null;   // V37.6 — the promise, not a flag: see loadBenchPerf
 function loadTrackRecord(){
   if (_trkP) return _trkP;
   try {
-    _trkP = fetch('live-history.json', { cache:'no-store' })
-      .then(function(r){ return r.ok ? r.json() : null; })
-      .then(function(d){ window._trkData = d; return d; })
-      .catch(function(){ return null; });
+    _trkP = Promise.resolve(null);   // v1.0.0 — the live record is retired (PaRRVA publishes model performance)
   } catch(e){ _trkP = Promise.resolve(null); }
   return _trkP;
 }

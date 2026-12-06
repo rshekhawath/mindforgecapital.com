@@ -1750,7 +1750,7 @@
     var lb = s.demo ? null : liveBook(s);
     Promise.all([
       getJSON('screener/market.json'), getJSON('screener/bench-attr.json'), getJSON('screener/signals.json'),
-      closesFor(s.key), getJSON('screener/backtest-months.json'), getJSON('live-history.json'),
+      closesFor(s.key), getJSON('screener/backtest-months.json'), Promise.resolve(null),
       s.demo ? Promise.resolve(null) : benchLive(s)
     ]).then(function (v) {
       var mk = v[0], ba = v[1], sig = v[2], closes = v[3], bm = v[4], hist = v[5], bench = v[6];

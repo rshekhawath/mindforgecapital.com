@@ -757,6 +757,25 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
   <!-- V42.3 — two owner tools behind the same passcode: the warm free members (get_pql) and
        the Factor Report send (fr_broadcast). Both POST the passcode in the body, never the URL. -->
   <section class="v423-tools" style="margin-top:28px;display:grid;gap:18px;">
+    <!-- v1.0.0 — the owner's record of members (get_members): every subscription, its plan dates, and the amount and
+         holdings the member recorded on the dashboard. Read only; tokens never leave the backend. CSV for your records. -->
+    <div id="members-card" style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px 20px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <h2 style="margin:0;font-size:17px;color:#0c1831;">Members</h2>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="btn-modal-cancel" id="btn-members-csv" onclick="membersCsv()" style="padding:9px 14px;" disabled>Download CSV</button>
+          <button type="button" class="btn-activate" id="btn-members" onclick="loadMembers()" style="padding:9px 16px;">Load members</button>
+        </div>
+      </div>
+      <p style="margin:6px 0 0;font-size:13px;color:#64748b;line-height:1.55;">Every subscription, newest first: the plan and its dates, and the amount and holdings the member has recorded on their dashboard for that book. Holdings are what the member entered, not broker data.</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+        <input id="members-q" type="search" placeholder="Search name, e-mail or phone" oninput="renderMembers()" style="flex:1 1 220px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+        <select id="members-st" onchange="renderMembers()" style="padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
+          <option value="active">Active</option><option value="">All statuses</option>
+        </select>
+      </div>
+      <div id="members-out" style="margin-top:12px;font-size:13.5px;overflow-x:auto;"></div>
+    </div>
     <div style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px 20px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <h2 style="margin:0;font-size:17px;color:#0c1831;">Warm free members</h2>
@@ -1563,6 +1582,67 @@ function v423Post(body) {
   body.admin_secret = getAdminSecret();
   return fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); });
+}
+// ── v1.0.0 · Members: the owner's record (get_members) ───────────────────────
+var _members = [];
+function memHoldVal(x) { return (x.holdings || []).reduce(function (a, h) { return a + (Number(h.qty) || 0) * (Number(h.avg_price) || 0); }, 0); }
+function memDay(v) { var t = Date.parse(v); return isFinite(t) ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : ''; }
+function memActive(x) { var t = Date.parse(x.expires_at); return String(x.status).toLowerCase() === 'active' && (!isFinite(t) || t > Date.now()); }
+function loadMembers() {
+  var out = document.getElementById('members-out');
+  out.textContent = 'Loading…';
+  v423Post({ action: 'get_members' }).then(function (d) {
+    if (maybeReauthOn401(d)) return;
+    if (!d || d.status !== 'ok') { out.textContent = 'Could not load: ' + ((d && d.error) || 'unknown error') + '. If it says "Unknown action", the backend has not been redeployed yet.'; return; }
+    _members = d.members || [];
+    document.getElementById('btn-members-csv').disabled = !_members.length;
+    renderMembers();
+  }).catch(function () { out.textContent = 'Network error. Try again.'; });
+}
+function membersShown() {
+  var q = String(document.getElementById('members-q').value || '').toLowerCase().trim();
+  var st = document.getElementById('members-st').value;
+  return _members.filter(function (x) {
+    if (st === 'active' && !memActive(x)) return false;
+    return !q || [x.name, x.email, x.phone, x.strategy].join(' ').toLowerCase().indexOf(q) !== -1;
+  });
+}
+function renderMembers() {
+  var out = document.getElementById('members-out');
+  if (!_members.length) { if (out.textContent !== 'Loading…') out.textContent = 'No members yet.'; return; }
+  var m = membersShown();
+  if (!m.length) { out.textContent = 'No member matches.'; return; }
+  var th = function (h, r) { return '<th style="text-align:' + (r ? 'right' : 'left') + ';padding:6px 8px;border-bottom:1px solid #e2e8f0;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#64748b;white-space:nowrap;">' + h + '</th>'; };
+  var td = function (v, r) { return '<td style="padding:7px 8px;border-bottom:1px solid #f1f5f9;vertical-align:top;' + (r ? 'text-align:right;white-space:nowrap;' : '') + '">' + v + '</td>'; };
+  out.innerHTML = '<p style="margin:0 0 8px;color:#334155;">' + m.length + ' of ' + _members.length + ' subscriptions</p>' +
+    '<table style="width:100%;border-collapse:collapse;min-width:760px;"><thead><tr>' +
+    th('Member') + th('Book') + th('Status') + th('Plan') + th('Amount', 1) + th('Holdings') + th('Last activity') +
+    '</tr></thead><tbody>' + m.map(function (x) {
+      var hs = x.holdings || [], val = memHoldVal(x);
+      var hold = hs.length ? '<details><summary style="cursor:pointer;">' + hs.length + ' name' + (hs.length === 1 ? '' : 's') + ' · ' + admInr(val) + ' at cost</summary>' +
+        '<table style="margin-top:6px;border-collapse:collapse;font-size:12.5px;">' + hs.map(function (h) {
+          return '<tr><td style="padding:2px 10px 2px 0;">' + esc(h.symbol) + '</td><td style="padding:2px 10px 2px 0;text-align:right;">' + esc(String(h.qty)) + '</td><td style="padding:2px 0;text-align:right;">@ ₹' + esc((Number(h.avg_price) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })) + '</td></tr>';
+        }).join('') + '</table>' + (x.holdings_updated ? '<small style="color:#64748b;">recorded ' + esc(memDay(x.holdings_updated)) + '</small>' : '') + '</details>' : '<span style="color:#94a3b8;">none recorded</span>';
+      return '<tr>' + td('<b>' + esc(x.name) + '</b><br><span style="color:#64748b;">' + esc(x.email) + (x.phone ? ' · ' + esc(x.phone) : '') + '</span>') +
+        td(esc(x.strategy)) + td(memActive(x) ? '<span style="color:#0b6b35;font-weight:700;">Active</span>' : esc(x.status || '—')) +
+        td(esc(memDay(x.subscribed_at)) + ' → ' + esc(memDay(x.expires_at)) + '<br><span style="color:#64748b;">' + esc(String(x.duration_months)) + ' month' + (x.duration_months === 1 ? '' : 's') + '</span>') +
+        td(x.amount ? admInr(x.amount) : '—', 1) + td(hold) + td(esc(memDay(x.last_activity) || '—')) + '</tr>';
+    }).join('') + '</tbody></table>';
+}
+function membersCsv() {
+  var rows = [['name', 'email', 'phone', 'book', 'status', 'subscribed', 'expires', 'months', 'amount', 'symbol', 'qty', 'avg_price', 'holdings_recorded', 'last_activity']];
+  membersShown().forEach(function (x) {
+    var base = [x.name, x.email, x.phone, x.strategy, memActive(x) ? 'active' : x.status, String(x.subscribed_at).slice(0, 10), String(x.expires_at).slice(0, 10), x.duration_months, x.amount || ''];
+    var tail = [String(x.holdings_updated || '').slice(0, 10), String(x.last_activity || '').slice(0, 10)];
+    var hs = x.holdings || [];
+    if (!hs.length) rows.push(base.concat(['', '', ''], tail));
+    hs.forEach(function (h) { rows.push(base.concat([h.symbol, h.qty, h.avg_price], tail)); });
+  });
+  var csv = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  a.download = 'mindforge-members-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
 }
 function loadPql() {
   var out = document.getElementById('pql-out');

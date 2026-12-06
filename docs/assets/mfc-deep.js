@@ -1,12 +1,10 @@
 /* MindForge — the deep pages (V42.3)
-   One small script for How it works · Track record · Risk · Methodology ·
-   Compare · Learn, and for the two homepage additions (the Factor Report form and
-   the "since you were last here" strip). Every block switches on only when its
+   One small script for How it works · Risk · Methodology · Compare · Learn, and
+   for the homepage's Factor Report form. Every block switches on only when its
    own element is on the page, and every one fails soft: no element, no data, or a
    failed request leaves the page exactly as its HTML wrote it.
 
-   Data it reads is public and aggregate: /live-history.json, /live-perf.json,
-   /screener/market.json and /screener/backtest-months.json. The only request it
+   Data it reads is public and aggregate: /screener/market.json and /screener/backtest-months.json. The only request it
    SENDS is an e-mail address the reader typed into a Factor Report form (or an
    unsubscribe key from a link in one of those e-mails). */
 (function (w, d) {
@@ -17,14 +15,6 @@
   function ready(fn) { if (d.readyState !== 'loading') fn(); else d.addEventListener('DOMContentLoaded', fn); }
   function $(sel, root) { return (root || d).querySelector(sel); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  /* v1.1.0 — a cycle sealed on its own baseline had no trading session (a list re-published the next day
-     closed it), and an open cycle measured to a close before it began has none yet. */
-  function noSession(c) {
-    return !!(c && c.sealed && c.data_through && c.rebalance_date && String(c.data_through).slice(0, 10) <= String(c.rebalance_date).slice(0, 10));
-  }
-  function pending(c) {
-    return !!(c && !c.sealed && c.data_through && c.rebalance_date && String(c.data_through).slice(0, 10) <= String(c.rebalance_date).slice(0, 10));
-  }
   function day(iso, withYear) {
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || '')); if (!m) return '';
     return Number(m[3]) + ' ' + MONTHS[Number(m[2]) - 1] + (withYear ? ' ' + m[1] : '');
@@ -104,56 +94,6 @@
       .catch(function () { box.textContent = 'That did not go through. Please open the link again in a minute, or reply to any of our e-mails with “unsubscribe”.'; });
   }
 
-  // ── 4 · the record, every cycle (aggregate only — never a ticker) ─────────
-  var BOOKS = [['ma', 'MultiAsset'], ['lm', 'LargeMidcap 250'], ['sm', 'SmallMicro 500']];
-  function ledger() {
-    var root = $('#dp-ledger-root'); if (!root) return;
-    Promise.all([getJSON('/live-history.json'), getJSON('/live-perf.json')]).then(function (v) {
-      var h = v[0], p = v[1];
-      if (!h || !h.cycles || !h.cycles.length) return;
-      var html = '';
-      BOOKS.forEach(function (b) {
-        var key = b[0];
-        var cyc = h.cycles.filter(function (c) { return c.strategies && c.strategies[key] && c.strategies[key].live_pct != null && c.strategies[key].bench_pct != null; });
-        if (!cyc.length) return;
-        var sealed = cyc.filter(function (c) { return c.sealed && !noSession(c); });
-        var ahead = sealed.filter(function (c) { var x = c.strategies[key]; return x.live_pct - x.bench_pct > 0.05; }).length;
-        var m = 1, ix = 1, scale = 1;
-        cyc.forEach(function (c) { var x = c.strategies[key]; m *= 1 + x.live_pct / 100; ix *= 1 + x.bench_pct / 100; scale = Math.max(scale, Math.abs(x.live_pct), Math.abs(x.bench_pct)); });
-        var bname = cyc[cyc.length - 1].strategies[key].bench_name || 'its index';
-        var pos = function (v) { return (50 + v / scale * 50).toFixed(2) + '%'; };
-        var rows = cyc.map(function (c) {
-          var x = c.strategies[key], gap = x.live_pct - x.bench_pct;
-          // v1.1.0 — no completed session in the cycle: nothing was measured, so no figures and no verdict
-          if (noSession(c) || pending(c)) {
-            return '<tr class="dp-nosess"><td>' + day(c.rebalance_date, true) + '</td>' + (c.sealed ? '<td>' + day(c.data_through) + ' close' : '<td class="dp-noclose">no close yet') + '</td>' +
-              '<td data-l="Model">—</td><td data-l="Index">—</td><td data-l="Difference">—</td><td></td>' +
-              '<td><span class="dp-tag ' + (c.sealed ? 'is-none">No session' : 'is-open">In progress') + '</span></td></tr>';
-          }
-          var lo = Math.min(0, x.live_pct), hi = Math.max(0, x.live_pct);
-          var bar = '<div class="dp-bar" role="img" aria-label="' + esc('Model ' + sgn(x.live_pct) + ', index ' + sgn(x.bench_pct)) + '"><i class="' + (x.live_pct >= 0 ? 'dp-b-up' : 'dp-b-dn') + '" style="left:' + pos(lo) + ';right:' + (100 - parseFloat(pos(hi))).toFixed(2) + '%"></i><b style="left:' + pos(x.bench_pct) + '"></b></div>';
-          return '<tr><td>' + day(c.rebalance_date, true) + '</td><td>' + day(c.data_through) + ' close</td>' +
-            '<td class="' + tone(x.live_pct) + '" data-l="Model">' + sgn(x.live_pct) + '</td><td class="' + tone(x.bench_pct) + '" data-l="Index">' + sgn(x.bench_pct) + '</td>' +
-            '<td class="' + tone(gap) + '" data-l="Difference">' + sgn(gap, 2, ' pts') + '</td><td>' + bar + '</td>' +
-            '<td><span class="dp-tag ' + (c.sealed ? 'is-sealed">Closed' : 'is-open">In progress') + '</span></td></tr>';
-        }).join('');
-        html += '<div class="dp-ledger-wrap"><table class="dp-ledger"><caption>MindForge ' + b[1] + ' <span class="dp-note" style="font-weight:500">against the ' + esc(bname) + '</span></caption>' +
-          '<thead><tr><th scope="col">Rebalance</th><th scope="col">Measured to</th><th scope="col">Model</th><th scope="col">Index</th><th scope="col">Difference</th><th scope="col"><span class="sr-only">Chart</span></th><th scope="col">Status</th></tr></thead>' +
-          '<tbody>' + rows + '</tbody></table></div>' +
-          '<p class="dp-note">' + (sealed.length ? 'Ahead of the index in <b>' + ahead + ' of ' + sealed.length + '</b> closed ' + (sealed.length === 1 ? 'cycle' : 'cycles') + '. ' : '') +
-          (cyc.some(noSession) ? 'A cycle marked No session closed before its first trading session, so it had nothing to measure and is not counted. ' : '') +
-          'Compounded over all ' + cyc.length + ' ' + (cyc.length === 1 ? 'cycle' : 'cycles') + (cyc[cyc.length - 1].sealed ? '' : ' (the newest still running)') + ': model <span class="' + tone((m - 1) * 100) + '">' + sgn((m - 1) * 100) + '</span>, index <span class="' + tone((ix - 1) * 100) + '">' + sgn((ix - 1) * 100) + '</span>.</p>';
-      });
-      if (!html) return;
-      var nSealed = h.cycles.filter(function (c) { return c.sealed && !noSession(c); }).length;
-      root.innerHTML = html +
-        '<p class="dp-note">' + (nSealed < 6 ? nSealed + ' closed ' + (nSealed === 1 ? 'cycle is' : 'cycles are') + ' far too few to judge a strategy; each month adds one. ' : '') +
-        'Bars share one scale per book; the tick is the index.' + (p && p.data_through ? ' Data to the ' + day(p.data_through, true) + ' close.' : '') + '</p>';
-      var basis = $('#dp-ledger-basis');
-      if (basis && p && p.basis) basis.textContent = p.basis;
-    });
-  }
-
   // ── 5 · market weather (Learn hub) ────────────────────────────────────────
   var LONG = {
     'rising-calm': 'Steady, rising markets are the conditions in which strategies that rank stocks on their recent trends have historically done best: leadership tends to persist from one month to the next.',
@@ -206,33 +146,6 @@
     });
   }
 
-  // ── 7 · since you were last here (homepage; never for a member) ───────────
-  function since() {
-    var root = $('#dp-since-root'); if (!root) return;
-    var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
-    var set = function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} };
-    if (get('mfc_since_off') === '1') return;
-    if (/(?:^|;\s*)mfc_dash_token=/.test(d.cookie || '') || get('mfc_dash_token')) return;   // members have their dashboard
-    getJSON('/live-history.json').then(function (h) {
-      if (!h || !h.cycles || !h.cycles.length) return;
-      var last = h.cycles[h.cycles.length - 1];
-      var now = Date.now(), prev = null;
-      try { prev = JSON.parse(get('mfc_since_v1') || 'null'); } catch (e) { prev = null; }
-      set('mfc_since_v1', JSON.stringify({ t: now, rd: last.rebalance_date, dt: last.data_through }));
-      if (!prev || !prev.t || (now - prev.t) < 12 * 3600e3) return;              // a refresh is not a return visit
-      var when = new Date(prev.t), whenTxt = when.getDate() + ' ' + MONTHS[when.getMonth()];
-      var msg = '';
-      if (prev.rd && last.rebalance_date > prev.rd) msg = 'Since your last visit on ' + whenTxt + ', a new cycle opened on ' + day(last.rebalance_date) + '. <a href="/track-record/">See every cycle so far</a>';
-      else if (prev.dt && last.data_through > prev.dt) msg = 'Since your last visit on ' + whenTxt + ', the live record has moved on to the ' + day(last.data_through) + ' close. <a href="/track-record/">See every cycle so far</a>';
-      if (!msg) return;                                                            // nothing changed: say nothing
-      root.innerHTML = '<p class="dp-since" role="status">' + msg + '<button type="button" data-since-off>Don’t remember my visits</button></p>';
-      root.hidden = false;
-      track('return_news', last.rebalance_date > (prev.rd || '') ? 'cycle' : 'data');
-      var off = root.querySelector('[data-since-off]');
-      if (off) off.addEventListener('click', function () { set('mfc_since_off', '1'); try { localStorage.removeItem('mfc_since_v1'); } catch (e) {} root.hidden = true; root.innerHTML = ''; });
-    });
-  }
-
   // ── 8 · hand-raise clicks (page name only, never a message) ───────────────
   function handRaise() {
     d.addEventListener('click', function (e) {
@@ -242,6 +155,6 @@
   }
 
   ready(function () {
-    [reveal, frForms, unsubscribe, ledger, weather, ranges, since, handRaise].forEach(function (f) { try { f(); } catch (e) {} });
+    [reveal, frForms, unsubscribe, weather, ranges, handRaise].forEach(function (f) { try { f(); } catch (e) {} });
   });
 })(window, document);
