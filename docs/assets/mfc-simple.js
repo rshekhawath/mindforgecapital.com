@@ -449,10 +449,10 @@
     var T = targets(), mk = Object.keys(T).sort(function (a, b) { return String(T[a].s.company_name || a).localeCompare(String(T[b].s.company_name || b)); });
     var extra = keys.filter(function (t) { return !T[t]; });
     if (!mk.length && !keys.length) return h + '<p class="s2-p">None recorded yet. They fill in as you record your orders, or add what you already hold.</p>';
-    var tot = 0, nHeld = 0;
+    var tot = 0, inv = 0, nHeld = 0;
     function line(t, x, mq, out) {
       var q = Number(x.q) || 0, p = Number(x.p) || 0, l = live(x.y), v = q * (l || p);
-      tot += v; if (q > 0) nHeld++;
+      tot += v; inv += q * p; if (q > 0) nHeld++;
       var gap = mq != null && q !== mq;
       return '<tr' + (q > 0 ? '' : ' class="s2-zero"') + '><td>' + stockLink(t, x.n || t, x.y) + (out ? '<span class="s2-flag">Not in the model: sell</span>' : '') + '</td>' +
         '<td class="s2-num s2-c2" data-l="Shares">' + q + '</td>' +
@@ -466,8 +466,16 @@
     }).join('') + extra.map(function (t) { return line(t, H[t], null, true); }).join('');
     var sum = mk.length ? '<p class="s2-p">You hold <b>' + nHeld + ' of the ' + mk.length + '</b> stocks in the model' + (extra.length ? ', plus ' + extra.length + ' outside it' : '') + '.</p>' : '';
     return h + sum + '<div class="s2-tw"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Model</th><th scope="col" class="s2-num">Average price</th><th scope="col" class="s2-num">Today</th><th scope="col" class="s2-num">Value</th></tr></thead><tbody>' +
-      rows + '</tbody><tfoot><tr><th scope="row" colspan="5">Total</th><td class="s2-num"><b>' + inr(tot) + '</b></td></tr></tfoot></table></div>' +
+      rows + '</tbody><tfoot>' + totalsHTML(inv, tot) + '</tfoot></table></div>' +
       (demo() ? '' : '<p class="s2-note">Tap a name to open it in the stock screener.</p>');
+  }
+  /* v1.0.4c — the owner's "add in the last row of total, total invested, total current": what was paid (shares x
+     average price) and what it is worth now (today's price where known, else the price paid), and the difference. */
+  function totalsHTML(inv, cur) {
+    var g = cur - inv, pc = inv > 0 ? g / inv * 100 : 0;
+    return '<tr class="s2-tot"><th scope="row" colspan="5">Total invested</th><td class="s2-num">' + inr(inv) + '</td></tr>' +
+      '<tr class="s2-tot"><th scope="row" colspan="5">Total current</th><td class="s2-num"><b>' + inr(cur) + '</b>' +
+      (inv > 0 && Math.round(g) !== 0 ? '<span class="s2-totg ' + (g < 0 ? 's2-neg' : 's2-pos') + '">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)) + ' (' + pct(pc) + ')</span>' : '') + '</td></tr>';
   }
   var _drawing = false;
   function render() {
