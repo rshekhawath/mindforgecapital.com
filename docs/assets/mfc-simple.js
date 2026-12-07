@@ -28,13 +28,24 @@
    book's `capital::` key as a second entry beside the amount (`hold`): that key is never pruned and merges entries
    by name, so no Apps Script change is needed. The first time, they are seeded from what the dashboard already
    recorded: last cycle's positions, with this cycle's placed orders applied.
-   Switch off (SIMPLE2 = false in dashboard.html) = v1.2.1. */
+   Switch off (SIMPLE2 = false in dashboard.html) = v1.2.1.
+
+   v1.0.4 (7 Dec 2026) — "Rebalance done". The owner's words: "once the rebalance is done (which should be click
+   option), the board should reflect just the portfolio and daily market insights ... It can show in brief the
+   percentage returns as well. If a user wants to edit back, he should be unchecking the rebalance option, update it
+   and check the box again." So:
+     - a checkbox under the rebalance: "Rebalance done for this month". It is kept per book AND per model list
+       (mfc_s2_done_v1 here, entry `done` under the same capital:: key on the server), so when the next month's list
+       arrives it is unticked by itself and the new orders show: nobody has to remember to untick it.
+     - ticked: the orders fold into one line with the box; the page is the portfolio (read only, its value, today's
+       move and the gain on what was paid) and "Today's market" (four facts from market.json + fii-dii.json).
+     - unticked: everything is as before (orders, Change amount, Edit holdings). Tick it again when finished. */
 (function () {
   'use strict';
   var D = document, W = window;
   if (D.documentElement.getAttribute('data-simple2') !== 'on') return;
 
-  var HOLD_KEY = 'mfc_hold_v1', PEND_KEY = 'mfc_s2_pending', KB_MAX = 10;
+  var HOLD_KEY = 'mfc_hold_v1', PEND_KEY = 'mfc_s2_pending', DONE_KEY = 'mfc_s2_done_v1', KB_MAX = 10;
 
   /* ── mfc-dash.js state, read by name and guarded ─────────────────────────────────────────────────────── */
   function fn(n) { return typeof W[n] === 'function' ? W[n] : null; }
@@ -51,6 +62,8 @@
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function bookKey() { return (demo() ? 'demo::' : '') + String(strat() || 'default').replace(/ /g, ' ').trim(); }
+  function prevClose(y) { var q = y ? (W._livePx || {})[y] : null; return (q && Number(q.prev) > 0) ? Number(q.prev) : 0; }
+  function pct(v) { return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%'; }
   function live(y) { var q = y ? (W._livePx || {})[y] : null; return (q && Number(q.price) > 0) ? Number(q.price) : 0; }
 
   /* ── the holdings ────────────────────────────────────────────────────────────────────────────────────── */
@@ -63,7 +76,8 @@
     lsSet(HOLD_KEY, JSON.stringify(all));
     push(h, t);
   }
-  function push(h, t) {
+  function push(h, t) { pushEntry('hold', { t: t, d: JSON.stringify(h) }); }
+  function pushEntry(name, entry) {
     // the same guard as the amount (_capPush): only to a backend that keeps the capital:: key
     if (demo() || !tok() || !W._capServer) return;
     var key = call('_capServerKey', strat());
@@ -71,7 +85,7 @@
     try {
       fetch(W.APPS_SCRIPT_URL || (typeof APPS_SCRIPT_URL !== 'undefined' ? APPS_SCRIPT_URL : ''), {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, keepalive: true,
-        body: JSON.stringify({ action: 'set_progress', token: tok(), cycle_key: key, map: { hold: { t: t, d: JSON.stringify(h) } }, removed: [] })
+        body: JSON.stringify((function () { var m = {}; m[name] = entry; return { action: 'set_progress', token: tok(), cycle_key: key, map: m, removed: [] }; })())
       }).catch(function () {});
     } catch (e) {}
   }
@@ -80,16 +94,25 @@
     if (demo() || !tok() || typeof _getProgress !== 'function') return;
     _getProgress().then(function (d) {
       if (!d || d.status !== 'ok' || !d.progress) return;
-      var e = (d.progress[call('_capServerKey', strat())] || {}).hold;
-      if (!e || !e.d) return;
-      var mine = slot();
-      if (mine && mine.t && String(e.t) <= String(mine.t)) return;
-      var h = JSON.parse(e.d);
-      if (!h || typeof h !== 'object') return;
-      var all = loadAll();
-      all[bookKey()] = { t: String(e.t), h: h, why: 'server' };
-      lsSet(HOLD_KEY, JSON.stringify(all));
-      render();
+      var ent = d.progress[call('_capServerKey', strat())] || {}, e = ent.hold, changed = false;
+      // v1.0.4: the "Rebalance done" tick from another device, when it is newer
+      try {
+        var dn = ent.done && ent.done.d ? JSON.parse(ent.done.d) : null, mineD = doneAll()[bookKey()];
+        if (dn && (!mineD || String(dn.t || '') > String(mineD.t || ''))) { var da = doneAll(); da[bookKey()] = dn; lsSet(DONE_KEY, JSON.stringify(da)); changed = true; }
+      } catch (x) {}
+      if (e && e.d) {
+        var mine = slot();
+        if (!(mine && mine.t && String(e.t) <= String(mine.t))) {
+          var h = JSON.parse(e.d);
+          if (h && typeof h === 'object') {
+            var all = loadAll();
+            all[bookKey()] = { t: String(e.t), h: h, why: 'server' };
+            lsSet(HOLD_KEY, JSON.stringify(all));
+            changed = true;
+          }
+        }
+      }
+      if (changed) render();
     }).catch(function () {});
   }
   /* The first visit with this layer: what the dashboard already knew. Last cycle's positions (the quantities its sells
@@ -123,6 +146,31 @@
     var all = loadAll();
     all[bookKey()] = { t: '', h: h, why: 'seed' };   // no time: any saved copy on the server wins over a seed
     lsSet(HOLD_KEY, JSON.stringify(all));
+  }
+
+  /* ── v1.0.4: "Rebalance done", per book and per model list ───────────────────────────────────────────── */
+  function cycleId() {
+    var sub = W._currentSub || {}, k = call('_cycleKey', sub);
+    if (k) return String(k);
+    try { var d = call('parseRebalanceDate', sub); if (d && !isNaN(d.getTime())) return d.toISOString().slice(0, 10); } catch (e) {}
+    return String(stocks().map(function (x) { return x.ticker; }).sort().join(',')).slice(0, 200);
+  }
+  function doneAll() { try { var o = JSON.parse(lsGet(DONE_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
+  function isDone() { var e = doneAll()[bookKey()]; return !!(e && e.on && e.c === cycleId()); }
+  function setDone(on) {
+    var all = doneAll(), t = new Date().toISOString(), e = { on: !!on, c: cycleId(), t: t };
+    all[bookKey()] = e;
+    lsSet(DONE_KEY, JSON.stringify(all));
+    pushEntry('done', { t: t, d: JSON.stringify(e) });
+  }
+
+  /* ── v1.0.4: today's market, four facts. Read once a visit, only when the page shows it. ─────────────── */
+  var mkt = null, mktAsked = false;
+  function getMarket() {
+    if (mktAsked) return;
+    mktAsked = true;
+    var j = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+    Promise.all([j('/screener/market.json'), j('/fii-dii/fii-dii.json')]).then(function (r) { mkt = { m: r[0], f: r[1] }; render(); });
   }
 
   /* ── the rebalance: model quantities at the model's price, against the holdings ──────────────────────── */
@@ -226,7 +274,8 @@
     root.id = 's2-root';
     root.innerHTML = '<section class="s2-card s2-head" id="s2-head" aria-label="Your amount"></section>' +
       '<section class="s2-card" id="s2-rebal" aria-labelledby="s2-rebal-h"></section>' +
-      '<section class="s2-card" id="s2-hold" aria-labelledby="s2-hold-h"></section>';
+      '<section class="s2-card" id="s2-hold" aria-labelledby="s2-hold-h"></section>' +
+      '<section class="s2-card" id="s2-mkt" aria-labelledby="s2-mkt-h"></section>';
     var hero = c.querySelector('.dash-hero');
     if (hero && hero.nextSibling) c.insertBefore(root, hero.nextSibling); else c.appendChild(root);
     root.addEventListener('click', onClick);
@@ -243,18 +292,24 @@
   }
   function headHTML() {
     var H = holdings(), keys = Object.keys(H), cap = amount();
-    var amt = editing === 'amount'
+    var dn = isDone();
+    var amt = editing === 'amount' && !dn
       ? '<form class="s2-amt-f" data-f="amount"><label for="s2-amt-in">Amount you are investing</label><span class="s2-amt-box"><span aria-hidden="true">₹</span>' +
         '<input id="s2-amt-in" inputmode="numeric" autocomplete="off" value="' + (cap ? Number(cap).toLocaleString('en-IN') : '') + '"></span>' +
         '<button type="submit" class="s2-btn s2-pri">Save</button><button type="button" class="s2-btn" data-a="cancel">Cancel</button></form>'
-      : '<p class="s2-amt">Investing <b>' + (cap ? inr(cap) : 'no amount yet') + '</b> <button type="button" class="s2-lnk" data-a="amount">Change</button></p>';
+      : '<p class="s2-amt">Investing <b>' + (cap ? inr(cap) : 'no amount yet') + '</b>' + (dn ? '' : ' <button type="button" class="s2-lnk" data-a="amount">Change</button>') + '</p>';
     var pl = '';
     if (keys.length && !demo()) {
-      var cost = 0, val = 0, anyLive = false;
-      keys.forEach(function (t) { var h = H[t], q = Number(h.q) || 0, p = Number(h.p) || 0, l = live(h.y); if (l) anyLive = true; cost += q * p; val += q * (l || p); });
-      var g = val - cost, pc = cost > 0 ? g / cost * 100 : 0;
+      var cost = 0, val = 0, anyLive = false, pv = 0, nv = 0;
+      keys.forEach(function (t) {
+        var h = H[t], q = Number(h.q) || 0, p = Number(h.p) || 0, l = live(h.y), pr = prevClose(h.y);
+        if (l) anyLive = true; cost += q * p; val += q * (l || p);
+        if (l && pr) { pv += q * pr; nv += q * l; }
+      });
+      var g = val - cost, pc = cost > 0 ? g / cost * 100 : 0, dp = pv > 0 ? (nv - pv) / pv * 100 : null;
       pl = '<p class="s2-pl">Your holdings: <b>' + inr(val) + '</b> ' + (anyLive ? 'today' : 'at the prices you paid') +
-        (anyLive && cost > 0 ? ' · <span class="' + (g < 0 ? 's2-neg' : 's2-pos') + '">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)).replace('−', '') + ' (' + (g < 0 ? '−' : '+') + Math.abs(pc).toFixed(2) + '%)</span> on what you paid' : '') + '</p>';
+        (dn && dp != null ? ' · <span class="' + (dp < 0 ? 's2-neg' : 's2-pos') + '">' + pct(dp) + '</span> today' : '') +
+        (anyLive && cost > 0 ? ' · <span class="' + (g < 0 ? 's2-neg' : 's2-pos') + '">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)).replace('−', '') + ' (' + pct(pc) + ')</span> on what you paid' : '') + '</p>';
     }
     return amt + pl;
   }
@@ -279,8 +334,9 @@
     var h = '<div class="s2-top"><h2 id="s2-rebal-h">Rebalance</h2><span class="s2-sub">' + (when ? 'Model list of ' + esc(when) : 'The model’s list') + ' · ' + stocks().length + ' stocks</span></div>';
     if (!stocks().length) return h + '<p class="s2-p">The model’s list is loading…</p>';
     var pend = getPending();
+    if (isDone()) return doneHTML(when, n);
     if (mode === 'record' && pend) return h + recordHTML(pend);
-    if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>';
+    if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>' + tickHTML(true);
     var batch = nextBatch(p), side = batch[0].side, more = (side === 'SELL' ? p.sells : p.buys).length > batch.length;
     var what = side === 'SELL' ? (p.buys.length ? 'Sales first: their money pays for the buys.' : '') : '';
     h += '<p class="s2-p"><b>' + n + ' order' + (n === 1 ? '' : 's') + '</b>' +
@@ -307,7 +363,40 @@
     if (mode === 'sent' && pend) {
       h += '<p class="s2-note s2-sent">Sent to Kite. Once you have confirmed there, tap <b>Record what went through</b>.</p>';
     }
-    return h;
+    return h + tickHTML(false);
+  }
+  /* v1.0.4 — the one control that switches the page between "doing the rebalance" and "just my portfolio" */
+  function tickHTML(ready) {
+    return '<label class="s2-tick' + (ready ? ' s2-tick-go' : '') + '"><input type="checkbox" data-a="done"' + (isDone() ? ' checked' : '') + '>' +
+      '<span><b>Rebalance done for this month</b><span class="s2-tick-sub">' +
+      (ready ? 'Tick it to keep just your portfolio and today’s market on this page.' : 'Tick it once your orders have gone through. The page then shows just your portfolio and today’s market.') +
+      '</span></span></label>';
+  }
+  function doneHTML(when, n) {
+    return '<label class="s2-tick s2-tick-on"><input type="checkbox" data-a="done" checked>' +
+      '<span><b>Rebalance done' + (when ? ' for the list of ' + esc(when) : ' for this month') + '</b><span class="s2-tick-sub">' +
+      'Untick to change your amount, your holdings or the orders, then tick it again. A new month’s list unticks it by itself.' +
+      (n ? ' ' + n + ' order' + (n === 1 ? '' : 's') + ' still differ from the model.' : '') + '</span></span></label>';
+  }
+  /* v1.0.4 — Today's market: four facts and one plain line, from the files the site already publishes */
+  function mktHTML() {
+    if (!mkt) { getMarket(); return ''; }
+    var m = mkt.m || {}, f = mkt.f || {}, ix = m.indices || {}, items = [];
+    function sgn(v) { return '<span class="' + (v < 0 ? 's2-neg' : 's2-pos') + '">' + pct(v) + '</span>'; }
+    function cr(v) { var n = Math.round(Number(v) || 0); return '<span class="s2-nw">' + (n < 0 ? '−' : '+') + '₹' + Math.abs(n).toLocaleString('en-IN') + ' cr</span>'; }
+    if (ix.nifty50 && ix.nifty50.last) items.push(['Nifty 50', Number(ix.nifty50.last).toLocaleString('en-IN', { maximumFractionDigits: 0 }) + ' ' + sgn(Number(ix.nifty50.d1) || 0)]);
+    if (ix.midcap150 && ix.smallcap250) items.push(['Mid / small caps', sgn(Number(ix.midcap150.d1) || 0) + ' / ' + sgn(Number(ix.smallcap250.d1) || 0)]);
+    if (f.cash && f.cash.fii && f.cash.dii) items.push(['FII / DII cash', '<span class="' + (f.cash.fii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.fii.net) + '</span> / <span class="' + (f.cash.dii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.dii.net) + '</span>']);
+    if (m.vix && m.vix.last) items.push(['India VIX', Number(m.vix.last).toFixed(1) + (m.vix.pctile_1y != null ? ' <span class="s2-tk">(' + (m.vix.pctile_1y >= 70 ? 'nervous' : m.vix.pctile_1y <= 30 ? 'very calm' : 'normal') + ')</span>' : '')]);
+    if (!items.length) return '';
+    var line = [];
+    if (m.regime && m.regime.label) line.push('Market mood: <b>' + esc(m.regime.label) + '</b>');
+    if (m.breadth && m.breadth.above200 != null) line.push(Math.round(m.breadth.above200) + '% of NSE stocks are above their 200-day average');
+    var asOf = '';
+    try { var d = new Date(String(m.as_of || ix.nifty50.as_of) + 'T00:00:00+05:30'); if (!isNaN(d)) asOf = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace('Sep', 'Sept'); } catch (e) {}
+    return '<div class="s2-top"><h2 id="s2-mkt-h">Today’s market</h2><span class="s2-sub">' + (asOf ? 'At the close of ' + esc(asOf) : '') + '</span></div>' +
+      '<dl class="s2-mk">' + items.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
+      (line.length ? '<p class="s2-note">' + line.join(' · ') + '. Information only, not a call to trade.</p>' : '');
   }
   function recordHTML(pend) {
     return '<form class="s2-rec" data-f="record"><p class="s2-p"><b>Record what went through.</b> Each order is filled in with what was sent. ' +
@@ -322,8 +411,8 @@
   }
   function holdHTML() {
     var H = holdings(), keys = Object.keys(H).sort(function (a, b) { return String(H[a].n || a).localeCompare(String(H[b].n || b)); });
-    var h = '<div class="s2-top"><h2 id="s2-hold-h">Your holdings</h2>' +
-      (editing === 'hold' ? '' : '<button type="button" class="s2-lnk" data-a="edit">' + (keys.length ? 'Edit' : 'Add holdings') + '</button>') + '</div>';
+    var h = '<div class="s2-top"><h2 id="s2-hold-h">' + (isDone() ? 'Your portfolio' : 'Your holdings') + '</h2>' +
+      (editing === 'hold' || isDone() ? '' : '<button type="button" class="s2-lnk" data-a="edit">' + (keys.length ? 'Edit' : 'Add holdings') + '</button>') + '</div>';
     if (editing === 'hold') {
       return h + '<form data-f="hold"><p class="s2-p">The shares you hold in this book and what you paid for each, as your broker shows them.</p>' +
         '<div class="s2-tw"><table class="s2-t" style="--n:3"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Average price</th><th scope="col"><span class="s2-sr">Remove</span></th></tr></thead><tbody>' +
@@ -363,6 +452,13 @@
       r.querySelector('#s2-head').innerHTML = headHTML();
       r.querySelector('#s2-rebal').innerHTML = rebalHTML();
       r.querySelector('#s2-hold').innerHTML = holdHTML();
+      var dn = isDone();
+      if (dn) { editing = false; mode = ''; }
+      var mk = r.querySelector('#s2-mkt'), ho = r.querySelector('#s2-hold');
+      mk.innerHTML = dn ? mktHTML() : '';
+      if (mk.nextElementSibling !== ho) r.insertBefore(mk, ho);   // done: the market reads before the long list
+      r.classList.toggle('s2-is-done', dn);
+      D.documentElement.setAttribute('data-s2-done', dn ? 'on' : 'off');
       if (aid) { var b = r.querySelector('#' + CSS.escape(aid)) || r.querySelector('[name="' + aid + '"]') || r.querySelector('[data-a="' + aid + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
     } finally { _drawing = false; }
   }
@@ -370,7 +466,7 @@
 
   function onClick(e) {
     var b = e.target.closest && e.target.closest('[data-a]');
-    if (!b || b.tagName === 'SELECT') return;
+    if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
     var a = b.getAttribute('data-a');
     if (a === 'amount') editAmount();
     else if (a === 'cancel') { editing = false; if (mode === 'record') mode = ''; render(); }
@@ -388,6 +484,12 @@
   D.addEventListener('change', function (e) {
     var s = e.target;
     if (s && s.matches && s.matches('#s2-root select[data-a="broker"]')) { call('setBroker', s.value); mode = ''; render(); }
+    if (s && s.matches && s.matches('#s2-root input[data-a="done"]')) {
+      setDone(s.checked); editing = false; mode = '';
+      render();
+      var c = D.querySelector('#s2-root input[data-a="done"]'); if (c) try { c.focus({ preventScroll: true }); } catch (x) {}
+      toast(s.checked ? 'Rebalance done. Showing your portfolio and today’s market.' : 'Rebalance open again. Tick the box when you have finished.');
+    }
   });
   function num(v) { return Number(String(v == null ? '' : v).replace(/[,\s₹]/g, '')); }
   function onSubmit(f) {
@@ -459,13 +561,13 @@
     }
     D.addEventListener('DOMContentLoaded', back);
     W.addEventListener('load', back);
-    W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets };
+    W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone };
     var tries = 0;
     (function wait() {
       if (stocks().length) { render(); back(); pull(); return; }
       if (++tries < 120) setTimeout(wait, 250);
     })();
-    W.addEventListener('storage', function (e) { if (e.key === HOLD_KEY || e.key === PEND_KEY) render(); });
+    W.addEventListener('storage', function (e) { if (e.key === HOLD_KEY || e.key === PEND_KEY || e.key === DONE_KEY) render(); });
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot); else boot();
 })();
