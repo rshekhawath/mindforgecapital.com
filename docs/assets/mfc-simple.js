@@ -164,6 +164,22 @@
     pushEntry('done', { t: t, d: JSON.stringify(e) });
   }
 
+  /* v1.0.4b — "Rebalance done" means the orders went through: the holdings become the model's book (its shares; a
+     name already held at the model's count keeps its own average price, a changed one is priced at the model's price,
+     names outside the model go). A fill that differed is corrected by unticking and editing. */
+  function matchModel() {
+    var T = targets(), H = holdings(), out = {};
+    Object.keys(T).forEach(function (t) {
+      var x = T[t], h = H[t], q = x.q;
+      if (!(q > 0)) return;
+      var have = h ? Math.floor(Number(h.q) || 0) : 0, p = h && Number(h.p) > 0 ? Number(h.p) : x.price;
+      if (have < q) p = have > 0 ? Math.round((have * p + (q - have) * x.price) / q * 100) / 100 : x.price;
+      out[t] = { q: q, p: p, n: x.s.company_name || t, y: x.s.yahoo_ticker || '' };
+    });
+    save(out, 'done');
+    clearPending();
+  }
+
   /* ── v1.0.4: today's market, four facts. Read once a visit, only when the page shows it. ─────────────── */
   var mkt = null, mktAsked = false;
   function getMarket() {
@@ -428,16 +444,29 @@
         '<td class="s2-num" data-l="Average price"><input class="s2-in s2-in-p" inputmode="decimal" name="np" placeholder="Price" aria-label="Add a stock: average price"></td><td></td></tr>' +
         '</tbody></table></div><div class="s2-act"><button type="submit" class="s2-btn s2-pri">Save</button><button type="button" class="s2-btn" data-a="cancel">Cancel</button></div></form>';
     }
-    if (!keys.length) return h + '<p class="s2-p">None recorded yet. They fill in as you record your orders, or add what you already hold.</p>';
-    var tot = 0;
-    var rows = keys.map(function (t) {
-      var x = H[t], q = Number(x.q) || 0, p = Number(x.p) || 0, l = live(x.y), v = q * (l || p);
-      tot += v;
-      return '<tr><td>' + stockLink(t, x.n || t, x.y) + '</td><td class="s2-num s2-c2" data-l="Shares">' + q + '</td><td class="s2-num s2-c2" data-l="Avg">' + (p > 0 ? price(p) : '—') + '</td>' +
+    // v1.0.4b — every name in the strategy's output is listed (the model's shares beside yours), then anything held
+    // outside it. A member who has not recorded a buy sees it as 0, not as a missing row.
+    var T = targets(), mk = Object.keys(T).sort(function (a, b) { return String(T[a].s.company_name || a).localeCompare(String(T[b].s.company_name || b)); });
+    var extra = keys.filter(function (t) { return !T[t]; });
+    if (!mk.length && !keys.length) return h + '<p class="s2-p">None recorded yet. They fill in as you record your orders, or add what you already hold.</p>';
+    var tot = 0, nHeld = 0;
+    function line(t, x, mq, out) {
+      var q = Number(x.q) || 0, p = Number(x.p) || 0, l = live(x.y), v = q * (l || p);
+      tot += v; if (q > 0) nHeld++;
+      var gap = mq != null && q !== mq;
+      return '<tr' + (q > 0 ? '' : ' class="s2-zero"') + '><td>' + stockLink(t, x.n || t, x.y) + (out ? '<span class="s2-flag">Not in the model: sell</span>' : '') + '</td>' +
+        '<td class="s2-num s2-c2" data-l="Shares">' + q + '</td>' +
+        '<td class="s2-num s2-c2' + (gap ? ' s2-gap' : '') + '" data-l="Model">' + (mq != null ? mq : 0) + '</td>' +
+        '<td class="s2-num s2-c2" data-l="Avg">' + (p > 0 ? price(p) : '—') + '</td>' +
         '<td class="s2-num s2-c2" data-l="Today">' + (l ? price(l) : '—') + '</td><td class="s2-num s2-c1">' + inr(v) + '</td></tr>';
-    }).join('');
-    return h + '<div class="s2-tw"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Average price</th><th scope="col" class="s2-num">Today</th><th scope="col" class="s2-num">Value</th></tr></thead><tbody>' +
-      rows + '</tbody><tfoot><tr><th scope="row" colspan="4">Total</th><td class="s2-num"><b>' + inr(tot) + '</b></td></tr></tfoot></table></div>' +
+    }
+    var rows = mk.map(function (t) {
+      var x = H[t] || { q: 0, p: 0, n: T[t].s.company_name || t, y: T[t].s.yahoo_ticker || '' };
+      return line(t, x, T[t].q, false);
+    }).join('') + extra.map(function (t) { return line(t, H[t], null, true); }).join('');
+    var sum = mk.length ? '<p class="s2-p">You hold <b>' + nHeld + ' of the ' + mk.length + '</b> stocks in the model' + (extra.length ? ', plus ' + extra.length + ' outside it' : '') + '.</p>' : '';
+    return h + sum + '<div class="s2-tw"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Model</th><th scope="col" class="s2-num">Average price</th><th scope="col" class="s2-num">Today</th><th scope="col" class="s2-num">Value</th></tr></thead><tbody>' +
+      rows + '</tbody><tfoot><tr><th scope="row" colspan="5">Total</th><td class="s2-num"><b>' + inr(tot) + '</b></td></tr></tfoot></table></div>' +
       (demo() ? '' : '<p class="s2-note">Tap a name to open it in the stock screener.</p>');
   }
   var _drawing = false;
@@ -485,6 +514,7 @@
     var s = e.target;
     if (s && s.matches && s.matches('#s2-root select[data-a="broker"]')) { call('setBroker', s.value); mode = ''; render(); }
     if (s && s.matches && s.matches('#s2-root input[data-a="done"]')) {
+      if (s.checked) matchModel();
       setDone(s.checked); editing = false; mode = '';
       render();
       var c = D.querySelector('#s2-root input[data-a="done"]'); if (c) try { c.focus({ preventScroll: true }); } catch (x) {}
