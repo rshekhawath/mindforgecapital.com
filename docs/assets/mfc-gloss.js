@@ -27,6 +27,9 @@
     plans: ['Direct and regular plans', 'Two versions of the same fund. A regular plan pays a distributor’s commission out of your money every year; a direct plan doesn’t, so it costs less.'],
     fall: ['Deepest fall', 'The biggest drop from a high to the next low in the backtest, before it recovered.'],
     rebalance: ['Rebalance', 'The monthly update on the 1st: sell what left the list, buy what joined, and top up or trim the rest to their new amounts.'],
+    // v1.0.8 — the homepage card's legend on phones (M2): the three-column header it stands in for, in full
+    hvfcols: ['How to read this card', 'Each row is one MindForge portfolio. The first figure is its return a year in the backtest (our rules run on past prices), after tax and our fee; for SmallMicro and LargeMidcap, also after a trading-cost allowance. The second is the best of the three funds we compare in its category: what that fund actually returned a year over the same months, after tax. For MultiAsset, the second figure is its index, the Nifty 50 with dividends. Under each name: the fund type and the months compared.',
+      ['/performance/#compare', 'How we compare']],
     ddpi: SALE_OK, tpin: SALE_OK,
     mktprice: BOTH_PRICES, todayprice: BOTH_PRICES
   };

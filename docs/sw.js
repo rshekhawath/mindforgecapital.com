@@ -965,7 +965,10 @@
 // (an anchor lands below the sticky header) and mfc-calc.css 410 (the calculators' bars share one baseline); the
 // Performance tabs, edge cue and dark charts, the FAQ's deep links, sign-up's nav button, the 404's order and the
 // homepage (no longer loads the retired walkthrough's files) changed.
-const CACHE = 'mfc-v178';
+// v1.0.8 -> mfc-v179. The homepage stickiness plan (markdowns/homepage-stickiness-plan-2026-12-09.md): index.html, and the
+// sample on dashboard.html (mfc-dash.js's token, mfc-simple.js 6, mfc-simple.css 5); mfc-gloss.js 2 (one term);
+// mfc-track.js 16 (the cal tag) behind mfc-chrome.js 4493 on every page; six new images in assets/home/ (not precached).
+const CACHE = 'mfc-v179';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

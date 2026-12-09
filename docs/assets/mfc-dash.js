@@ -457,6 +457,14 @@ const demoMode = new URLSearchParams(window.location.search).get('demo');
 // unrecognised ?demo= value must still take the real path, not a blank dashboard.
 const DEMO_MODES = ['1', '2', 'pinned', 'restricted', 'first'];   // V39.1 — 'pinned' is the test-only state ?demo=1 used to be; V39.5 — 'restricted' is the career-safe test state; V44.4 — 'first' is the sample's month one, linked from /start/ and the banner
 const isDemo = DEMO_MODES.indexOf(demoMode) > -1;
+// v1.0.8 — M3: the sample opens on the book the homepage leads with, or the visitor's pick there (&book=sm). Without
+// the parameter, or with SAMPLE_CV2 off, every other page's sample link keeps LargeMidcap 250's screen as before.
+const demoBook = (function(){
+  try {
+    if (window.SAMPLE_CV2 === false || demoMode === '2') return 'lm';
+    return String(new URLSearchParams(window.location.search).get('book') || '').toLowerCase() === 'sm' ? 'sm' : 'lm';
+  } catch (e) { return 'lm'; }
+})();
 // V41.0 — C1: the authoritative nav state. The <head> guess (mf-v410-navstate)
 // mirrors this from the URL and storage; this line is the one that decides.
 try { document.documentElement.setAttribute('data-nav', isDemo ? 'demo' : (token ? 'member' : 'out')); } catch (e) {}
@@ -768,6 +776,41 @@ function _demoData(mode) {
     };
   }
 
+  // v1.0.8 \u2014 M3: SmallMicro 500's sample (&book=sm), so the homepage's sample button shows the book the homepage
+  // leads with. Fifteen well-known small caps from the Nifty Smallcap 250 at 6.67%, no more than two per industry,
+  // and none of them the model's own picks (?demo needs no token, so the paid book must not leak through it).
+  // Placeholder prices, from the screener's close of 9 Dec 2026, like the LargeMidcap fixture's.
+  if (demoBook === 'sm') {
+    const smStocks = [
+      {ticker:'CDSL',        company_name:'Central Depository Services',           industry:'Financial Services', recommended_price:1406.20, weight_pct:6.67},
+      {ticker:'CYIENT',      company_name:'Cyient',                                industry:'IT Services',        recommended_price:1421.20, weight_pct:6.67},
+      {ticker:'CASTROLIND',  company_name:'Castrol India',                         industry:'Oil & Gas',          recommended_price:191.15,  weight_pct:6.67},
+      {ticker:'CHAMBLFERT',  company_name:'Chambal Fertilisers and Chemicals',     industry:'Chemicals',          recommended_price:349.35,  weight_pct:6.67},
+      {ticker:'RITES',       company_name:'RITES',                                 industry:'Construction',       recommended_price:182.95,  weight_pct:6.67},
+      {ticker:'ZENSARTECH',  company_name:'Zensar Technologies',                   industry:'IT Services',        recommended_price:586.05,  weight_pct:6.67},
+      {ticker:'CUB',         company_name:'City Union Bank',                       industry:'Financial Services', recommended_price:214.85,  weight_pct:6.67},
+      {ticker:'SOBHA',       company_name:'Sobha',                                 industry:'Realty',             recommended_price:1308.20, weight_pct:6.67},
+      {ticker:'FINCABLES',   company_name:'Finolex Cables',                        industry:'Capital Goods',      recommended_price:1179.40, weight_pct:6.67},
+      {ticker:'CESC',        company_name:'CESC',                                  industry:'Power',              recommended_price:125.15,  weight_pct:6.67},
+      {ticker:'BLS',         company_name:'BLS International Services',            industry:'Consumer Services',  recommended_price:233.80,  weight_pct:6.67},
+      {ticker:'REDINGTON',   company_name:'Redington',                             industry:'Services',           recommended_price:314.80,  weight_pct:6.67},
+      {ticker:'CROMPTON',    company_name:'Crompton Greaves Consumer Electricals', industry:'Consumer Durables',  recommended_price:194.50,  weight_pct:6.67},
+      {ticker:'EIDPARRY',    company_name:'EID Parry (India)',                     industry:'FMCG',               recommended_price:665.20,  weight_pct:6.67},
+      {ticker:'GRANULES',    company_name:'Granules India',                        industry:'Healthcare',         recommended_price:847.00,  weight_pct:6.67},
+    ];
+    smStocks.forEach(s => { s.yahoo_ticker = s.ticker + '.NS'; });
+    return {
+      subscription: {
+        name: 'Riya', email: 'riya@example.com', strategy: 'MindForge SmallMicro\u00A0500',
+        run_id: steady ? steadyRun + 'SM' : '20260731_090000_SM',
+        duration_months: steady ? 12 : 1,
+        notify: steady ? 'on' : 'off',
+        expires_at: exp.toISOString(), subscribed_at: sub0.toISOString(), status: 'active'
+      },
+      stocks: smStocks
+    };
+  }
+
   return {
     subscription: {
       name: 'Riya', email: 'riya@example.com', strategy: 'MindForge LargeMidcap\u00A0250',
@@ -791,9 +834,16 @@ function _demoData(mode) {
 function _v412SampleCopy(){
   var go = 'Start free with MultiAsset \u2014 the same dashboard, its own ETFs <span aria-hidden="true">\u2192</span>';
   var lm = 'LargeMidcap\u00A0250, the book shown here <span aria-hidden="true">\u2192</span>';
+  var cv2 = window.SAMPLE_CV2 !== false, slug = demoBook === 'sm' ? 'smallmicro' : 'largemidcap';
   ['demo-banner', 'demo-end'].forEach(function(id){
     var box = document.getElementById(id); if (!box) return;
     var a = box.querySelectorAll('.demo-banner-cta');
+    if (cv2) {
+      // v1.0.8 \u2014 M3: the homepage's one offer (D2), for the book on this screen; the free book stays one quiet link
+      if (a[0]) { a[0].innerHTML = 'Start month one free <span aria-hidden="true">\u2192</span>'; a[0].setAttribute('href', '/signup.html?strategy=' + slug); }
+      if (a[1]) { a[1].innerHTML = 'Or start with MultiAsset, free for good <span aria-hidden="true">\u2192</span>'; a[1].setAttribute('href', '/signup.html?strategy=multiasset'); }
+      return;
+    }
     if (a[0]) a[0].innerHTML = go;
     if (a[1]) { a[1].innerHTML = lm; a[1].setAttribute('href', '/largemidcap.html'); }
   });
@@ -806,11 +856,14 @@ function _v412SampleCopy(){
         var on = x.getAttribute('data-demo') === demoMode;
         x.classList.toggle('is-on', on);
         if (on) x.setAttribute('aria-current', 'page');
+        if (cv2 && demoBook === 'sm') x.setAttribute('href', '?demo=' + x.getAttribute('data-demo') + '&book=sm');   // v1.0.8: both months stay on the book shown
       });
     }
   } catch (e) {}
   var t = document.querySelector('#demo-end .demo-banner-txt');
-  if (t) t.innerHTML = '<b>That\u2019s the whole month.</b> The free book, MultiAsset, runs on this same dashboard with its own ETFs; LargeMidcap\u00A0250, shown here, is a paid book.';
+  if (t) t.innerHTML = cv2
+    ? '<b>That\u2019s the whole month.</b> ' + (demoBook === 'sm' ? 'SmallMicro\u00A0500' : 'LargeMidcap\u00A0250') + ', shown here, starts with its first month free: no card, and nothing auto-debits. MultiAsset runs on this same dashboard, free for good.'
+    : '<b>That\u2019s the whole month.</b> The free book, MultiAsset, runs on this same dashboard with its own ETFs; LargeMidcap\u00A0250, shown here, is a paid book.';
 }
 
 async function init() {
@@ -8486,18 +8539,26 @@ function cycleOrders(){
 // Mining; ONGC and GRASIM fill industries the current book's new names vacate).
 var _DEMO_LM_NEW   = ['RELIANCE','BHARTIARTL','SUNPHARMA','LT','NTPC','POWERGRID','ULTRACEMCO'];
 var _DEMO_LM_LEAVE = ['TITAN','ASIANPAINT','NESTLEIND','HINDUNILVR','COALINDIA','ONGC','GRASIM'];
+// v1.0.8 — SmallMicro's sample (&book=sm): each new name pairs with a leaver of the same industry, so both books keep
+// two per industry at every swap count.
+var _DEMO_SM_NEW   = ['RITES','SOBHA','FINCABLES','REDINGTON','CROMPTON','BLS','GRANULES'];
+var _DEMO_SM_LEAVE = ['NBCC','BRIGADE','TRITURBINE','GESHIP','BATAINDIA','DEVYANI','NATCOPHARM'];
 function _demoSwapN(){
-  var m = 0;
-  try { var el = document.querySelector('#mfrisk [data-k="lm:median"]'); m = parseInt(el && el.textContent, 10) || 0; } catch (e) {}
+  // v1.0.8: each book reads its own median and swaps from its own pools. Both selectors are written out in
+  // full: runner/verify_published_numbers.py looks for them and checks each pool against half its median.
+  var m = 0, sm = demoBook === 'sm';
+  try { var el = document.querySelector(sm ? '#mfrisk [data-k="sm:median"]' : '#mfrisk [data-k="lm:median"]'); m = parseInt(el && el.textContent, 10) || 0; } catch (e) {}
   if (!(m > 0)) m = 12;
-  return Math.max(1, Math.min(_DEMO_LM_NEW.length, _DEMO_LM_LEAVE.length, Math.round(m / 2)));
+  var inn = sm ? _DEMO_SM_NEW : _DEMO_LM_NEW, out = sm ? _DEMO_SM_LEAVE : _DEMO_LM_LEAVE;
+  return Math.max(1, Math.min(inn.length, out.length, Math.round(m / 2)));
 }
 function _demoPrevTickers(){
   if (demoMode === '2') return ['MON100','HDFCSML250','JUNIORBEES','MID150BEES','GILT5YBEES','GOLDBEES','SILVERBEES','NIFTYBEES'];
-  var k = _demoSwapN(), gone = _DEMO_LM_NEW.slice(0, k);
+  var sm = demoBook === 'sm', k = _demoSwapN(), gone = (sm ? _DEMO_SM_NEW : _DEMO_LM_NEW).slice(0, k);
   var cur = (stocksData || []).map(function(s){ return String(s.ticker || ''); }).filter(Boolean);
-  if (!cur.length) cur = ['INFY','TCS','HDFCBANK','ICICIBANK','MARUTI','M&M','RELIANCE','BHARTIARTL','SUNPHARMA','LT','BAJFINANCE','ULTRACEMCO','NTPC','POWERGRID','HINDALCO'];
-  return cur.filter(function(t){ return gone.indexOf(t) === -1; }).concat(_DEMO_LM_LEAVE.slice(0, k));
+  if (!cur.length) cur = sm ? ['CDSL','CYIENT','CASTROLIND','CHAMBLFERT','RITES','ZENSARTECH','CUB','SOBHA','FINCABLES','CESC','BLS','REDINGTON','CROMPTON','EIDPARRY','GRANULES']
+                            : ['INFY','TCS','HDFCBANK','ICICIBANK','MARUTI','M&M','RELIANCE','BHARTIARTL','SUNPHARMA','LT','BAJFINANCE','ULTRACEMCO','NTPC','POWERGRID','HINDALCO'];
+  return cur.filter(function(t){ return gone.indexOf(t) === -1; }).concat((sm ? _DEMO_SM_LEAVE : _DEMO_LM_LEAVE).slice(0, k));
 }
 /* V35.3 — the previous cycle's POSITIONS for the fixture, so ?demo exercises the
    sell basket, the realised-gain arithmetic and the cost row rather than only the
@@ -8541,7 +8602,32 @@ function _demoPrevPos(){
   // are returned. The previous book honours the 2-per-industry cap at every count.
   var keep = {};
   _demoPrevTickers().forEach(function(t){ keep[t] = 1; });
-  var all = mk([
+  // v1.0.8 — SmallMicro's sample: floor(1,00,000 / price), what its ₹15,00,000 book at 6.67% a name buys, at prices a
+  // month older than the current fixture's.
+  var all = demoBook === 'sm' ? mk([
+    ['CDSL',        1363.90,   73, 6.67, 'Central Depository Services'],
+    ['CYIENT',      1456.15,   68, 6.67, 'Cyient'],
+    ['CASTROLIND',   182.75,  547, 6.67, 'Castrol India'],
+    ['CHAMBLFERT',   353.60,  282, 6.67, 'Chambal Fertilisers and Chemicals'],
+    ['RITES',        172.95,  578, 6.67, 'RITES'],
+    ['ZENSARTECH',   575.10,  173, 6.67, 'Zensar Technologies'],
+    ['CUB',          223.10,  448, 6.67, 'City Union Bank'],
+    ['SOBHA',       1273.80,   78, 6.67, 'Sobha'],
+    ['FINCABLES',   1188.90,   84, 6.67, 'Finolex Cables'],
+    ['CESC',         120.20,  831, 6.67, 'CESC'],
+    ['BLS',          240.80,  415, 6.67, 'BLS International Services'],
+    ['REDINGTON',    310.15,  322, 6.67, 'Redington'],
+    ['CROMPTON',     184.90,  540, 6.67, 'Crompton Greaves Consumer Electricals'],
+    ['EIDPARRY',     677.40,  147, 6.67, 'EID Parry (India)'],
+    ['GRANULES',     819.15,  122, 6.67, 'Granules India'],
+    ['NBCC',          76.25, 1311, 6.67, 'NBCC (India)'],
+    ['BRIGADE',      602.20,  166, 6.67, 'Brigade Enterprises'],
+    ['TRITURBINE',   458.95,  217, 6.67, 'Triveni Turbine'],
+    ['GESHIP',      1760.55,   56, 6.67, 'Great Eastern Shipping'],
+    ['BATAINDIA',    600.15,  166, 6.67, 'Bata India'],
+    ['DEVYANI',      130.15,  768, 6.67, 'Devyani International'],
+    ['NATCOPHARM',   790.20,  126, 6.67, 'NATCO Pharma']
+  ]) : mk([
     ['INFY',        1498.00,   44, 6.67, 'Infosys'],
     ['TCS',         3755.00,   17, 6.67, 'Tata Consultancy Services'],
     ['HDFCBANK',    1640.50,   40, 6.67, 'HDFC Bank'],

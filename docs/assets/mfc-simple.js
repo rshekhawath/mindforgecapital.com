@@ -59,8 +59,17 @@
   function inr(v) { var n = Math.round(Number(v) || 0); return (n < 0 ? '−' : '') + '₹' + Math.abs(n).toLocaleString('en-IN'); }
   function price(v) { return '₹' + (Math.round(Number(v) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function toast(m) { call('showToast', m); }
-  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  /* 9 Dec 2026 — THE SAMPLE KEEPS NOTHING ON THE DEVICE. The sample's two months, ?demo=first ("Month one") and
+     ?demo=1 ("A later month"), saved their holdings under one record ('demo::' + the book), seeded once by whichever
+     opened first and read again on every later visit: open "A later month" first and "Month one" then showed its
+     sales, against holdings a first-month member does not have. bookDiff()'s rule for the sample's history (V40.0)
+     now holds here too: on a sample page the holdings, the "Rebalance done" tick and the orders waiting to be recorded
+     live in this page's memory, so each sample month opens on its own fixture every time and a reload starts it
+     again. It also stops the sample overwriting a member's own waiting orders (PEND_KEY is one record per device). */
+  var mem = {};
+  function lsGet(k) { if (demo()) return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null; try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { if (demo()) { mem[k] = String(v); return; } try { localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { if (demo()) { delete mem[k]; return; } try { localStorage.removeItem(k); } catch (e) {} }
   function bookKey() { return (demo() ? 'demo::' : '') + String(strat() || 'default').replace(/ /g, ' ').trim(); }
   function prevClose(y) { var q = y ? (W._livePx || {})[y] : null; return (q && Number(q.prev) > 0) ? Number(q.prev) : 0; }
   function pct(v) { return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%'; }
@@ -132,7 +141,8 @@
       });
     } catch (e) {}
     try {
-      var ticks = call('loadBought', strat()) || {}, list = stocks();
+      // the sample has placed no orders: its month one starts empty, its later month from last month's book
+      var ticks = demo() ? {} : (call('loadBought', strat()) || {}), list = stocks();
       Object.keys(ticks).forEach(function (k) {
         var v = ticks[k];
         if (!v) return;
@@ -239,7 +249,7 @@
       return p;
     } catch (e) { return null; }
   }
-  function clearPending() { try { localStorage.removeItem(PEND_KEY); } catch (e) {} }
+  function clearPending() { lsDel(PEND_KEY); }
   function ready() {
     if (call('_mfOrdersPaused')) { toast('Still checking the latest list. Try again in a moment.'); return false; }
     if (!(amount() > 0)) { editAmount(); toast('Enter the amount you are investing first.'); return false; }
@@ -359,10 +369,17 @@
       (p.sells.length ? ' · ' + p.sells.length + ' to sell' : '') + (p.buys.length ? ' · ' + p.buys.length + ' to buy' : '') +
       (p.onTarget ? ' · ' + p.onTarget + ' already at the model’s quantity' : '') +
       '. The model’s quantity for ' + inr(amount()) + ', at the model’s price.</p>';
-    h += '<div class="s2-tw"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">You hold → model</th><th scope="col">Order</th><th scope="col" class="s2-num">Price</th></tr></thead><tbody>' +
-      (p.sells.length ? '<tr class="s2-grp"><th scope="rowgroup" colspan="4">Sell</th></tr>' + orderRows(p.sells) : '') +
-      (p.buys.length ? '<tr class="s2-grp"><th scope="rowgroup" colspan="4">Buy' + (p.sells.length ? ', once the sales have gone through' : '') + '</th></tr>' + orderRows(p.buys) : '') +
-      '</tbody></table></div>';
+    // v1.0.8 — M3, the sample only: on a phone, the first five orders and a fold for the rest (CSS: mfc-simple.css)
+    var fold = sampleCv2() && n > 5, seen = 0;
+    function grp(list, title) {
+      if (!list.length) return '';
+      var rows = orderRows(list).replace(/<tr>/g, function () { seen++; return fold && seen > 5 ? '<tr class="s2-fx">' : '<tr>'; });
+      return '<tr class="s2-grp' + (fold && seen - list.length >= 5 ? ' s2-fx' : '') + '"><th scope="rowgroup" colspan="4">' + title + '</th></tr>' + rows;
+    }
+    h += '<div class="s2-tw' + (fold ? ' s2-fold' : '') + '" id="s2-orders"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">You hold → model</th><th scope="col">Order</th><th scope="col" class="s2-num">Price</th></tr></thead><tbody>' +
+      grp(p.sells, 'Sell') + grp(p.buys, 'Buy' + (p.sells.length ? ', once the sales have gone through' : '')) +
+      '</tbody></table></div>' +
+      (fold ? '<button type="button" class="s2-btn s2-unfold" data-a="unfold" aria-controls="s2-orders" aria-expanded="false">' + (n - 5) + ' more order' + (n - 5 === 1 ? '' : 's') + ' <span aria-hidden="true">▾</span></button>' : '');
     var label = (side === 'SELL' ? 'Sell ' : 'Buy ') + (more ? batch.length + ' of ' + (side === 'SELL' ? p.sells.length : p.buys.length) : (batch.length === 1 ? '1 stock' : batch.length + ' stocks'));
     h += '<div class="s2-act">' + brokerSelect() +
       (isKite() ? '<button type="button" class="s2-btn s2-pri" data-a="send">' + label + ' on Kite</button>'
@@ -379,6 +396,7 @@
     if (mode === 'sent' && pend) {
       h += '<p class="s2-note s2-sent">Sent to Kite. Once you have confirmed there, tap <b>Record what went through</b>.</p>';
     }
+    if (sampleCv2()) h += '<p class="s2-note s2-tickline">Tick “Rebalance done” to see the rest of the month.</p>';
     return h + tickHTML(false);
   }
   /* v1.0.4 — the one control that switches the page between "doing the rebalance" and "just my portfolio" */
@@ -392,7 +410,15 @@
     return '<label class="s2-tick s2-tick-on"><input type="checkbox" data-a="done" checked>' +
       '<span><b>Rebalance done' + (when ? ' for the list of ' + esc(when) : ' for this month') + '</b><span class="s2-tick-sub">' +
       'Untick to change your amount, your holdings or the orders, then tick it again. A new month’s list unticks it by itself.' +
-      (n ? ' ' + n + ' order' + (n === 1 ? '' : 's') + ' still differ from the model.' : '') + '</span></span></label>';
+      (n ? ' ' + n + ' order' + (n === 1 ? '' : 's') + ' still differ from the model.' : '') + '</span></span></label>' +
+      (sampleCv2() ? '<p class="s2-calm">That’s the month. Nothing to do until <b>' + esc(nextList()) + '</b>.</p>' : '');
+  }
+  /* v1.0.8 — M3: the sample's own words, under its switch in dashboard.html (SAMPLE_CV2) */
+  function sampleCv2() { return demo() && W.SAMPLE_CV2 !== false; }
+  // the next list, the 1st of next month, written the way the homepage writes it ("Fri 1 Jan")
+  function nextList() {
+    var n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1);
+    return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][d.getMonth()];
   }
   /* v1.0.4 — Today's market: four facts and one plain line, from the files the site already publishes */
   function mktHTML() {
@@ -452,7 +478,7 @@
     var tot = 0, inv = 0, nHeld = 0;
     function line(t, x, mq, out) {
       var q = Number(x.q) || 0, p = Number(x.p) || 0, l = live(x.y), v = q * (l || p);
-      tot += v; inv += q * p; if (q > 0) nHeld++;
+      tot += v; inv += q * p; if (q > 0 && !out) nHeld++;   // 9 Dec 2026: a name outside the model is not one of its stocks held ("15 of the 15, plus 6 outside it" was 9 of the 15)
       var gap = mq != null && q !== mq;
       return '<tr' + (q > 0 ? '' : ' class="s2-zero"') + '><td>' + stockLink(t, x.n || t, x.y) + (out ? '<span class="s2-flag">Not in the model: sell</span>' : '') + '</td>' +
         '<td class="s2-num s2-c2" data-l="Shares">' + q + '</td>' +
@@ -505,7 +531,8 @@
     var b = e.target.closest && e.target.closest('[data-a]');
     if (!b || b.tagName === 'SELECT' || b.tagName === 'INPUT') return;
     var a = b.getAttribute('data-a');
-    if (a === 'amount') editAmount();
+    if (a === 'unfold') { var tw = D.getElementById('s2-orders'); if (tw) tw.classList.remove('s2-fold'); b.setAttribute('aria-expanded', 'true'); b.hidden = true; }
+    else if (a === 'amount') editAmount();
     else if (a === 'cancel') { editing = false; if (mode === 'record') mode = ''; render(); }
     else if (a === 'send') send();
     else if (a === 'list') showList();

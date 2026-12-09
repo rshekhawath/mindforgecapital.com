@@ -4011,10 +4011,28 @@ main details:not(.faq-item) > summary > span{ text-wrap:balance; }
   var CV_NET = true;      // closing: the starter-checklist e-mail form
   var CV_CHROME = true;   // offer bar off on phones; sticky bar only after the hero buttons; WhatsApp bubble off phones
   var CV_BACK = true;     // a returning visitor: "Welcome back. Your pick: …"
+  // v1.0.8 — the stickiness plan (markdowns/homepage-stickiness-plan-2026-12-09.md, M1–M12). One switch per move; off hides
+  // the module or puts back v1.0.7's layout. As in v1.0.5, its wording changes are markup: the tips line (N3), "Your
+  // amount: … ✎", the fee box leading with SmallMicro's ₹999. M3 (the sample) has its own switch, SAMPLE_CV2 in dashboard.html.
+  var CV2_FIRST = true;    // M1: phones: the kicker on one line, the ticks as one line, "No card…" under the main button on every width
+  var CV2_CARD = true;     // M2: phones: the hero card as one "versus" row per portfolio, a one-line legend, nothing under 12px
+  var CV2_CHIPS = true;    // M10: five doubt chips under the hero card (phones) or the founder strip (desktop), and a way back
+  var CV2_PLAN = true;     // M4: "Your plan, so far": the finder's answer, the phone's "Your plan ▴", the desktop plan bar
+  var CV2_FIT_UP = true;   // M5: "Which one is yours?" right after the hero, with the fall drawn to scale; off = after How it works
+  var CV2_DEMO = true;     // M6: "Try the ten minutes.": three taps through the sample month, in place of the one picture
+  var CV2_FOUNDER = true;  // M7: the founder strip under the hero card; #people shorter on phones
+  var CV2_YEAR = true;     // M8: "What a real year looks like.": every month of the backtest, read from the portfolio pages
+  var CV2_RECEIPT = true;  // M9: Find your fund answers with a receipt, and a WhatsApp share (?ref=wa)
+  var CV2_CAL = true;      // M11: "Add the 1st to my calendar" (.ics, ?ref=cal), the list-week welcome, "What happens next"
+  var CV2_SEAL = false;    // M11: sealed lists (decision N4): needs a fingerprint step in the monthly publish first; nothing renders yet
+  var CV2_TIDY = true;     // M12: one main button in the fee box, the sticky bar's widths, back-to-top, compact rows, the footer fold
   var R = document.documentElement;
   [['hero',CV_HERO],['tips',CV_TIPS],['shot',CV_SHOT],['fit',CV_FIT],['cards',CV_CARDS],['seg',CV_SEG],['fee',CV_FEE],
    ['fvr',CV_FVR],['team',CV_TEAM],['answers',CV_ANSWERS],['net',CV_NET],['chrome',CV_CHROME],['back',CV_BACK]]
     .forEach(function (p) { R.setAttribute('data-cv-' + p[0], p[1] ? 'on' : 'off'); });
+  [['first',CV2_FIRST],['card',CV2_CARD],['chips',CV2_CHIPS],['plan',CV2_PLAN],['fit-up',CV2_FIT_UP],['demo',CV2_DEMO],
+   ['founder',CV2_FOUNDER],['year',CV2_YEAR],['receipt',CV2_RECEIPT],['cal',CV2_CAL],['seal',CV2_SEAL],['tidy',CV2_TIDY]]
+    .forEach(function (p) { R.setAttribute('data-cv2-' + p[0], p[1] ? 'on' : 'off'); });
   R.setAttribute('data-perf-hero', PERF_HERO ? 'on' : 'off');
   R.setAttribute('data-perf-cards', PERF_CARDS ? 'on' : 'off');
   R.setAttribute('data-perf-why', PERF_WHY ? 'on' : 'off');
@@ -5090,6 +5108,286 @@ html[data-theme="dark"] .cv-wa a{ color:#34d399; }
   html.cv-js[data-cv-chrome="on"]:not(.cv-hero-gone) .mobile-cta-bar{ display:none !important; }
 }
 </style>
+<style id="mf-v108-cv2">
+/* v1.0.8 — the stickiness plan (markdowns/homepage-stickiness-plan-2026-12-09.md, M1–M12). The same tokens, cards and type
+   as v1.0.5 beside it: new CSS only for the founder strip, the chips, the plan card, the ten-minute demo, the year strip,
+   the receipt and the closing timeline. Nothing here animates. Each module answers to its switch in mf-v423-flags. */
+.cv2-ticks, .cv2-legend, .cv2-incl, .cv2-bt, .cv2-free, .hero-actions .cv2-nocard, .cv2-hm, .cv2-founder, .cv2-chips,
+.cv2-demo, .cv2-feego, .cv2-nextw, .mobile-cta-bar .cv2-short, .mobile-cta-bar .cv2-plan-btn{ display:none; }
+
+/* M1 — the first phone screen */
+html[data-cv2-first="on"] .hero-actions .cv2-nocard{ display:block; margin:-4px 0 2px; }
+@media (min-width:769px){ html[data-cv2-first="on"] .hero-actions .cv2-nocard{ width:0; min-width:100%; } }
+html[data-cv2-first="on"] .hero-content > .cv-nocard{ display:none; }
+@media (max-width:600px){
+  html[data-cv2-first="on"] .hero .hero-benefits li:not(.cv-face){ display:none; }
+  html[data-cv2-first="on"][data-cv2-founder="on"] .hero .hero-benefits{ display:none; }
+  html[data-cv2-first="on"] .hero .cv2-ticks{ display:block; margin:14px 0 0; font-size:14px; line-height:1.5; color:var(--text2); }
+  html[data-cv2-first="on"] .hero-content > .cv-free-link{ display:none; }
+  html[data-cv2-first="on"] .cv2-hm .cv2-free{ display:inline-block; margin:0; }
+}
+@media (max-width:420px){
+  html[data-cv2-first="on"] body .hero .hero-label{ white-space:nowrap; font-size:10.5px; letter-spacing:.04em; padding:6px 11px; gap:7px; }
+}
+
+/* M7 — the founder, early; M10 — the doubt chips. One block after the hero card on a phone, under the buttons on a desktop */
+html[data-cv2-founder="on"] .cv2-hm, html[data-cv2-chips="on"] .cv2-hm{ display:block; max-width:580px; min-width:0; }
+html[data-cv2-founder="on"] .hero .hero-benefits li.cv-face{ display:none; }
+@media (min-width:961px){
+  html[data-cv2-founder="on"] .hero-grid > .hero-visual, html[data-cv2-chips="on"] .hero-grid > .hero-visual{ grid-column:2; grid-row:1 / span 2; }
+  html[data-cv2-founder="on"] .hero-grid > .cv2-hm, html[data-cv2-chips="on"] .hero-grid > .cv2-hm{ grid-column:1; grid-row:2; align-self:start; }
+  html[data-cv2-founder="on"] .hero-grid, html[data-cv2-chips="on"] .hero-grid{ row-gap:20px; }
+}
+html[data-cv2-founder="on"] .cv2-founder{ display:grid; grid-template-columns:48px minmax(0,1fr); gap:12px; align-items:start; margin:12px 0 0;
+  padding:14px 16px 6px; border-radius:16px; border:0.5px solid var(--border2); background:var(--ink2); }
+.cv2-founder img{ width:48px; height:48px; border-radius:50%; object-fit:cover; object-position:center top; }
+.cv2-fn{ margin:0; font-size:13.5px; line-height:1.5; color:var(--text3); }
+.cv2-fn b{ color:var(--text); font-weight:750; }
+.cv2-fn a{ color:inherit; text-decoration:underline; text-underline-offset:2px; }
+.cv2-fq{ margin:6px 0 0; font-size:15px; line-height:1.55; color:var(--text); }
+@media (max-width:600px){ .cv2-fq{ font-size:14px; line-height:1.5; margin-top:4px; } html[data-cv2-founder="on"] .cv2-founder{ padding:12px 14px 2px; } }
+.cv2-fw{ margin:0; }
+.cv2-fw a{ display:inline-flex; align-items:center; min-height:44px; font-weight:700; font-size:14px; color:#047857; }
+html[data-theme="dark"] .cv2-fw a{ color:#34d399; }
+html[data-cv2-chips="on"] .cv2-chips{ display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; }
+.cv2-chips a{ display:inline-flex; align-items:center; min-height:44px; padding:0 14px; border-radius:999px; border:0.5px solid var(--border2);
+  background:var(--ink2); color:var(--text); font-size:14px; font-weight:600; text-decoration:none; }
+.cv2-chips a:hover{ border-color:var(--accent); color:var(--accent); }
+.cv2-back{ display:inline-flex; align-items:center; min-height:44px; margin:0 0 8px; font-size:14px; font-weight:650; color:var(--accent); }
+html[data-theme="dark"] .cv2-back{ color:#9dbcff; }
+
+/* M2 — the hero card on a phone: one legend line, one "versus" row per portfolio, nothing under 12px */
+.cv2-legend{ margin:0 0 4px; font-size:13px; line-height:1.42; color:var(--text2); }
+html .cv2-legend button.gl{ text-decoration:none; font-size:15px; color:var(--accent); }
+html[data-theme="dark"] .cv2-legend button.gl{ color:#9dbcff; }
+html[data-glossary="off"] .cv2-i{ display:none; }
+@media (max-width:600px){
+  html[data-cv2-card="on"] .hvf .cv2-legend{ display:block; }
+  html[data-cv2-card="on"] .hvf .hvn-k{ font-size:12px; }
+  html[data-cv2-card="on"] .hvf .cv-amt{ margin:2px 0 6px; }
+  html[data-cv2-card="on"] .hvf-t thead{ display:none; }
+  html[data-cv2-card="on"] .hvf-t, html[data-cv2-card="on"] .hvf-t tbody{ display:block; width:100%; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf]{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:14px;
+    padding:10px 0 2px; border-top:0.5px solid var(--border); }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > th, html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td{ padding:0; border:0; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > th{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:baseline; gap:0 8px; margin:0 0 2px; font-size:14.5px; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > th small{ display:inline; margin:0; font-size:12px; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td:last-child{ position:relative; padding-left:26px; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td:last-child::before{ content:"vs"; position:absolute; left:0; top:6px; font-size:13px; font-weight:700; color:var(--text3); }
+  html[data-cv2-card="on"] .hvf .hvf-t tr[data-hvf] > td > b{ font-size:22px; }
+  html[data-cv2-card="on"] .hvf .hvn-head{ margin-bottom:6px; }
+  html[data-cv2-card="on"] .hvf .hvn-more{ display:none; }   /* the ⓘ links to the comparison page instead */
+  html[data-cv2-card="on"] .hvf .hvn-k{ letter-spacing:.06em; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td > .hvn-bar{ margin:5px 0 4px; }
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td > .hvn-gap{ display:none; }   /* the two figures and the shared-scale bars say it */
+  html[data-cv2-card="on"] .hvf-t tr[data-hvf]:not([data-hvf-vs]) > td:first-of-type > .hvn-i{ display:none; }   /* "at ₹15,00,000": the clause below says what the figure includes */
+  html[data-cv2-card="on"][data-cv2-founder="on"] .hvf-t tr.cv-sub .cv-own{ display:none; }   /* the founder strip right under the card says it, with the amounts */
+  html[data-cv2-card="on"] .hvf .hvf-bt{ display:none; }
+  html[data-cv2-card="on"] .hvf .cv2-bt{ display:block; margin-top:6px; }
+  html[data-cv2-card="on"] .hvf-t .cv2-incl{ display:block; margin-top:2px; font-size:12px; line-height:1.4; color:var(--text3); }
+  html[data-cv2-card="on"] .hvf-t tr.cv-sub, html[data-cv2-card="on"] .hvf-t tr.cv-sub td{ display:block; }
+  html[data-cv2-card="on"] .hvf .hvf-t tr.cv-sub td{ padding:4px 0 10px; border:0; font-size:12.5px; }
+  html[data-cv2-card="on"] .hvf .cv-chip{ font-size:12px; }
+}
+
+/* M4 — "Your plan, so far" */
+.cv2-plan{ margin-top:4px; padding:18px; border-radius:16px; background:rgba(26,80,216,.06); border:0.5px solid var(--border2); }
+.cv2-plan.cv2-not{ background:rgba(217,119,6,.08); }
+.cv2-k{ margin:0 0 4px; font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+html[data-theme="dark"] .cv2-k{ color:#9dbcff; }
+.cv2-h{ margin:0 0 10px; font-size:19px; line-height:1.3; color:var(--text); }
+.cv2-p{ margin:0 0 12px; font-size:14.5px; line-height:1.6; color:var(--text2); }
+.cv2-dl{ margin:0 0 12px; display:grid; gap:7px; }
+@media (max-width:420px){ .cv2-dl{ gap:6px; } .cv2-dl dt{ font-size:13px; } }
+.cv2-dl > div{ display:grid; grid-template-columns:minmax(0,9em) minmax(0,1fr); gap:10px; font-size:14.5px; line-height:1.5; }
+.cv2-dl dt{ color:var(--text3); }
+.cv2-dl dd{ margin:0; color:var(--text); }
+.cv2-dl dd small{ display:block; font-size:13px; color:var(--text3); }
+@media (max-width:420px){ .cv2-dl > div{ grid-template-columns:minmax(0,1fr); gap:0; } }
+.cv2-own{ display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:14px; line-height:1.45; color:var(--text2); }
+.cv2-own img{ width:24px; height:24px; border-radius:50%; object-fit:cover; object-position:center top; flex:none; }
+.cv2-plan .cv-nocard{ margin-top:8px; }
+.cv2-more{ margin:6px 0 0; display:flex; flex-wrap:wrap; gap:0 18px; }
+.cv2-more button, .cv2-more a, .cv-next button.cv2-cal, .cv2-open{ min-height:44px; display:inline-flex; align-items:center; padding:0; border:0; background:none;
+  font:inherit; font-size:14px; font-weight:650; color:var(--accent); cursor:pointer; text-decoration:none; }
+html[data-theme="dark"] .cv2-more button, html[data-theme="dark"] .cv2-more a, html[data-theme="dark"] .cv-next button.cv2-cal, html[data-theme="dark"] .cv2-open{ color:#9dbcff; }
+.cv2-more button:hover, .cv2-more a:hover, .cv-next button.cv2-cal:hover, .cv2-open:hover{ text-decoration:underline; }
+.hm2-end .hero-actions button.cv2-cal{ font:inherit; font-size:15px; font-weight:600; cursor:pointer; }
+.cv2-mail{ margin-top:4px; }
+.cv2-mail label{ display:block; margin:0 0 8px; font-size:14px; line-height:1.5; color:var(--text2); }
+.cv-next button.cv2-cal{ min-height:0; padding:12px 0; margin-left:6px; font-size:12.5px; }
+.cv2-sheet{ border:0; padding:0; margin:0; background:transparent; color:var(--text); max-width:none; max-height:none; width:100%; height:100%; }
+.cv2-sheet[open]{ position:fixed; inset:0; display:flex; align-items:flex-end; justify-content:center; }
+.cv2-sheet::backdrop{ background:rgba(12,24,49,.45); }
+.cv2-sheet-in{ position:relative; width:100%; max-width:460px; max-height:88vh; overflow:auto; overscroll-behavior:contain;
+  background:#fff; border-radius:18px 18px 0 0; padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px)); box-shadow:0 -12px 40px -12px rgba(12,24,49,.35); }
+html[data-theme="dark"] .cv2-sheet-in{ background:#0f1b33; }
+.cv2-sheet .cv2-plan{ margin:0; }
+@media (min-width:641px){ .cv2-sheet[open]{ align-items:center; } .cv2-sheet-in{ border-radius:18px; } }
+.cv2-x{ position:absolute; top:12px; right:12px; z-index:1; width:44px; height:44px; border:0; border-radius:50%; background:none; font-size:26px; line-height:1; color:var(--text3); cursor:pointer; }
+.cv2-barbtn{ border:0; background:none; padding:0; font:inherit; color:inherit; cursor:pointer; text-align:left; }
+.cv2-barbtn:hover{ text-decoration:underline; }
+
+/* M5 — the drawn fall in the finder's third question */
+.cv2-fall{ display:block; width:100%; max-width:420px; height:auto; margin:0 0 12px; overflow:visible; }
+/* a class that sets display beats the hidden attribute; every v1.0.8 element starts hidden until its switch says on */
+[class*="cv2-"][hidden]{ display:none !important; }
+.cv2-fall .f-base{ stroke:var(--border2); stroke-width:1; stroke-dasharray:4 4; }
+.cv2-fall .f-line{ fill:none; stroke:#c92020; stroke-width:2.5; stroke-linejoin:round; }
+html[data-theme="dark"] .cv2-fall .f-line{ stroke:#f87171; }
+.cv2-fall text{ font-family:inherit; font-size:12.5px; font-weight:650; fill:var(--text2); }
+.cv2-fall text.f-low{ fill:#a31818; }
+html[data-theme="dark"] .cv2-fall text.f-low{ fill:#fca5a5; }
+
+/* M6 — try the ten minutes */
+html[data-cv2-demo="on"] .cv2-demo{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,300px); grid-template-rows:repeat(4,auto) 1fr; gap:8px 28px; align-items:start; padding:20px; }
+html[data-cv2-demo="on"] .cv-shot-row{ grid-template-columns:minmax(0,1fr); }
+html[data-cv2-demo="on"] .cv-shot-row > .cv-shot{ display:none; }
+.cv2-demo > .cv2-phone{ grid-column:2; grid-row:1 / span 5; }
+.cv2-demo > :not(.cv2-phone){ grid-column:1; }
+@media (max-width:760px){
+  html[data-cv2-demo="on"] .cv2-demo{ grid-template-columns:minmax(0,1fr); grid-template-rows:none; padding:18px 16px; }
+  .cv2-demo > .cv2-phone{ grid-column:1; grid-row:3; max-width:270px; }
+}
+.cv2-demo h3{ margin:0 0 4px; font-size:19px; color:var(--text); }
+.cv2-steps{ display:grid; gap:8px; margin:6px 0 4px; }
+.cv2-steps button{ display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 14px; border-radius:12px; border:0.5px solid var(--border2);
+  background:var(--ink2); font:inherit; font-size:14.5px; font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
+.cv2-steps button b{ display:inline-grid; place-items:center; width:26px; height:26px; flex:none; border-radius:50%; background:rgba(26,80,216,.10); color:var(--accent); font-size:13px; }
+.cv2-steps button[aria-pressed="true"]{ background:var(--accent); color:#fff; border-color:transparent; }
+.cv2-steps button[aria-pressed="true"] b{ background:#fff; color:var(--accent); }
+.cv2-phone{ position:relative; width:100%; max-width:300px; margin:4px auto 0; padding:9px; border-radius:30px; background:#0c1831; box-shadow:0 18px 40px -22px rgba(12,24,49,.55); }
+html[data-theme="dark"] .cv2-phone{ background:#020617; box-shadow:0 0 0 1px rgba(148,163,184,.25); }
+.cv2-phone .cv-sample{ top:20px; right:20px; }
+.cv2-ping{ display:none; position:absolute; left:18px; right:18px; top:54px; z-index:1; margin:0; padding:9px 12px; border-radius:14px;
+  background:rgba(255,255,255,.96); color:#0c1831; font-size:12.5px; line-height:1.4; box-shadow:0 10px 24px -10px rgba(12,24,49,.5); }
+.cv2-ping b{ display:block; font-size:13px; }
+.cv2-demo[data-step="1"] .cv2-ping{ display:block; }
+html[data-theme="dark"] .cv2-demo .cv2-ping{ background:rgba(22,33,58,.97); color:#c9d6f2; border:1px solid rgba(148,163,184,.28); box-shadow:0 10px 24px -10px rgba(0,0,0,.8); }
+html[data-theme="dark"] .cv2-demo .cv2-ping b{ color:#fff; }
+.cv2-shot{ display:none; margin:0; }
+.cv2-shot.is-on{ display:block; }
+.cv2-shot img{ display:block; width:100%; height:auto; border-radius:22px; background:#fff; }
+html[data-theme="dark"] .cv2-shot .cv2-l, .cv2-shot .cv2-d{ display:none; }
+html[data-theme="dark"] .cv2-shot .cv2-d{ display:block; }
+.cv2-cap{ margin:6px 0 0; font-size:14.5px; line-height:1.6; color:var(--text2); min-height:4.8em; }
+.cv2-cap b{ color:var(--text); }
+.cv2-time{ margin:6px 0 0; padding:12px 14px; border-radius:12px; background:rgba(5,150,105,.08); font-size:15px; line-height:1.55; color:var(--text2); }
+.cv2-time b{ color:var(--text); }
+.cv2-demo .cv-acts{ margin-top:12px; }
+.cv2-ss{ display:none; }
+@media (max-width:600px){
+  .cv2-steps{ grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .cv2-steps button{ justify-content:center; gap:6px; padding:8px 6px; font-size:14px; }
+  .cv2-steps button b{ width:22px; height:22px; font-size:12px; }
+  .cv2-sl{ display:none; } .cv2-ss{ display:inline; }
+  /* the three step cards say what the demo's three taps show */
+  html[data-cv2-demo="on"] #routine > .container > .why-grid{ display:none; }
+  .cv2-cap{ min-height:0; }
+}
+
+/* M8 — what a real year looks like */
+.cv2-year{ padding:20px; }
+.cv2-tabs{ display:flex; gap:4px; padding:4px; margin:0 0 14px; max-width:460px; border-radius:999px; border:0.5px solid var(--border2); background:var(--ink2); }
+.cv2-tabs button{ flex:1; min-height:44px; border:0; border-radius:999px; background:transparent; font:inherit; font-size:13.5px; font-weight:650; color:var(--text2); cursor:pointer; }
+.cv2-tabs button[aria-pressed="true"]{ background:var(--accent); color:#fff; }
+.cv2-grid{ display:grid; gap:4px; max-width:460px; }
+.cv2-yr{ display:grid; grid-template-columns:36px repeat(12, minmax(0,1fr)); gap:4px; align-items:center; }
+.cv2-yr > span{ font-size:12px; font-weight:700; color:var(--text3); font-variant-numeric:tabular-nums; }
+.cv2-yr.cv2-mh > span{ text-align:center; font-weight:600; }
+.cv2-sq{ display:block; width:100%; aspect-ratio:1 / 1; min-height:18px; padding:0; border:0; border-radius:5px; cursor:pointer; }
+.cv2-sq.e{ cursor:default; background:transparent; box-shadow:inset 0 0 0 1px var(--border); }
+.cv2-sq.p1{ background:rgba(5,150,105,.22); } .cv2-sq.p2{ background:rgba(5,150,105,.40); } .cv2-sq.p3{ background:rgba(5,150,105,.62); } .cv2-sq.p4{ background:rgba(5,150,105,.86); }
+.cv2-sq.n1{ background:rgba(201,32,32,.22); } .cv2-sq.n2{ background:rgba(201,32,32,.40); } .cv2-sq.n3{ background:rgba(201,32,32,.62); } .cv2-sq.n4{ background:rgba(201,32,32,.86); }
+html[data-theme="dark"] .cv2-sq.p1{ background:rgba(52,211,153,.22); } html[data-theme="dark"] .cv2-sq.p2{ background:rgba(52,211,153,.38); }
+html[data-theme="dark"] .cv2-sq.p3{ background:rgba(52,211,153,.58); } html[data-theme="dark"] .cv2-sq.p4{ background:rgba(52,211,153,.82); }
+html[data-theme="dark"] .cv2-sq.n1{ background:rgba(248,113,113,.24); } html[data-theme="dark"] .cv2-sq.n2{ background:rgba(248,113,113,.40); }
+html[data-theme="dark"] .cv2-sq.n3{ background:rgba(248,113,113,.60); } html[data-theme="dark"] .cv2-sq.n4{ background:rgba(248,113,113,.84); }
+.cv2-sq[aria-pressed="true"]{ outline:2px solid var(--text); outline-offset:1px; }
+.cv2-sq:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+.cv2-read{ display:flex; align-items:center; gap:6px; margin:12px 0 0; font-size:15px; font-weight:650; color:var(--text); font-variant-numeric:tabular-nums; }
+.cv2-read button{ width:44px; height:44px; flex:none; border-radius:50%; border:0.5px solid var(--border2); background:var(--ink2); font:inherit; font-size:18px; color:var(--text2); cursor:pointer; }
+.cv2-read output{ flex:1; min-width:0; }
+.cv2-sum{ margin:8px 0 0; font-size:14.5px; line-height:1.6; color:var(--text2); }
+.cv2-key{ display:flex; flex-wrap:wrap; gap:4px 14px; margin:6px 0 0; font-size:12.5px; color:var(--text3); }
+.cv2-key i{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+.cv2-key .k-p{ background:rgba(5,150,105,.62); } .cv2-key .k-n{ background:rgba(201,32,32,.62); }
+html[data-theme="dark"] .cv2-key .k-p{ background:rgba(52,211,153,.58); } html[data-theme="dark"] .cv2-key .k-n{ background:rgba(248,113,113,.60); }
+@media (min-width:900px){
+  .cv2-year{ display:grid; grid-template-columns:minmax(0,460px) minmax(0,1fr); grid-template-areas:"sub sub" "tabs side" "grid side" "read side"; grid-template-rows:auto auto auto 1fr; column-gap:44px; align-items:start; }
+  .cv2-year > #cv2-year-sub{ grid-area:sub; } .cv2-year > .cv2-tabs{ grid-area:tabs; } .cv2-year > .cv2-grid{ grid-area:grid; } .cv2-year > .cv2-read{ grid-area:read; }
+  .cv2-side{ grid-area:side; align-self:center; max-width:30rem; }
+  .cv2-side .cv2-sum{ margin-top:0; font-size:15.5px; }
+}
+html[data-cv2-year="off"] #cv2-year{ display:none; }
+html[data-cv2-demo="off"] .cv2-demo{ display:none; }
+
+/* M9 — your fund's receipt */
+.cv2-rcpt{ margin-top:10px; padding:16px 18px; border-radius:14px; border:1px dashed var(--border2); background:var(--ink2); font-variant-numeric:tabular-nums; }
+.cv2-rcpt .cv2-dl{ margin:0; }
+.cv2-rcpt .cv2-dl > div{ grid-template-columns:minmax(0,1fr) auto; column-gap:12px; }
+.cv2-rcpt .cv2-dl dd{ text-align:right; }
+.cv2-rn{ margin:0 0 8px; font-size:15px; color:var(--text); }
+.cv2-rcpt hr{ border:0; border-top:1px dashed var(--border2); margin:12px 0; }
+.cv2-rv{ margin:10px 0 0 !important; padding:10px 12px; border-radius:10px; background:rgba(5,150,105,.08); font-size:14.5px; }
+.cv2-rv.cv2-cheaper{ background:rgba(217,119,6,.08); }
+.cv2-ra{ display:flex; flex-wrap:wrap; gap:0 20px; margin:6px 0 0 !important; }
+.cv2-ra a{ display:inline-flex; align-items:center; min-height:44px; font-weight:650; color:var(--accent); }
+html[data-theme="dark"] .cv2-ra a{ color:#9dbcff; }
+.cv2-ra a.cv2-wa{ color:#047857; }
+html[data-theme="dark"] .cv2-ra a.cv2-wa{ color:#34d399; }
+
+/* M11 — what happens next, and the calendar */
+html[data-cv2-cal="on"] .cv2-nextw{ display:block; max-width:600px; margin:4px 0 18px; }
+.cv2-next{ margin:0; padding:0; list-style:none; }
+html.cv2-js[data-cv2-cal="on"] .hm2-end .hero-actions a.btn-ghost{ display:none; }
+.cv2-next li{ display:grid; grid-template-columns:minmax(0,9em) minmax(0,1fr); gap:12px; padding:10px 0; border-bottom:0.5px dashed var(--border2); font-size:15px; line-height:1.5; color:var(--text2); }
+.cv2-next li b{ color:var(--text); font-weight:700; }
+@media (max-width:420px){ .cv2-next li{ grid-template-columns:minmax(0,1fr); gap:0; } }
+html[data-cv2-cal="on"] .hm2-end .cv-next-line, html[data-cv2-cal="on"] .hm2-end > .container > .cv-nocard{ display:none; }
+.hm2-end .hero-actions .cv2-cal{ min-height:48px; }
+
+/* M12 — tidy-ups */
+html[data-cv2-tidy="on"] .hm-fee{ align-items:start; }
+/* desktop: the chart rides along while the left column is read, instead of leaving a void under it */
+@media (min-width:981px){ html[data-cv2-tidy="on"] #fee{ overflow:clip; } html[data-cv2-tidy="on"] .hm-fee > :last-child{ position:sticky; top:96px; } }
+html[data-cv2-tidy="on"] .hm-free{ display:none; }
+html[data-cv2-tidy="on"] .cv2-feego{ display:inline-flex; margin-top:4px; }
+.mobile-cta-bar .cv2-plan-btn{ flex:1 1 0; min-width:0; padding:13px 8px; border-radius:10px; font:inherit; font-size:14px; font-weight:600; white-space:nowrap; cursor:pointer;
+  border:0.5px solid var(--border2); color:var(--text2); background:var(--ink2); }
+@media (max-width:768px){
+  html[data-cv2-tidy="on"] .mobile-cta-bar .mcta-primary{ flex:2 1 0; min-width:0; white-space:nowrap; padding-left:10px; padding-right:10px; }
+  html[data-cv2-tidy="on"] .mobile-cta-bar .mcta-ghost{ flex:1 1 0; min-width:0; white-space:nowrap; padding-left:8px; padding-right:8px; }
+  html[data-cv2-plan="on"].cv2-has-plan .mobile-cta-bar a.mcta-ghost{ display:none; }
+  html[data-cv2-plan="on"].cv2-has-plan .mobile-cta-bar .cv2-plan-btn{ display:block; }
+  html[data-cv2-tidy="on"].cv-hero-gone .back-to-top{ display:none !important; }
+}
+@media (max-width:480px){
+  html[data-cv2-tidy="on"] .mobile-cta-bar .cv2-long{ display:none; }
+  html[data-cv2-tidy="on"] .mobile-cta-bar .cv2-short{ display:inline; }
+}
+@media (max-width:600px){
+  html[data-cv2-tidy="on"] #problem .why-grid{ gap:10px; }
+  html[data-cv2-tidy="on"] #problem .why-card{ display:grid; grid-template-columns:36px minmax(0,1fr); column-gap:12px; align-items:start; padding:14px 16px; }
+  html[data-cv2-tidy="on"] #problem .why-card > *{ grid-column:2; }
+  html[data-cv2-tidy="on"] #problem .why-card > .why-icon{ grid-column:1; grid-row:1 / span 3; width:36px; height:36px; margin:2px 0 0; }
+  html[data-cv2-tidy="on"] #problem .why-card > .why-icon svg{ width:18px; height:18px; }
+  html[data-cv2-tidy="on"] #problem .why-card h3{ font-size:16px; margin:0 0 4px; }
+  html[data-cv2-tidy="on"] #problem .why-card p{ font-size:14px; line-height:1.55; margin:0; }
+  html.cv2-js[data-cv2-tidy="on"] footer .footer-col.cv2-fold > ul{ display:none; }
+  html.cv2-js[data-cv2-tidy="on"] footer .footer-col.cv2-fold.is-open > ul{ display:block; }
+  html.cv2-js[data-cv2-tidy="on"] footer .footer-col.cv2-fold > h3{ margin:0; }
+  html.cv2-js[data-cv2-tidy="on"] footer .footer-col.cv2-fold > p{ display:none; }
+  .cv2-foldbtn{ display:flex; width:100%; align-items:center; justify-content:space-between; min-height:48px; padding:0; border:0; background:none;
+    font:inherit; font-size:inherit; font-weight:inherit; letter-spacing:inherit; text-transform:inherit; color:inherit; cursor:pointer; }
+  .cv2-foldbtn::after{ content:"+"; font-size:18px; font-weight:600; }
+  .footer-col.is-open .cv2-foldbtn::after{ content:"\2212"; }
+  html[data-cv2-founder="on"] #people .cv-founder{ grid-template-columns:56px minmax(0,1fr); gap:14px; padding:18px 16px; }
+  html[data-cv2-founder="on"] #people .cv-founder > img{ width:56px; height:56px; }
+  html[data-cv2-founder="on"] #people .cv-quote{ font-size:15px; margin:10px 0; }
+  html[data-cv2-founder="on"] #people .cv-wa{ display:none; }
+}
+</style>
 <style id="mf-r102-home">
 /* v1.0.2 — the image's sections (problem, routine, flat-fee edge, fees vs returns) in the homepage's own why-mf look */
 .hm2 .why-grid{ margin-top:8px; }
@@ -5210,11 +5508,15 @@ html[data-theme="dark"] .hm-bf{ fill:#f87171; } html[data-theme="dark"] .hm-bu{ 
                in #free-tools. 'free-book' brings back the V41.2 button. -->
           <a href="signup.html" class="btn-primary hero-cta-m1">Start month one free →</a>
           <a href="signup.html?strategy=multiasset" class="btn-primary hero-cta-free">Try the routine free →</a>
-          <a href="dashboard.html?demo=first" class="btn-ghost hero-sample">See a sample dashboard&nbsp;&rarr;</a>
+          <!-- v1.0.8 — M1 (CV2_FIRST): what "free" means, directly under the button it qualifies, on every width -->
+          <p class="cv-nocard cv2-nocard">No card&nbsp;· nothing auto-debits&nbsp;· renew only if you want to</p>
+          <a href="dashboard.html?demo=first&amp;book=sm" class="btn-ghost hero-sample" data-cv2-sample>See a sample dashboard&nbsp;&rarr;</a>
         </div>
         <!-- v1.0.5 — D2/D5: what "free" means, said under the button; the free book as one quiet link -->
         <p class="cv-nocard">No card&nbsp;· nothing auto-debits&nbsp;· renew only if you want to</p>
         <a class="cv-free-link" href="signup.html?strategy=multiasset">Or start with MultiAsset, free for good&nbsp;&rarr;</a>
+        <!-- v1.0.8 — M1: on phones the three ticks fold into this one line (the sub already says the same) -->
+        <p class="cv2-ticks">Flat fee&nbsp;· about 10 minutes a month&nbsp;· your own account</p>
         <ul class="hero-benefits" aria-label="Why MindForge in four points">
           <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg><span id="hero-fee">Flat fee, never a %</span></li>
           <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>About 10 minutes a month</li>
@@ -5233,8 +5535,10 @@ html[data-theme="dark"] .hm-bf{ fill:#f87171; } html[data-theme="dark"] .hm-bu{ 
         <div class="hvf" id="hvf" role="group" aria-labelledby="hvf-k">
           <div class="hvn-head"><span class="hvn-k" id="hvf-k">Against the fund you&rsquo;d otherwise buy</span><a class="hvn-more" href="/performance/#compare">How we compare&nbsp;&rarr;</a></div>
           <!-- v1.0.5 — one amount for the whole page (plan 6.3): worst falls, fees, the fit finder and Find your fund follow it -->
-          <div class="cv-amt"><button type="button" class="cv-amt-btn" aria-expanded="false" aria-controls="cv-amt-pop">On <b data-cv-amt-label>₹15 lakh</b> <span aria-hidden="true">&#9662;</span></button>
+          <div class="cv-amt"><button type="button" class="cv-amt-btn" aria-expanded="false" aria-controls="cv-amt-pop">Your amount: <b data-cv-amt-label>₹15 lakh</b> <span aria-hidden="true">&#9998;</span></button>
             <div class="cv-amt-pop" id="cv-amt-pop" role="group" aria-label="The amount this page uses" hidden><button type="button" data-cv-amt="500000">₹5L</button><button type="button" data-cv-amt="1000000">₹10L</button><button type="button" data-cv-amt="1500000">₹15L</button><button type="button" data-cv-amt="2500000">₹25L</button><button type="button" data-cv-amt="5000000">₹50L</button><label class="cv-amt-other"><span>Other, in lakh</span><input type="number" inputmode="decimal" min="1" max="1000" step="0.5" data-cv-amt-in placeholder="e.g. 8"></label></div></div>
+          <!-- v1.0.8 — M2 (CV2_CARD): on phones one line stands in for the three-column header; the ⓘ opens that header's full text -->
+          <p class="cv2-legend">A year, after tax and our fee. Backtest, against what the best of three funds actually returned.<span class="cv2-i"> <button type="button" class="gl" data-gl="hvfcols" aria-haspopup="dialog" aria-expanded="false" aria-label="How to read this card">&#9432;</button></span></p>
           <table class="hvn-t hvf-t">
             <caption class="sr-only">Each MindForge portfolio: its backtested return a year, after tax and its fee, beside the best of the three funds we compare in its category (for MultiAsset, beside the Nifty 50 total return index), over the same months, after tax</caption>
             <thead><tr>
@@ -5245,13 +5549,13 @@ html[data-theme="dark"] .hm-bf{ fill:#f87171; } html[data-theme="dark"] .hm-bu{ 
             <tbody>
               <tr data-hvf="sm">
                 <th scope="row">SmallMicro&nbsp;500<small class="hvf-type">Small cap</small><small><!--MFPEER:sm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER--></small></th>
-                <td><b class="hvf-us"><!--MFSTAT:sm:cagr_posttax_postfee-->42.7%<!--/MFSTAT--></b><span class="hvn-i">at&nbsp;<!--MFSTAT:sm:tax_capital-->₹15,00,000<!--/MFSTAT--></span><span class="hvn-gap hvf-gap" data-hvf-gap></span></td>
+                <td><b class="hvf-us"><!--MFSTAT:sm:cagr_posttax_postfee-->42.7%<!--/MFSTAT--></b><span class="hvn-i">at&nbsp;<!--MFSTAT:sm:tax_capital-->₹15,00,000<!--/MFSTAT--></span><span class="cv2-incl">after tax, our fee and a trading-cost allowance</span><span class="hvn-gap hvf-gap" data-hvf-gap></span></td>
                 <td><b class="hvf-fund"><!--MFPEER:sm:best_post-->19.1%<!--/MFPEER--></b><span class="hvn-i"><!--MFPEER:sm:best_name-->Invesco India Smallcap<!--/MFPEER--></span></td>
               </tr>
               <tr class="cv-sub" data-cv-sub="sm"><td colspan="3"><span class="cv-chip">swings hardest</span> Worst fall in the test: <b data-cv-dd="sm">&hellip;</b> on <span data-cv-amt-label>₹15 lakh</span>, <span data-cv-uw="sm">&hellip;</span>&nbsp;months to get back · <span class="cv-own"><img src="assets/team/Sagar_Shekhawath.jpg?v=c5bfc11e" width="18" height="18" alt="" loading="lazy" decoding="async">the founder&rsquo;s own ₹15&nbsp;lakh is in this list</span></td></tr>
               <tr data-hvf="lm">
                 <th scope="row">LargeMidcap&nbsp;250<small class="hvf-type">Large &amp; mid cap</small><small><!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER--></small></th>
-                <td><b class="hvf-us"><!--MFSTAT:lm:cagr_posttax_postfee-->18.9%<!--/MFSTAT--></b><span class="hvn-i">at&nbsp;<!--MFSTAT:lm:tax_capital-->₹10,00,000<!--/MFSTAT--></span><span class="hvn-gap hvf-gap" data-hvf-gap></span></td>
+                <td><b class="hvf-us"><!--MFSTAT:lm:cagr_posttax_postfee-->18.9%<!--/MFSTAT--></b><span class="hvn-i">at&nbsp;<!--MFSTAT:lm:tax_capital-->₹10,00,000<!--/MFSTAT--></span><span class="cv2-incl">after tax, our fee and a trading-cost allowance</span><span class="hvn-gap hvf-gap" data-hvf-gap></span></td>
                 <td><b class="hvf-fund"><!--MFPEER:lm:best_post-->16.6%<!--/MFPEER--></b><span class="hvn-i"><!--MFPEER:lm:best_name-->Motilal Oswal Large &amp; Midcap<!--/MFPEER--></span></td>
               </tr>
               <tr class="cv-sub" data-cv-sub="lm"><td colspan="3">Worst fall in the test: <b data-cv-dd="lm">&hellip;</b> on <span data-cv-amt-label>₹15 lakh</span>, <span data-cv-uw="lm">&hellip;</span>&nbsp;months to get back · <span class="cv-own"><img src="assets/team/Sagar_Shekhawath.jpg?v=c5bfc11e" width="18" height="18" alt="" loading="lazy" decoding="async">the founder&rsquo;s own ₹10&nbsp;lakh is in this list</span></td></tr>
@@ -5265,9 +5569,46 @@ html[data-theme="dark"] .hm-bf{ fill:#f87171; } html[data-theme="dark"] .hm-bu{ 
           </table>
           <!-- v1.2.1 — HERO_PLAIN: what "backtest" means, where the word first carries a number -->
           <p class="hvn-note hvf-bt"><b>Backtest:</b> our rules run on past prices, as if they had been followed then. A test, not a promise. Fund figures are what the funds actually returned.</p>
-          <p class="hvn-note cv-next">Next list: <b data-cv-next>the 1st</b> <span data-cv-next-in></span></p>
+          <p class="hvn-note cv2-bt"><b>Backtest:</b> a test on past prices, not a promise.</p>
+          <p class="hvn-note cv-next">Next list: <b data-cv-next>the 1st</b> <span data-cv-next-in></span> <button type="button" class="cv2-cal" data-cv2="cal" hidden>Add it to my calendar</button></p>
         </div>
       </div>
+      <!-- v1.0.8 — M7 + M10: the person, and a short path to each doubt. Under the hero card on a phone; under the buttons
+           on a desktop, where the left column had room (grid row 2). The founder's amounts match #people and the cards. -->
+      <div class="cv2-hm" id="cv2-hm">
+        <a class="cv-free-link cv2-free" href="signup.html?strategy=multiasset">Or start with MultiAsset, free for good&nbsp;&rarr;</a>
+        <div class="cv2-founder">
+          <img src="assets/team/Sagar_Shekhawath.jpg?v=c5bfc11e" width="48" height="48" alt="Sagar Shekhawath" decoding="async">
+          <div>
+            <p class="cv2-fn"><b>Sagar Shekhawath</b>&nbsp;· SEBI Research Analyst INH000032179&nbsp;· <a href="https://www.sebi.gov.in/sebiweb/other/OtherAction.do?doRecognisedFpi=yes&amp;intmId=14" target="_blank" rel="noopener noreferrer">verify&nbsp;&#8599;</a></p>
+            <p class="cv2-fq">&ldquo;My own money follows these lists: ₹15&nbsp;lakh in SmallMicro, ₹10&nbsp;lakh in LargeMidcap.&rdquo;</p>
+            <p class="cv2-fw"><a href="https://wa.me/917601032082?text=Hi%20Sagar%2C%20a%20question%20about%20MindForge." target="_blank" rel="noopener noreferrer">Message me on WhatsApp&nbsp;&#8599;</a></p>
+          </div>
+        </div>
+        <div class="cv2-chips" role="group" aria-label="Common doubts, each with its answer on this page">
+          <a href="#cv-qa-free" data-cv2-chip="catch">What&rsquo;s the catch?</a>
+          <a href="#people" data-cv2-chip="who">Who&rsquo;s behind it?</a>
+          <a href="#cv2-year" data-cv2-chip="falls">What if it falls?</a>
+          <a href="#fee" data-cv2-chip="cost">What does it cost me?</a>
+          <a href="#cv2-demo" data-cv2-chip="time">How much time?</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+<!-- v1.0.5 — plan 5.4: three taps to one honest pick; the rules read MFMIN, MFSTAT and MFRISK off this page.
+     v1.0.8 — M5 (CV2_FIT_UP): it sits right after the hero now, and its answer is the plan card (M4). Off: the script after
+     #routine moves it back to v1.0.7's place. -->
+<section class="why-mf hm2" id="fit" aria-labelledby="fit-h">
+  <div class="container">
+    <div class="section-label">Which one is yours?</div>
+    <h2 class="why-h2 fade-up" id="fit-h">Three taps. One honest answer.</h2>
+    <div class="why-card hm2-box cv-fit">
+      <fieldset class="cv-q"><legend><span class="cv-qn">1</span>How much would you start with?</legend><div class="cv-chips"><label><input type="radio" name="cvq1" value="5"><span>under ₹7L</span></label><label><input type="radio" name="cvq1" value="10"><span>₹7&ndash;15L</span></label><label><input type="radio" name="cvq1" value="15"><span>₹15&ndash;25L</span></label><label><input type="radio" name="cvq1" value="25"><span>₹25L+</span></label></div></fieldset>
+      <fieldset class="cv-q"><legend><span class="cv-qn">2</span>When might you need this money?</legend><div class="cv-chips"><label><input type="radio" name="cvq2" value="lt5"><span>within 5 years</span></label><label><input type="radio" name="cvq2" value="5to10"><span>5&ndash;10 years</span></label><label><input type="radio" name="cvq2" value="gt10"><span>10+ years</span></label></div></fieldset>
+      <fieldset class="cv-q"><legend><span class="cv-qn">3</span>You put in <span data-cv-amt-label>₹15 lakh</span>. One morning it shows <b data-cv-low>&hellip;</b>.</legend>
+        <p class="cv-qsub">That&rsquo;s SmallMicro&rsquo;s worst stretch in the test, and it took <span data-cv-uw="sm">&hellip;</span> months to come back.</p><svg class="cv2-fall" id="cv2-fall" viewBox="0 0 320 100" role="img" aria-label="SmallMicro&rsquo;s worst stretch in the backtest, drawn to scale" hidden></svg><div class="cv-chips"><label><input type="radio" name="cvq3" value="sell"><span>I&rsquo;d sell</span></label><label><input type="radio" name="cvq3" value="hold"><span>I&rsquo;d hold</span></label><label><input type="radio" name="cvq3" value="add"><span>I&rsquo;d add more</span></label></div></fieldset>
+      <div class="cv-result" id="cv-result" aria-live="polite" hidden></div>
     </div>
   </div>
 </section>
@@ -5352,7 +5693,7 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
       <div class="why-card fade-up tilt-host cv-tips">
         <div class="why-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg></div>
         <span class="hm2-tag is-bad">Tips and influencers</span><h3>They sell excitement</h3>
-        <p>A &ldquo;sure shot&rdquo; on Telegram, a 40% screenshot on Instagram, an F&amp;O course. <a href="https://www.sebi.gov.in/sebi_data/attachdocs/sep-2024/1727086965496.pdf" target="_blank" rel="noopener noreferrer">SEBI&rsquo;s own 2024 study</a> found that about 9 in 10 individual F&amp;O traders lost money.</p>
+        <p>A &ldquo;sure shot&rdquo; on Telegram, a screenshot of one lucky month on Instagram, an F&amp;O course. <a href="https://www.sebi.gov.in/sebi_data/attachdocs/sep-2024/1727086965496.pdf" target="_blank" rel="noopener noreferrer">SEBI&rsquo;s own 2024 study</a> found that about 9 in 10 individual F&amp;O traders lost money.</p>
       </div>
       <div class="why-card fade-up tilt-host hm2-good">
         <div class="why-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg></div>
@@ -5383,12 +5724,22 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
         <p>Nothing to watch until next month&rsquo;s update.</p>
       </div>
     </div>
+    <!-- v1.0.8 — M6 (CV2_DEMO): the felt version of "10 minutes". Three screens of the sample dashboard (SmallMicro, month
+         one), swapped by tap; nothing animates. The images are the sample's own screens, SAMPLE chip on each. -->
+    <div class="why-card cv2-demo" id="cv2-demo" data-step="1">
+      <h3 id="cv2-demo-h">Try the ten minutes.</h3>
+      <div class="cv2-steps" role="group" aria-labelledby="cv2-demo-h"><button type="button" data-cv2-step="1" aria-pressed="true"><b aria-hidden="true">1</b><span class="cv2-sl">The 1st: your list arrives</span><span class="cv2-ss">The 1st</span></button><button type="button" data-cv2-step="2" aria-pressed="false"><b aria-hidden="true">2</b><span class="cv2-sl">Place it in your own broker</span><span class="cv2-ss">Place it</span></button><button type="button" data-cv2-step="3" aria-pressed="false"><b aria-hidden="true">3</b><span class="cv2-sl">Tick &ldquo;Rebalance done&rdquo;</span><span class="cv2-ss">Done</span></button></div>
+      <p class="cv2-cap" aria-live="polite"><b>The 1st.</b> Your list is on your dashboard: every order, with its quantity and price, worked out for your amount.</p>
+      <p class="cv2-time"><b>The other fee is your time: about 10 minutes a month.</b> That&rsquo;s 0.02% of your month.</p>
+      <div class="cv-acts"><a class="btn-primary" href="signup.html" data-cv-main>Start month one free&nbsp;&rarr;</a><a href="dashboard.html?demo=first&amp;book=sm" data-cv2-sample>Open the full sample&nbsp;&rarr;</a></div>
+      <div class="cv2-phone"><span class="cv-sample">Sample</span><p class="cv2-ping" aria-hidden="true"><b>Your <span data-cv2-month>new</span> list is ready</b>15 orders&nbsp;· about 10 minutes</p><figure class="cv2-shot is-on" data-s="1"><img class="cv2-l" src="assets/home/demo-1.webp?v=1" width="564" height="1000" loading="lazy" decoding="async" alt="The sample dashboard on the 1st: SmallMicro 500 on ₹15 lakh, its first list of 15 orders to buy, each with its quantity and price. The names are placeholders, not a recommendation."><img class="cv2-d" src="assets/home/demo-1-dark.webp?v=1" width="564" height="1000" loading="lazy" decoding="async" alt="The sample dashboard on the 1st: SmallMicro 500 on ₹15 lakh, its first list of 15 orders to buy, each with its quantity and price. The names are placeholders, not a recommendation."></figure><figure class="cv2-shot" data-s="2"><img class="cv2-l" src="assets/home/demo-2.webp?v=1" width="564" height="1000" loading="lazy" decoding="async" alt="Placing the list: the orders in the order to place them, with a button that sends them to Zerodha in baskets of ten, and a copy list for any other broker."><img class="cv2-d" src="assets/home/demo-2-dark.webp?v=1" width="564" height="1000" loading="lazy" decoding="async" alt="Placing the list: the orders in the order to place them, with a button that sends them to Zerodha in baskets of ten, and a copy list for any other broker."></figure><figure class="cv2-shot" data-s="3"><img class="cv2-l" src="assets/home/demo-3.webp?v=1" width="564" height="1000" loading="lazy" decoding="async" alt="Rebalance done, ticked: the rest of the month is your amount, today's market and your portfolio, and nothing to do until the next list."><img class="cv2-d" src="assets/home/demo-3-dark.webp?v=1" width="564" height="1000" loading="lazy" decoding="async" alt="Rebalance done, ticked: the rest of the month is your amount, today's market and your portfolio, and nothing to do until the next list."></figure></div>
+    </div>
     <!-- v1.0.5 — plan 5.3: the real screen, and custody drawn out -->
     <div class="cv-shot-row">
       <figure class="why-card cv-shot">
         <span class="cv-sample">Sample</span>
         <img src="assets/home/sample-rebalance.webp?v=1" width="684" height="600" loading="lazy" decoding="async" alt="The sample dashboard's Rebalance card: the model list of 30 November, 15 orders, each with its quantity and price, such as Buy 70 Bajaj Finance at ₹945.60">
-        <figcaption>This is the whole job on the 1st. The names are the sample&rsquo;s placeholders, not a recommendation. <a href="dashboard.html?demo=first">Open the sample dashboard&nbsp;&rarr;</a></figcaption>
+        <figcaption>This is the whole job on the 1st. The names are the sample&rsquo;s placeholders, not a recommendation. <a href="dashboard.html?demo=first&amp;book=sm" data-cv2-sample>Open the sample dashboard&nbsp;&rarr;</a></figcaption>
       </figure>
       <div class="why-card cv-custody">
         <div class="cv-flow" aria-hidden="true"><span class="cv-node">You</span><span class="cv-arr">₹&nbsp;&rarr;</span><span class="cv-node">Your broker<small>Zerodha, Groww, Upstox&hellip;</small></span><span class="cv-arr">&rarr;</span><span class="cv-node cv-good">Your demat, in your name</span></div>
@@ -5400,20 +5751,8 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
     <a href="/how-it-works/" class="why-calc-link">The whole month, step by step<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
   </div>
 </section>
-<!-- v1.0.5 — plan 5.4: three taps to one honest pick; the rules read MFMIN, MFSTAT and MFRISK off this page -->
-<section class="why-mf hm2" id="fit" aria-labelledby="fit-h">
-  <div class="container">
-    <div class="section-label">Which one is yours?</div>
-    <h2 class="why-h2 fade-up" id="fit-h">Three taps. One honest answer.</h2>
-    <div class="why-card hm2-box cv-fit">
-      <fieldset class="cv-q"><legend><span class="cv-qn">1</span>How much would you start with?</legend><div class="cv-chips"><label><input type="radio" name="cvq1" value="5"><span>under ₹7L</span></label><label><input type="radio" name="cvq1" value="10"><span>₹7&ndash;15L</span></label><label><input type="radio" name="cvq1" value="15"><span>₹15&ndash;25L</span></label><label><input type="radio" name="cvq1" value="25"><span>₹25L+</span></label></div></fieldset>
-      <fieldset class="cv-q"><legend><span class="cv-qn">2</span>When might you need this money?</legend><div class="cv-chips"><label><input type="radio" name="cvq2" value="lt5"><span>within 5 years</span></label><label><input type="radio" name="cvq2" value="5to10"><span>5&ndash;10 years</span></label><label><input type="radio" name="cvq2" value="gt10"><span>10+ years</span></label></div></fieldset>
-      <fieldset class="cv-q"><legend><span class="cv-qn">3</span>You put in <span data-cv-amt-label>₹15 lakh</span>. One morning it shows <b data-cv-low>&hellip;</b>.</legend>
-        <p class="cv-qsub">That&rsquo;s SmallMicro&rsquo;s worst stretch in the test, and it took <span data-cv-uw="sm">&hellip;</span> months to come back.</p><div class="cv-chips"><label><input type="radio" name="cvq3" value="sell"><span>I&rsquo;d sell</span></label><label><input type="radio" name="cvq3" value="hold"><span>I&rsquo;d hold</span></label><label><input type="radio" name="cvq3" value="add"><span>I&rsquo;d add more</span></label></div></fieldset>
-      <div class="cv-result" id="cv-result" aria-live="polite" hidden></div>
-    </div>
-  </div>
-</section>
+<script>/* v1.0.8 — CV2_FIT_UP off: "Which one is yours?" goes back to its v1.0.7 place, after How it works */
+(function(){ try { if (document.documentElement.getAttribute('data-cv2-fit-up') === 'on') return; var f = document.getElementById('fit'), r = document.getElementById('routine'); if (f && r) r.parentNode.insertBefore(f, r.nextSibling); } catch (e) {} })();</script>
 
 
 <!-- V42.7 — WHY THIS, NOT A FUND OR AN INDEX (owner, 2026-10-22: "why exactly this and not something
@@ -6234,6 +6573,23 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
      nothing is the dead-CSS seam (V28.5/V28.8), not harmless weight. -->
 
 
+<!-- v1.0.8 — M8 (CV2_YEAR): every month of the backtest, read from the portfolio page's own month-by-month grid
+     (table.mcal-grid), so a publish moves it. Months, never a windfall. MultiAsset's page publishes no monthly grid. -->
+<section class="why-mf hm2" id="cv2-year" aria-labelledby="cv2-year-h">
+  <div class="container">
+    <div class="section-label">Before you choose</div>
+    <h2 class="why-h2 fade-up" id="cv2-year-h">What a real year looks like.</h2>
+    <div class="why-card hm2-box cv2-year">
+      <p class="cv2-p" id="cv2-year-sub">Every month of the SmallMicro backtest. Red months happen. The list still arrives on the 1st.</p>
+      <div class="cv2-tabs" role="group" aria-label="Portfolio"><button type="button" data-cv2-y="sm" aria-pressed="true">SmallMicro&nbsp;500</button><button type="button" data-cv2-y="lm" aria-pressed="false">LargeMidcap&nbsp;250</button></div>
+      <div class="cv2-grid" id="cv2-grid" role="group" aria-label="One square per month: green up, red down, darker for a bigger move"><p class="cv2-sum">Loading the months&hellip;</p></div>
+      <p class="cv2-read"><button type="button" data-cv2-yd="-1" aria-label="Previous month">&lsaquo;</button><output id="cv2-read-out" aria-live="polite"></output><button type="button" data-cv2-yd="1" aria-label="Next month">&rsaquo;</button></p>
+      <div class="cv2-side"><p class="cv2-sum" id="cv2-sum"></p>
+      <p class="cv2-key" aria-hidden="true"><span><i class="k-p"></i>up</span><span><i class="k-n"></i>down</span><span>darker&nbsp;= a bigger move</span></p>
+      <p class="cv2-more"><a href="#cv-qa-lose">What if I lose money?&nbsp;&rarr;</a><a href="/performance/">Every month, with figures&nbsp;&rarr;</a></p></div>
+    </div>
+  </div>
+</section>
 <section class="strategies" id="strategies">
   <div class="container">
     <div class="strategies-header">
@@ -8427,7 +8783,7 @@ html[data-theme="dark"] .fit-chip[aria-pressed="true"]{ color:#fff; background:#
       <div class="why-card hm2-box">
         <div class="hm-vs">
           <div class="v-fund"><h3>Active mutual fund</h3><span class="big" id="fee-ter">about 1% a year</span><p>of everything you hold, taken every year</p></div>
-          <div class="v-us"><h3>MindForge</h3><span class="big">₹499 a month</span><p>the same fee at ₹10&nbsp;lakh or ₹1&nbsp;crore; one portfolio is free</p></div>
+          <div class="v-us"><h3>MindForge</h3><span class="big">₹999 a month</span><p>SmallMicro&nbsp;500, the same fee at ₹15&nbsp;lakh or ₹1&nbsp;crore. LargeMidcap&nbsp;250 is ₹499; MultiAsset is free.</p></div>
         </div>
         <p style="margin:0 0 14px">As your money grows, a percentage fee grows with it. A flat fee does not.</p>
         <!-- v1.0.5 — plan 5.6: the fee in rupees at the page amount, and where the flat fee loses -->
@@ -8440,6 +8796,7 @@ html[data-theme="dark"] .fit-chip[aria-pressed="true"]{ color:#fff; background:#
           <details class="cv-how"><summary>How we worked this out</summary><p>A fund&rsquo;s fee this year is your amount times its expense ratio (direct plans, Nov 2026; regular plans charge more). Ours is ₹999 or ₹499 a month, twelve times, whatever the amount. Trading charges are each backtest&rsquo;s average monthly turnover at the published rates for STT, stamp duty, exchange and SEBI fees with GST, plus a depository charge per stock sold (rates as of <span data-cv-asof></span>). The chart grows the amount 15% a year before fees, for ten years: an illustration, not a forecast.</p></details>
         </div>
         <span class="hm-free">1st month free</span>
+        <a class="btn-primary cv2-feego" href="signup.html" data-cv-main>Start month one free&nbsp;&rarr;</a>
       </div>
       <figure class="why-card hm2-box" style="margin:0">
         <h3 style="margin-top:0" id="cv-fee-h">What you pay each year on ₹10&nbsp;lakh</h3>
@@ -8607,10 +8964,10 @@ html[data-theme="dark"] .fit-chip[aria-pressed="true"]{ color:#fff; background:#
     <div class="cv-qas">
       <details class="cv-qa" open><summary>Is this a tips service?</summary><p>No. No tips, no F&amp;O, no intraday, no &ldquo;calls&rdquo; on WhatsApp. One list a month, made by rules, the same for everyone on that portfolio.</p></details>
       <details class="cv-qa"><summary>Why should I trust a backtest?</summary><p>Only partly: it&rsquo;s a test on past prices, not a promise. That&rsquo;s why SmallMicro&rsquo;s figure sits next to its worst fall, and why the founder has ₹15&nbsp;lakh in it. Independently verified live results are coming.</p></details>
-      <details class="cv-qa"><summary>What if I lose money?</summary><p>Some months you will. In the test, SmallMicro was down in <span data-cv-neg>&hellip;</span> of <span data-cv-months>&hellip;</span> months, and its worst fall took <span data-cv-uw="sm">&hellip;</span> months to recover. The money stays yours, and you can stop placing the list any month.</p></details>
-      <details class="cv-qa"><summary>How much time, really?</summary><p>About ten minutes on the 1st. Open the dashboard, then place the listed orders in your own broker, in the order shown. <a href="dashboard.html?demo=first">See the sample&nbsp;&rarr;</a></p></details>
+      <details class="cv-qa" id="cv-qa-lose"><summary>What if I lose money?</summary><p>Some months you will. In the test, SmallMicro was down in <span data-cv-neg>&hellip;</span> of <span data-cv-months>&hellip;</span> months, and its worst fall took <span data-cv-uw="sm">&hellip;</span> months to recover. The money stays yours, and you can stop placing the list any month.</p></details>
+      <details class="cv-qa"><summary>How much time, really?</summary><p>About ten minutes on the 1st. Open the dashboard, then place the listed orders in your own broker, in the order shown. <a href="dashboard.html?demo=first&amp;book=sm" data-cv2-sample>See the sample&nbsp;&rarr;</a></p></details>
       <details class="cv-qa"><summary>What does it cost, all in?</summary><p>₹999 a month for SmallMicro, ₹499 for LargeMidcap, MultiAsset free, and your first month is free. Plus trading charges paid to the government and the exchange, about <b data-cv-chg="sm">&hellip;</b> a year for SmallMicro on <span data-cv-amt-label>₹15 lakh</span>. Never a percentage of your money.</p></details>
-      <details class="cv-qa"><summary>What happens after the free month?</summary><p>Nothing, unless you renew. We never take a card and nothing auto-debits: each month you renew only if you want to. Your shares stay in your demat account either way.</p></details>
+      <details class="cv-qa" id="cv-qa-free"><summary>What happens after the free month?</summary><p>Nothing, unless you renew. We never take a card and nothing auto-debits: each month you renew only if you want to. Your shares stay in your demat account either way.</p></details>
     </div>
     <p class="cv-more-faq"><a href="/faq/">All 19 questions&nbsp;&rarr;</a> <a href="https://wa.me/917601032082?text=Hi%20Sagar%2C%20a%20question%20about%20MindForge." target="_blank" rel="noopener noreferrer">Or message the founder on WhatsApp&nbsp;&#8599;</a></p>
   </div>
@@ -8676,7 +9033,9 @@ html[data-theme="dark"] .fit-chip[aria-pressed="true"]{ color:#fff; background:#
     <div class="section-label">1st month free</div>
     <h2 class="why-h2 fade-up" id="band-h">Try the routine free.</h2>
     <p class="hm2-lead">Start SmallMicro or LargeMidcap with the first month free. No card, and nothing auto-debits: you renew only if you want to.</p>
-    <div class="hero-actions"><a href="signup.html" class="btn-primary" data-cv-main>Start month one free →</a><a href="dashboard.html?demo=first" class="btn-ghost">See a sample dashboard&nbsp;&rarr;</a></div>
+    <!-- v1.0.8 — M11 (CV2_CAL): the five steps after the click, then the button and the calendar -->
+    <div class="cv2-nextw"><p class="cv2-k">What happens next</p><ol class="cv2-next"><li><b>Today</b><span>sign up, no card</span></li><li><b>Within 24 hours</b><span>your dashboard link by e-mail</span></li><li><b data-cv-next>the 1st</b><span>your first list</span></li><li><b>About 10 minutes</b><span>place it in your own account</span></li><li><b>Before <span data-cv2-after>the next 1st</span></b><span>renew only if you want to. Nothing auto-debits.</span></li></ol></div>
+    <div class="hero-actions"><a href="signup.html" class="btn-primary" data-cv-main>Start month one free →</a><a href="dashboard.html?demo=first&amp;book=sm" class="btn-ghost" data-cv2-sample>See a sample dashboard&nbsp;&rarr;</a><button type="button" class="btn-ghost cv2-cal" data-cv2="cal" hidden>Add the 1st to my calendar</button></div>
     <a class="cv-free-link" href="signup.html?strategy=multiasset">Or start with MultiAsset, free for good&nbsp;&rarr;</a>
     <p class="cv-nocard">Dashboard link by e-mail within 24 hours&nbsp;· your money stays in your account</p>
     <p class="cv-next-line">Next list: <b data-cv-next>the 1st</b> <span data-cv-next-in></span>. Start before then and place it on day one.</p>
@@ -9265,9 +9624,12 @@ function durNote(k){
 
 <!-- Mobile sticky CTA bar (hidden on desktop) -->
 <div class="mobile-cta-bar" aria-hidden="false">
-  <a class="mcta-ghost" href="dashboard.html?demo=first">See a sample</a>
+  <button type="button" class="cv2-plan-btn" data-cv2="open" aria-haspopup="dialog">Your plan&nbsp;&#9652;</button>
+  <a class="mcta-ghost" href="dashboard.html?demo=first&amp;book=sm" data-cv2-sample><span class="cv2-long">See a sample</span><span class="cv2-short">Sample</span></a>
   <a class="mcta-primary" href="signup.html" data-cv-main>Start month one free →</a>
 </div>
+<!-- v1.0.8 — M4: "Your plan, so far" as a sheet (the phone's sticky bar, the desktop plan bar); drawn by mf-v108-cv2-js -->
+<dialog class="cv2-sheet" id="cv2-sheet" aria-labelledby="cv2-sheet-t"><div class="cv2-sheet-in"><span class="sr-only" id="cv2-sheet-t">Your plan, so far</span><button type="button" class="cv2-x" aria-label="Close">&times;</button><div id="cv2-sheet-body"></div></div></dialog>
 
 <!-- Floating WhatsApp CTA + auto-popping invite bubble (V5.7) -->
 <a class="fab-wa" href="https://wa.me/917601032082?text=Hi%20MindForge%20Capital%2C%20I%27d%20like%20to%20know%20more%20about%20MindForge."
@@ -10387,7 +10749,7 @@ html[data-theme="dark"] .strat-card .price-amt.mf102-pop{ animation: mf102-pop-g
   });
 })();
 </script>
-<script src="assets/mfc-gloss.js?v=1" defer></script>
+<script src="assets/mfc-gloss.js?v=2" defer></script>
 <script src="assets/mfc-offer.js?v=4430" defer></script>
 <script src="assets/mfc-member.js?v=1" defer></script>
 <script src="assets/mfc-deep.js?v=3" defer></script>
@@ -11660,7 +12022,7 @@ h1, h2, h3, h4, th,
      handler in the second is written to coexist with a page's own — the open
      fallback fires only when nothing else moved aria-expanded, and the drawer
      sizing writes the same measured value this page already writes. -->
-<script defer src="assets/mfc-chrome.js?v=4492"></script>
+<script defer src="assets/mfc-chrome.js?v=4493"></script>
 <style id="mf-v377-foot">
 /* ── V37.7 · THE FOOTER CREDENTIAL BLOCK ─────────────────────────────────────
    Reported by the owner: "fix the way it looks". Measured at 1440 before:
@@ -11866,9 +12228,16 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   var D = document, R = D.documentElement;
   function on(k) { return R.getAttribute('data-cv-' + k) === 'on'; }
   function $$(q, r) { return [].slice.call((r || D).querySelectorAll(q)); }
-  function T(e, l, v) { try { if (window.mfcTrack) window.mfcTrack(e, l, v); } catch (_) {} }
+  function T(e, l, v) {   // v1.0.8: an event raised before mfc-track.js has arrived waits for the load event
+    try { if (window.mfcTrack) window.mfcTrack(e, l, v); else if (document.readyState !== 'complete') window.addEventListener('load', function () { try { if (window.mfcTrack) window.mfcTrack(e, l, v); } catch (_) {} }, { once: true }); } catch (_) {}
+  }
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (_) {} return null; }
   R.classList.add('cv-js');
+  // v1.0.8 — the plan (mf-v108-cv2-js) builds on this script through window.mfcCv, filled in at the end; 'mfc-cv-change' tells it
+  // the amount, the finder or the fund changed. Without it every function below draws exactly what it drew in v1.0.7.
+  var API = {}, lastF = null, AS_URL = 'https://script.google.com/macros/s/AKfycbxOAkgF6naSDlx8q4mt1n3vJvd1gywpYT_iiYvt94ddYeqaniNI4ggM7idJTJHhA6RH8w/exec';
+  window.mfcCv = API;
+  function changed() { try { window.dispatchEvent(new CustomEvent('mfc-cv-change')); } catch (_) {} }
 
   /* Phase 0: one A/B bucket per browser, reported once a session */
   var AB = ls('mfc_ab'); if (AB !== 'a' && AB !== 'b') { AB = Math.random() < 0.5 ? 'a' : 'b'; ls('mfc_ab', AB); }
@@ -11911,6 +12280,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     AMT = Math.round(a); window.mfcCvAmount = AMT; ls('mfc_cv_amt', String(AMT));
     paint(); if (window.mfcCvRedraw) window.mfcCvRedraw(AMT);
     if (src) T('amount_set', src, AMT);
+    changed();
   }
   function feePct(k) { return (FEE[k] / AMT * 100).toFixed(2) + '%'; }
   function paint() {
@@ -11956,9 +12326,12 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
 
   /* the next list: the 1st of next month, the way the dashboard writes a date */
   (function () {
-    var n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
-    var days = Math.round((d - t0) / 864e5);
-    window.mfcCvNext = { text: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][d.getMonth()], days: days };
+    var n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), d2 = new Date(n.getFullYear(), n.getMonth() + 2, 1), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    var days = Math.round((d - t0) / 864e5), MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+    function day(x) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][x.getDay()] + ' ' + x.getDate() + ' ' + MO[x.getMonth()]; }
+    // v1.0.8: the date itself, the list after it and the list's month, for the calendar file, the demo and the closing
+    window.mfcCvNext = { text: day(d), days: days, date: d, after: day(d2), afterShort: d2.getDate() + ' ' + MO[d2.getMonth()],
+      month: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] };
     set('[data-cv-next]', window.mfcCvNext.text);
     set('[data-cv-next-in]', '(in ' + days + ' day' + (days === 1 ? '' : 's') + ')');
   })();
@@ -11968,6 +12341,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var k = pick === 'both' ? 'sm' : pick;
     var href = SLUG[k] ? 'signup.html?strategy=' + SLUG[k] : 'signup.html';
     $$('.hero-cta-m1, [data-cv-main]').forEach(function (a) { a.setAttribute('href', href); });
+    $$('a[data-cv2-sample]').forEach(function (a) { a.setAttribute('href', k === 'ma' ? 'dashboard.html?demo=2' : 'dashboard.html?demo=first&book=' + (k === 'lm' ? 'lm' : 'sm')); });
     seg(k in SLUG ? k : 'sm');
   }
 
@@ -11985,7 +12359,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   function fit(quiet) {
     if (!res || !on('fit')) return;
     var a = val('cvq1'), b = val('cvq2'), c = val('cvq3');
-    if (!a || !b || !c) { res.hidden = true; return; }
+    if (!a || !b || !c) { res.hidden = true; lastF = null; return; }
     var pick, h, p;
     if (b === 'lt5' || c === 'sell') {
       pick = 'not'; h = 'Not this, for now.';
@@ -12009,12 +12383,19 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     else acts = '<a class="btn-primary" href="signup.html?strategy=' + SLUG[k] + '">' + (k === 'ma' ? 'Start free' : 'Start month one free') + ' &rarr;</a>' +
       (pick === 'both' ? '<a href="signup.html?strategy=largemidcap">Or LargeMidcap first&nbsp;&rarr;</a>' : '') +
       '<a href="dashboard.html?demo=first">See it on the sample dashboard&nbsp;&rarr;</a>';
-    res.className = 'cv-result' + (pick === 'not' ? ' cv-not' : '');
-    res.innerHTML = '<h3>→ ' + h + '</h3><p>' + p + '</p><div class="cv-acts">' + acts + '</div>' + (pick === 'not' ? '' : '<p class="cv-nocard">No card · nothing auto-debits</p>');
+    lastF = { pick: pick, h: h, p: p, a: a, b: b, c: c };
+    if (pick !== 'not') ls('mfc_cv_pick', pick);
+    var card = API.render ? API.render(lastF) : null;   // v1.0.8: the plan card (M4/M5)
+    if (card) { res.className = 'cv2-r'; res.innerHTML = card; }
+    else {
+      res.className = 'cv-result' + (pick === 'not' ? ' cv-not' : '');
+      res.innerHTML = '<h3>→ ' + h + '</h3><p>' + p + '</p><div class="cv-acts">' + acts + '</div>' + (pick === 'not' ? '' : '<p class="cv-nocard">No card · nothing auto-debits</p>');
+    }
     res.hidden = false;
-    if (pick !== 'not') { ls('mfc_cv_pick', pick); carry(pick); }
+    if (pick !== 'not') carry(pick);
     var key = pick + '|' + a + '|' + b + '|' + c;
     if (!quiet && key !== lastFit) { lastFit = key; T('fit_done', key); }
+    changed();
   }
   $$('#fit input[type="radio"]').forEach(function (r) {
     r.addEventListener('change', function () { if (r.name === 'cvq1') setAmt(Q1MAP[r.value], 'fit'); fit(false); });
@@ -12025,18 +12406,20 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   function showFund(f, quiet) {
     lastFund = f;
     var ter = +f[3], k = /small|micro/i.test(f[1] + ' ' + f[0]) ? 'sm' : 'lm', theirs = AMT * ter / 100, ours = FEE[k], be = ours / (ter / 100);
-    fout.innerHTML = '<b>' + f[0] + '</b> (direct): ' + ter.toFixed(2) + '% a year ≈ <b>' + inr(r100(theirs)) + '</b> this year on ' + L(AMT) + ', and it grows as your money grows. MindForge ' + NAME[k] + ': <b>' + inr(ours) + '</b> a year, flat. ' +
+    if (API.receipt) { fout.innerHTML = API.receipt(f, quiet); }   // v1.0.8: the receipt (M9)
+    else fout.innerHTML = '<b>' + f[0] + '</b> (direct): ' + ter.toFixed(2) + '% a year ≈ <b>' + inr(r100(theirs)) + '</b> this year on ' + L(AMT) + ', and it grows as your money grows. MindForge ' + NAME[k] + ': <b>' + inr(ours) + '</b> a year, flat. ' +
       (theirs < ours ? 'At this amount your fund costs less: our flat fee is cheaper only above about ' + L1(be) + '.' : 'Our flat fee costs less above about ' + L1(be) + '; at yours it is ' + inr(r100(theirs - ours)) + ' less this year.') +
       ' <a href="calculators/mindforge-vs-fund.html">Its return against ours&nbsp;&rarr;</a>';
     if (!quiet && lastSent !== f[0]) { lastSent = f[0]; T('fund_lookup', String(f[1]).slice(0, 30) + '|' + (theirs < ours ? 'fund_cheaper' : 'ours_cheaper'), ter); }
+    changed();
   }
   function find() {
     if (!FUNDS || !fin) return;
-    var q = fin.value.trim().toLowerCase(); if (q.length < 3) { fout.textContent = ''; lastFund = null; return; }
+    var q = fin.value.trim().toLowerCase(); if (q.length < 3) { fout.textContent = ''; if (lastFund) { lastFund = null; changed(); } return; }
     var exact = FUNDS.filter(function (f) { return f[0].toLowerCase() === q; });
     var hit = exact.length ? exact : FUNDS.filter(function (f) { return f[0].toLowerCase().indexOf(q) !== -1; });
     if (hit.length === 1) showFund(hit[0]);
-    else { lastFund = null; fout.textContent = hit.length ? hit.length + ' funds match. Keep typing, or pick one from the list.' : 'No active fund by that name in the 187 we track (direct plans).'; }
+    else { lastFund = null; changed(); fout.textContent = hit.length ? hit.length + ' funds match. Keep typing, or pick one from the list.' : 'No active fund by that name in the 187 we track (direct plans).'; }
   }
   if (fin) fin.addEventListener('input', find);
   window.addEventListener('mfc-cv-funds', function (e) {
@@ -12053,7 +12436,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var m = D.getElementById('cv-net-mail'), note = D.getElementById('cv-net-note'), go = D.getElementById('cv-net-go'), v = m.value.trim();
     if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(v)) { note.textContent = 'Please enter a valid e-mail address.'; m.focus(); return; }
     go.disabled = true; note.textContent = 'Sending…';
-    fetch('https://script.google.com/macros/s/AKfycbxOAkgF6naSDlx8q4mt1n3vJvd1gywpYT_iiYvt94ddYeqaniNI4ggM7idJTJHhA6RH8w/exec', {
+    fetch(AS_URL, {
       method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'subscribe_start', email: v, source: 'home' })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.status === 'ok') { note.textContent = 'Sent. Check your inbox, and your spam folder if it isn’t there.'; net.reset(); T('lead_submit', 'home'); }
@@ -12115,7 +12498,450 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     $$('main > section.hero, main > section[id]').forEach(function (s) { io.observe(s); });
   }
 
+  // v1.0.8 — what mf-v108-cv2-js reads and the two places it may draw (render: the finder's answer; receipt: Find your fund)
+  API.T = T; API.ls = ls; API.L = L; API.L1 = L1; API.inr = inr; API.r100 = r100; API.URL = AS_URL;
+  API.NAME = NAME; API.SLUG = SLUG; API.FEE = FEE; API.DD = DD; API.UW = UW;
+  API.amt = function () { return AMT; }; API.ter = function () { return TER; }; API.funds = function () { return FUNDS; };
+  API.fund = function () { return lastFund; }; API.fitState = function () { return lastF; };
+  API.showFund = function (f, q) { if (fout) showFund(f, q); };
+  API.refit = function () { fit(true); if (lastFund && fout) showFund(lastFund, true); };
+  API.render = null; API.receipt = null;
   paint();
+})();
+</script>
+<script id="mf-v108-cv2-js">
+/* v1.0.8 — the stickiness plan's behaviour (markdowns/homepage-stickiness-plan-2026-12-09.md). It builds on v1.0.5's one
+   amount, the finder and Find your fund through window.mfcCv (mf-v105-conv-js), and reads every figure off this page's
+   machine-written markers the same way: nothing here types a number except the calendar's time of day. The plan lives in
+   this browser only (mfc_cv_amt, mfc_cv_pick, mfc_cv_fit, mfc_cv_fund, mfc_cv_last); nothing personal goes into a URL. */
+(function () {
+  var D = document, R = D.documentElement, W = window, C = W.mfcCv;
+  if (!C) return;
+  function on(k) { return R.getAttribute('data-cv2-' + k) === 'on'; }
+  function $$(q, r) { return [].slice.call((r || D).querySelectorAll(q)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var T0 = C.T, ls = C.ls, L = C.L, L1 = C.L1, inr = C.inr, r100 = C.r100;
+  // C.T waits for the load event when mfc-track.js hasn't arrived yet (an early return_days, plan_view)
+  function T(e, l, v) { return T0(e, l, v); }
+  var NX = W.mfcCvNext || { text: 'the 1st', days: 0, after: 'the next 1st' };
+  var RM = W.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var FACE = 'assets/team/Sagar_Shekhawath.jpg?v=c5bfc11e';
+  R.classList.add('cv2-js');
+  function set(q, t) { $$(q).forEach(function (e) { e.textContent = t; }); }
+  if (NX.afterShort) set('[data-cv2-after]', NX.afterShort);
+  if (NX.month) set('[data-cv2-month]', NX.month);
+
+  /* ── the calendar file (M11): one event on the next list's date, 7:00–7:15 pm IST, no back end ─────────────── */
+  function ics(where) {
+    var d = NX.date || new Date(), st = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 13, 30)), en = new Date(st.getTime() + 9e5);
+    function z(t) { return t.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+    var body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MindForge Capital//List day//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+      'BEGIN:VEVENT', 'UID:list-day-' + z(st) + '@mindforgecapital.com', 'DTSTAMP:' + z(new Date()), 'DTSTART:' + z(st), 'DTEND:' + z(en),
+      'SUMMARY:MindForge list day: about 10 minutes',
+      'DESCRIPTION:Your list is published today. Open your dashboard and place it in your own account: about 10 minutes.\\nhttps://mindforgecapital.com/?ref=cal',
+      'URL:https://mindforgecapital.com/?ref=cal',
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:MindForge list day', 'TRIGGER:-PT15M', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    try {
+      var a = D.createElement('a'), u = URL.createObjectURL(new Blob([body], { type: 'text/calendar;charset=utf-8' }));
+      a.href = u; a.download = 'mindforge-list-day.ics'; a.hidden = true;
+      D.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(u); a.remove(); }, 2000);
+    } catch (e) { location.href = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(body); }
+    T('plan_cal', where);
+  }
+  if (on('cal')) $$('button.cv2-cal[hidden]').forEach(function (b) { b.hidden = false; });
+
+  /* ── the plan (M4): what the visitor has told this page, gathered into one card ───────────────────────── */
+  function state() {
+    var f = C.fitState(), pick = (f && f.pick) || ls('mfc_cv_pick') || '';
+    return { pick: pick, amt: C.amt(), fund: C.fund(), fit: f,
+             set: !!(f || ls('mfc_cv_pick') || ls('mfc_cv_amt') || ls('mfc_cv_fund') || C.fund()) };
+  }
+  function bk(pick) { return pick === 'both' ? 'sm' : pick; }
+  function short(k) { return { sm: 'SmallMicro', lm: 'LargeMidcap', ma: 'MultiAsset' }[k] || ''; }
+  function title(st) { return st.pick === 'both' ? 'SmallMicro&nbsp;500 and LargeMidcap&nbsp;250' : C.NAME[bk(st.pick)].replace(' ', '&nbsp;'); }
+  function fundLine(st, ours) {
+    var f = st.fund; if (!f) return '';
+    var theirs = st.amt * (+f[3]) / 100;
+    return '<div><dt>Your fund</dt><dd>' + esc(String(f[0]).replace(/ Fund$/, '')) + ': <b>' + inr(r100(theirs)) + '</b> this year, and it grows' +
+      (ours != null && theirs < ours ? '<small>At this amount your fund costs less than ' + (st.pick === 'both' ? 'our two flat fees' : short(bk(st.pick)) + '’s flat fee') + '.</small>' : '') + '</dd></div>';
+  }
+  function card(st, where) {
+    var A = st.amt, k = bk(st.pick), id = 'cv2-m-' + where, h = '';
+    if (st.pick === 'not') {
+      h = '<p class="cv2-k">Your plan, so far</p><h3 class="cv2-h">Not this, for now.</h3><p class="cv2-p">' + esc(st.fit && st.fit.p || '') +
+        '</p><p class="cv2-p">An index fund or an FD suits that money better.</p>' +
+        '<div class="cv-acts"><a class="btn-ghost" href="#cv-net">Get the starter checklist instead&nbsp;&rarr;</a></div>' +
+        '<p class="cv2-more"><a href="#fit" data-cv2="change">Change&nbsp;&#9998;</a></p>';
+      return '<div class="cv2-plan cv2-not">' + h + '</div>';
+    }
+    var dl = '', fee, ours = null, start, nocard = 'No card&nbsp;· nothing auto-debits';
+    if (!C.NAME[k]) {   // an amount or a fund, but no pick yet
+      dl += '<div><dt>Fee</dt><dd>SmallMicro&nbsp;500 <b>' + inr(C.FEE.sm) + '</b> a year (' + (C.FEE.sm / A * 100).toFixed(2) + '%), LargeMidcap&nbsp;250 <b>' + inr(C.FEE.lm) +
+        '</b> (' + (C.FEE.lm / A * 100).toFixed(2) + '%), MultiAsset free. The same at ₹1&nbsp;crore.</dd></div>';
+      dl += fundLine(st, null);
+      dl += '<div><dt>Time</dt><dd>about 10 minutes on the 1st</dd></div><div><dt>First list</dt><dd><b>' + esc(NX.text) + '</b></dd></div>';
+      return '<div class="cv2-plan"><p class="cv2-k">Your plan, so far</p><h3 class="cv2-h">On ' + L(A) + '</h3><dl class="cv2-dl">' + dl + '</dl>' +
+        '<div class="cv-acts"><a class="btn-primary" href="#fit" data-cv2="change">Which one is yours? Three taps&nbsp;&rarr;</a></div>' +
+        '<p class="cv2-more"><button type="button" data-cv2="cal">Add the 1st to my calendar</button></p></div>';
+    }
+    if (k === 'ma') {
+      dl += '<div><dt>Fee</dt><dd><b>₹0</b>, free for good</dd></div>';
+      start = '<a class="btn-primary" data-cv2-start href="signup.html?strategy=multiasset">Start MultiAsset free&nbsp;&rarr;</a>'; nocard = 'No card&nbsp;· nothing to pay';
+    } else {
+      fee = st.pick === 'both' ? C.FEE.sm + C.FEE.lm : C.FEE[k]; ours = fee;
+      var med = A * C.ter() / 100;
+      dl += '<div><dt>Fee</dt><dd><b>' + inr(fee) + ' a year</b> (' + (fee / A * 100).toFixed(2) + '%)' + (st.pick === 'both' ? ' for both' : '') + ', the same at ₹1&nbsp;crore' +
+        (!st.fund && med < fee ? '<small>At ' + L(A) + ' that’s more than a typical fund’s ' + C.ter().toFixed(2) + '% (' + inr(r100(med)) + ').</small>' : '') + '</dd></div>';
+      start = '<a class="btn-primary" data-cv2-start href="signup.html?strategy=' + C.SLUG[k] + '">Start month one free&nbsp;&rarr;</a>';
+    }
+    dl += fundLine(st, ours);
+    dl += '<div><dt>Time</dt><dd>about 10 minutes on the 1st</dd></div>';
+    if (st.pick === 'both') {
+      if (C.DD.sm != null && C.DD.lm != null) dl += '<div><dt>Worst stretch in the test</dt><dd>SmallMicro −' + C.DD.sm + '%, ' + C.UW.sm + '&nbsp;months back; LargeMidcap −' + C.DD.lm + '%, ' + C.UW.lm + '&nbsp;months back</dd></div>';
+    } else if (C.DD[k] != null) {
+      dl += '<div><dt>Worst stretch in the test</dt><dd><b>−' + L(A * C.DD[k] / 100) + '</b>, ' + C.UW[k] + '&nbsp;months back</dd></div>';
+    }
+    dl += '<div><dt>First list</dt><dd><b>' + esc(NX.text) + '</b></dd></div>';
+    var reason = where === 'fit' && st.fit && st.fit.p ? String(st.fit.p).replace(/\s*The founder’s own [^.]*\.\s*$/, '') : '';
+    var own = st.pick === 'both' ? (reason ? '' : 'The founder’s own split: ₹15&nbsp;lakh in SmallMicro, ₹10&nbsp;lakh in LargeMidcap') :
+              k === 'sm' ? 'The founder’s own ₹15&nbsp;lakh is in this list' : k === 'lm' ? 'The founder’s own ₹10&nbsp;lakh is in this list' : '';
+    h = '<p class="cv2-k">Your plan, so far</p><h3 class="cv2-h">' + title(st) + ' on ' + L(A) + '</h3>' +
+      (reason ? '<p class="cv2-p">' + esc(reason) + '</p>' : '') +
+      '<dl class="cv2-dl">' + dl + '</dl>' +
+      (own ? '<p class="cv2-own"><img src="' + FACE + '" width="24" height="24" alt="" loading="lazy" decoding="async">' + own + '</p>' : '') +
+      '<div class="cv-acts">' + start + (st.pick === 'both' ? '<a href="signup.html?strategy=largemidcap">Or LargeMidcap first&nbsp;&rarr;</a>' : '') +
+      '<a href="' + sampleHref(st.pick) + '">See it on the sample&nbsp;&rarr;</a></div>' +
+      '<p class="cv-nocard">' + nocard + '</p>' +
+      '<p class="cv2-more"><button type="button" data-cv2="mail" aria-expanded="false" aria-controls="' + id + '">E-mail me this plan</button>' +
+      '<button type="button" data-cv2="cal">Add the 1st to my calendar</button><a href="#fit" data-cv2="change">Change&nbsp;&#9998;</a></p>' +
+      '<form class="cv2-mail" id="' + id + '" novalidate hidden><label for="' + id + '-in">Your e-mail. One e-mail with this plan, to read at home. No tips, no spam.</label>' +
+      '<div class="cv-net-row"><input type="email" id="' + id + '-in" required autocomplete="email" inputmode="email" placeholder="you@email.com"><button type="submit" class="btn-primary">Send my plan</button></div>' +
+      '<p class="cv-net-note" aria-live="polite"></p></form>';
+    return '<div class="cv2-plan">' + h + '</div>';
+  }
+  function sampleHref(pick) { var k = bk(pick); return k === 'ma' ? 'dashboard.html?demo=2' : 'dashboard.html?demo=first&amp;book=' + (k === 'lm' ? 'lm' : 'sm'); }
+  var viewed = false;
+  function viewedOnce(st) {
+    if (viewed) return; viewed = true;
+    var a = st.amt, b = a < 7e5 ? 'lt7L' : a < 15e5 ? '7-15L' : a < 25e5 ? '15-25L' : '25L+';
+    T('plan_view', (st.pick || 'none') + '|' + b);
+  }
+
+  /* the finder's answer becomes the card (M5), and the finder remembers its three answers on this device */
+  if (on('plan')) {
+    C.render = function (fit) {
+      if (!fit) return null;
+      ls('mfc_cv_fit', [fit.a, fit.b, fit.c].join('|'));
+      var st = state(); st.fit = fit; st.pick = fit.pick;
+      viewedOnce(st);
+      return card(st, 'fit');
+    };
+    var saved = String(ls('mfc_cv_fit') || '').split('|');
+    if (saved.length === 3) ['cvq1', 'cvq2', 'cvq3'].forEach(function (n, i) {
+      var r = D.querySelector('#fit input[name="' + n + '"][value="' + saved[i] + '"]'); if (r) r.checked = true;
+    });
+  }
+
+  /* the sheet (phones: from the sticky bar; desktop: from the plan bar) */
+  var sheet = D.getElementById('cv2-sheet'), sheetBody = D.getElementById('cv2-sheet-body'), opener = null;
+  function openSheet(from) {
+    if (!sheet || !sheetBody) return;
+    var st = state();
+    sheetBody.innerHTML = card(st, 'sheet');
+    opener = from || D.activeElement;
+    try { if (sheet.showModal) sheet.showModal(); else sheet.setAttribute('open', ''); } catch (e) { sheet.setAttribute('open', ''); }
+    var x = sheet.querySelector('.cv2-x'); if (x) x.focus();
+    viewedOnce(st);
+  }
+  function closeSheet() {
+    if (!sheet) return;
+    try { if (sheet.close) sheet.close(); else sheet.removeAttribute('open'); } catch (e) { sheet.removeAttribute('open'); }
+  }
+  if (sheet) {
+    sheet.addEventListener('click', function (e) { if (e.target === sheet || (e.target.closest && e.target.closest('.cv2-x'))) closeSheet(); });
+    sheet.addEventListener('close', function () { if (opener && opener.focus) try { opener.focus(); } catch (e) {} });
+  }
+
+  /* what shows the plan: the sticky bar's "Your plan ▴" on a phone, the offer bar's slot on a desktop */
+  var bar = D.getElementById('mfc-offer-bar'), barOrig = bar ? bar.innerHTML : '';
+  function chrome() {
+    if (!on('plan')) return;
+    var st = state(), k = bk(st.pick);
+    R.classList.toggle('cv2-has-plan', st.set);
+    if (!bar || !bar.isConnected) return;
+    if (!st.set) { bar.innerHTML = barOrig; bar.setAttribute('aria-label', 'Launch offer'); return; }
+    var bits = st.pick === 'not' ? ['not this, for now'] : C.NAME[k]
+      ? [(st.pick === 'both' ? 'SmallMicro and LargeMidcap' : short(k)) + ' on ' + L(st.amt), k === 'ma' ? 'free' : inr(st.pick === 'both' ? C.FEE.sm + C.FEE.lm : C.FEE[k]) + ' a year']
+      : ['on ' + L(st.amt)];
+    bits.push('first list ' + NX.text);
+    var href = C.NAME[k] ? 'signup.html?strategy=' + C.SLUG[k] : 'signup.html';
+    bar.setAttribute('aria-label', 'Your plan');
+    bar.innerHTML = '<div class="mfc-offer-inner"><span class="mfc-offer-text"><button type="button" class="cv2-barbtn" data-cv2="open" aria-haspopup="dialog"><strong>Your plan:</strong> ' +
+      esc(bits.join(' · ')) + ' <span aria-hidden="true">&#9652;</span></button></span>' +
+      (st.pick === 'not' ? '' : '<a class="mfc-offer-cta" href="' + href + '" data-cv-main>' + (k === 'ma' ? 'Start MultiAsset free →' : 'Start month one free →') + '</a>') +
+      '<button class="mfc-offer-x" type="button" aria-label="Hide the plan bar" data-cv2="barx">×</button></div>';
+  }
+
+  /* the returning visitor (M4, M11): the plan, and in the first week of a month, that its list is out */
+  function welcome() {
+    var back = D.getElementById('cv-back'), st = state(), k = bk(st.pick);
+    var now = new Date(), fresh = false;
+    try { fresh = !sessionStorage.getItem('mfc_cv2_s'); sessionStorage.setItem('mfc_cv2_s', '1'); } catch (_) {}
+    if (fresh) {   // §7: a return to the homepage, as days since the last one on this device (a date in this browser, no id)
+      var last = ls('mfc_cv_last'), today = now.toISOString().slice(0, 10);
+      if (last && last !== today) {
+        var n = Math.round((new Date(today) - new Date(last)) / 864e5);
+        T('return_days', n <= 1 ? '1' : n <= 7 ? '2-7' : n <= 30 ? '8-30' : '31+');   // mfc-track.js's return_visit counts visits; this, the days between
+      }
+      ls('mfc_cv_last', today);
+    }
+    if (!back || !on('plan') || !C.NAME[k] || st.pick === 'not') return;
+    if (back.hidden) return;
+    var mon = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][now.getMonth()];
+    var plan = (st.pick === 'both' ? 'SmallMicro and LargeMidcap' : short(k)) + ' on ' + L(st.amt);
+    back.innerHTML = (on('cal') && now.getDate() <= 7
+      ? 'The ' + mon + ' list is out; members are placing it this week. Your plan: <b>' + plan + '</b>. '
+      : 'Welcome back. Your plan: <b>' + plan + '</b>, first list <b>' + esc(NX.text) + '</b>. ') +
+      '<button type="button" class="cv2-open" data-cv2="open" aria-haspopup="dialog">Your plan&nbsp;&#9652;</button> ' +
+      '<a href="signup.html?strategy=' + C.SLUG[k] + '" data-cv-main>' + (k === 'ma' ? 'Start free' : 'Start month one free') + '&nbsp;&rarr;</a>';
+    back.hidden = false;
+  }
+
+  /* one listener for every plan control, wherever the card is drawn */
+  var URLB = C.URL;
+  D.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-cv2]'); if (!b) {
+      var s = e.target.closest && e.target.closest('[data-cv2-start]');
+      if (s) T('plan_start', (state().pick || 'none'));
+      return;
+    }
+    var a = b.getAttribute('data-cv2');
+    if (a === 'open') { e.preventDefault(); openSheet(b); }
+    else if (a === 'cal') { e.preventDefault(); ics(b.closest('.cv2-sheet') ? 'sheet' : b.closest('#fit') ? 'fit' : b.closest('.hero') ? 'hero' : b.closest('.hm2-end') ? 'closing' : 'plan'); }
+    else if (a === 'barx') { e.preventDefault(); var ob = D.getElementById('mfc-offer-bar'); if (ob) ob.remove(); try { sessionStorage.setItem('mfc-offer-dismissed', '1'); } catch (_) {} }
+    else if (a === 'change') {
+      e.preventDefault(); closeSheet();
+      var fit = D.getElementById('fit'); if (!fit) return;
+      fit.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+      var r0 = fit.querySelector('input[type="radio"]:checked') || fit.querySelector('input[type="radio"]'); if (r0) try { r0.focus({ preventScroll: true }); } catch (_) {}
+    }
+    else if (a === 'mail') {
+      e.preventDefault();
+      var f = D.getElementById(b.getAttribute('aria-controls')); if (!f) return;
+      f.hidden = !f.hidden; b.setAttribute('aria-expanded', f.hidden ? 'false' : 'true');
+      if (!f.hidden) { var i = f.querySelector('input'); if (i) i.focus(); }
+    }
+  });
+  D.addEventListener('submit', function (e) {
+    var f = e.target; if (!f.classList || !f.classList.contains('cv2-mail')) return;
+    e.preventDefault();
+    var m = f.querySelector('input'), note = f.querySelector('.cv-net-note'), go = f.querySelector('button'), v = m.value.trim(), st = state(), fd = st.fund, ft = st.fit;
+    if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(v)) { note.textContent = 'Please enter a valid e-mail address.'; m.focus(); return; }
+    go.disabled = true; note.textContent = 'Sending…';
+    var k = bk(st.pick), plan = { k: st.pick, amt: Math.round(st.amt), next: NX.text };
+    if (C.DD[k] != null) { plan.dd = C.DD[k]; plan.uw = C.UW[k]; }
+    if (fd) plan.ter = +fd[3];   // the fund's expense ratio only: the e-mail never repeats a name typed here
+    if (ft) { plan.h = ft.b; plan.f = ft.c; }
+    fetch(URLB, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'subscribe_start', email: v, source: 'home-plan', plan: plan }) })
+      .then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.status === 'ok' && (d.plan || !d.already)) { note.textContent = 'Sent. Check your inbox, and your spam folder if it isn’t there.'; f.reset(); T('plan_mail', k || 'none'); T('lead_submit', 'home-plan'); }
+        else if (d && d.status === 'ok') note.textContent = 'That address is already on our list.';   // a backend older than v1.0.8 sends the /start/ list once
+        else note.textContent = (d && d.error) || 'That did not go through. Please try again.';
+        go.disabled = false;
+      }).catch(function () { note.textContent = 'That did not go through. Please try again.'; go.disabled = false; });
+  });
+
+  /* ── M5: the fall, drawn to scale from MFSTAT:sm:max_dd and MFRISK:sm:underwater, at the visitor's amount ───── */
+  var fall = D.getElementById('cv2-fall');
+  function drawFall() {
+    if (!fall || C.DD.sm == null || C.UW.sm == null) return;
+    var A = C.amt(), dd = C.DD.sm, low = A * (1 - dd / 100), y0 = 22, y1 = 22 + Math.min(1, dd / 35) * 52, x0 = 8, xt = 130, x1 = 312;
+    fall.innerHTML = '<line class="f-base" x1="' + x0 + '" y1="' + y0 + '" x2="' + x1 + '" y2="' + y0 + '"/>' +
+      '<polyline class="f-line" points="' + x0 + ',' + y0 + ' ' + xt + ',' + y1.toFixed(1) + ' ' + x1 + ',' + y0 + '"/>' +
+      '<text x="' + x0 + '" y="' + (y0 - 8) + '">' + esc(L(A)) + '</text>' +
+      '<text class="f-low" x="' + xt + '" y="' + (y1 + 18).toFixed(1) + '" text-anchor="middle">' + esc(L1(low)) + '</text>' +
+      '<text x="' + x1 + '" y="' + (y0 - 8) + '" text-anchor="end">back, ' + C.UW.sm + ' months later</text>';
+    fall.setAttribute('aria-label', 'Drawn to scale: ' + L(A) + ' falls to ' + L1(low) + ' (down ' + dd + '%), and is back ' + C.UW.sm + ' months after the top. SmallMicro’s worst stretch in the backtest.');
+  }
+  if (on('fit-up')) { if (fall) fall.removeAttribute('hidden'); drawFall(); }
+
+  /* ── M10: the doubt chips, and a way back ──────────────────────────────────────────────────────── */
+  function backLink(target, y) {
+    $$('.cv2-back').forEach(function (x) { x.remove(); });
+    var a = D.createElement('a'); a.className = 'cv2-back'; a.href = '#cv2-hm'; a.textContent = '↩ back to where you were';
+    a.addEventListener('click', function (ev) { ev.preventDefault(); a.remove(); W.scrollTo({ top: y, behavior: RM ? 'auto' : 'smooth' }); var c = D.querySelector('.cv2-chips a'); if (c) try { c.focus({ preventScroll: true }); } catch (_) {} });
+    var host = target.matches('details') ? target : (target.querySelector('.container') || target);
+    host.parentNode && (target.matches('details') ? target.parentNode.insertBefore(a, target) : host.insertBefore(a, host.firstChild));
+  }
+  $$('.cv2-chips a').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      var c = a.getAttribute('data-cv2-chip'), id = a.getAttribute('href').slice(1);
+      if (c === 'falls' && !on('year')) id = 'cv-qa-lose';
+      if (c === 'time' && !on('demo')) id = 'routine';
+      var t = D.getElementById(id); if (!t) return;
+      e.preventDefault();
+      var y = W.scrollY || W.pageYOffset || 0;
+      if (t.matches('details')) t.open = true;
+      if (c === 'falls') { var q = D.getElementById('cv-qa-lose'); if (q) q.open = true; }
+      backLink(t, y);
+      t.scrollIntoView({ behavior: RM ? 'auto' : 'smooth', block: 'start' });
+      if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
+      try { t.focus({ preventScroll: true }); } catch (_) {}
+      if (c === 'falls' && on('year')) loadYear();
+      T('doubt_chip', c);
+    });
+  });
+
+  /* ── M6: try the ten minutes ──────────────────────────────────────────────────────────────────── */
+  var demo = D.getElementById('cv2-demo');
+  if (demo && on('demo')) {
+    var caps = {
+      1: '<b>The 1st.</b> Your list is on your dashboard: every order, with its quantity and price, worked out for your amount.',
+      2: '<b>Place it in your own broker.</b> On Zerodha, send it in baskets of ten; for any other broker, copy the list.',
+      3: '<b>Tick “Rebalance done”.</b> That’s the month. Nothing to do until ' + esc(NX.after || 'the next 1st') + '.'
+    };
+    var cap = demo.querySelector('.cv2-cap'), seenAll = {};
+    function step(n, quiet) {
+      demo.setAttribute('data-step', n);
+      $$('[data-cv2-step]', demo).forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-cv2-step') === String(n) ? 'true' : 'false'); });
+      $$('.cv2-shot', demo).forEach(function (s) { s.classList.toggle('is-on', s.getAttribute('data-s') === String(n)); });
+      if (cap) cap.innerHTML = caps[n];
+      if (quiet) return;
+      seenAll[n] = 1; T('demo_step', String(n));
+      if (n === 3) T('demo_done', Object.keys(seenAll).length === 3 ? 'all' : 'jump');
+    }
+    $$('[data-cv2-step]', demo).forEach(function (b) { b.addEventListener('click', function () { step(+b.getAttribute('data-cv2-step')); }); });
+    step(1, true);
+  }
+
+  /* ── M8: what a real year looks like, read from the portfolio pages' month-by-month grids (.mcal-grid) ─────── */
+  var yr = D.getElementById('cv2-year'), grid = D.getElementById('cv2-grid'), read = D.getElementById('cv2-read-out'), sum = D.getElementById('cv2-sum'), sub = D.getElementById('cv2-year-sub');
+  var PAGE = { sm: 'smallmicro.html', lm: 'largemidcap.html' }, YC = {}, ybook = '', months = [], cur = -1;
+  var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+  function getYear(k) {
+    if (!YC[k]) YC[k] = fetch(PAGE[k], { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (h) {
+      var doc = new DOMParser().parseFromString(h, 'text/html'), g = doc.querySelector('table.mcal-grid'), out = [];
+      if (!g) throw new Error('no grid');
+      [].forEach.call(g.querySelectorAll('tbody tr'), function (tr) {
+        var y = (tr.querySelector('th') || {}).textContent, tds = tr.querySelectorAll('td');
+        for (var i = 0; i < 12; i++) {
+          var td = tds[i], t = td ? td.textContent.replace(/−/g, '-').trim() : '', band = td && /mcal-([pn][1-4])/.exec(td.className);
+          out.push({ y: String(y).trim(), m: i, v: t === '' ? null : parseFloat(t), b: band ? band[1] : '' });
+        }
+      });
+      return out;
+    });
+    return YC[k];
+  }
+  function show(i, quiet) {
+    var o = months[i]; if (!o || o.v == null) return;
+    cur = i;
+    $$('.cv2-sq', grid).forEach(function (b) { var on_ = +b.getAttribute('data-i') === i; b.setAttribute('aria-pressed', on_ ? 'true' : 'false'); b.tabIndex = on_ ? 0 : -1; });
+    if (read) read.textContent = MN[o.m] + ' ' + o.y + ': ' + (o.v > 0 ? '+' : o.v < 0 ? '−' : '') + Math.abs(o.v).toFixed(1) + '% (backtest)';
+    if (!quiet) T('year_tap', ybook);
+  }
+  function step2(d) { var i = cur; do { i += d; } while (months[i] && months[i].v == null); if (months[i]) { show(i); var b = grid.querySelector('[data-i="' + i + '"]'); if (b) b.focus(); } }
+  function paintYear(k) {
+    ybook = k;
+    $$('[data-cv2-y]').forEach(function (b) { b.setAttribute('aria-pressed', b.getAttribute('data-cv2-y') === k ? 'true' : 'false'); });
+    if (sub) sub.textContent = 'Every month of the ' + short(k) + ' backtest. Red months happen. The list still arrives on the 1st.';
+    grid.setAttribute('aria-busy', 'true');
+    getYear(k).then(function (list) {
+      if (ybook !== k) return;
+      months = list;
+      var rows = '<div class="cv2-yr cv2-mh" aria-hidden="true"><span></span>' + 'JFMAMJJASOND'.split('').map(function (c) { return '<span>' + c + '</span>'; }).join('') + '</div>', y = '', html = '', last = -1, neg = 0, n = 0;
+      list.forEach(function (o, i) {
+        if (o.y !== y) { if (y) html += '</div>'; y = o.y; html += '<div class="cv2-yr"><span>' + esc(y) + '</span>'; }
+        if (o.v == null) html += '<i class="cv2-sq e" aria-hidden="true"></i>';
+        else {
+          n++; if (o.v < 0) neg++; last = i;
+          var band = o.b || (o.v >= 0 ? 'p' : 'n') + (Math.abs(o.v) < 2 ? 1 : Math.abs(o.v) < 5 ? 2 : Math.abs(o.v) < 10 ? 3 : 4);
+          html += '<button type="button" class="cv2-sq ' + band + '" data-i="' + i + '" tabindex="-1" aria-pressed="false" aria-label="' + MN[o.m] + ' ' + esc(o.y) + ': ' + (o.v < 0 ? 'minus ' : 'plus ') + Math.abs(o.v).toFixed(1) + '%"></button>';
+        }
+      });
+      grid.innerHTML = rows + html + '</div>';
+      grid.removeAttribute('aria-busy');
+      if (sum) sum.textContent = 'Down in ' + neg + ' of ' + n + ' months.' + (C.DD[k] != null ? ' Worst stretch −' + C.DD[k] + '%, ' + C.UW[k] + ' months to get back.' : '') + ' Backtest, after a trading-cost allowance and before tax.';
+      if (last >= 0) show(last, true);
+    }).catch(function () {
+      grid.innerHTML = '<p class="cv2-sum">The months didn’t load. <a href="' + PAGE[k] + '">See them on the ' + short(k) + ' page&nbsp;&rarr;</a></p>';
+      grid.removeAttribute('aria-busy');
+    });
+  }
+  var yearLoaded = false;
+  function loadYear() { if (yearLoaded || !grid) return; yearLoaded = true; var p = bk(ls('mfc_cv_pick') || ''); paintYear(PAGE[p] ? p : 'sm'); }
+  if (yr && grid && on('year')) {
+    $$('[data-cv2-y]').forEach(function (b) { b.addEventListener('click', function () { yearLoaded = true; paintYear(b.getAttribute('data-cv2-y')); T('year_tab', b.getAttribute('data-cv2-y')); }); });
+    grid.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.cv2-sq[data-i]'); if (b) show(+b.getAttribute('data-i')); });
+    grid.addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 12, ArrowUp: -12 }[e.key]; if (!d) return;
+      e.preventDefault(); step2(d);
+    });
+    $$('[data-cv2-yd]').forEach(function (b) { b.addEventListener('click', function () { step2(+b.getAttribute('data-cv2-yd')); }); });
+    if ('IntersectionObserver' in W) {
+      var yio = new IntersectionObserver(function (es) { if (es.some(function (x) { return x.isIntersecting; })) { yio.disconnect(); loadYear(); } }, { rootMargin: '600px 0px' });
+      yio.observe(yr);
+    } else loadYear();
+  }
+
+  /* ── M9: Find your fund answers with a receipt ────────────────────────────────────────────────────── */
+  var lastReceipt = '';
+  if (on('receipt')) {
+    C.receipt = function (f, quiet) {
+      var A = C.amt(), ter = +f[3], k = /small|micro/i.test(f[1] + ' ' + f[0]) ? 'sm' : 'lm', theirs = A * ter / 100, ours = C.FEE[k], be = ours / (ter / 100);
+      var ten = W.mfcFeeCalc ? W.mfcFeeCalc(A, 15, 10, ter, ours / 12).aumFees : null;
+      var fee = inr(r100(theirs)), nm = String(f[0]);
+      var share = 'https://wa.me/?text=' + encodeURIComponent('My fund’s fee is about ' + fee + ' a year, and it grows every year. Check yours: https://mindforgecapital.com/?ref=wa#fee');
+      ls('mfc_cv_fund', nm);
+      if (!quiet && lastReceipt !== nm) { lastReceipt = nm; T('fund_receipt', String(f[1]).slice(0, 30)); }
+      return '<div class="cv2-rcpt"><p class="cv2-k">What your fund costs you</p><p class="cv2-rn"><b>' + esc(nm) + '</b> (direct)</p>' +
+        '<dl class="cv2-dl"><div><dt>Its fee</dt><dd>' + ter.toFixed(2) + '% of everything, every year</dd></div>' +
+        '<div><dt>This year, on ' + L(A) + '</dt><dd><b>' + fee + '</b></dd></div>' +
+        (ten ? '<div><dt>Over 10 years (an&nbsp;illustration)</dt><dd>' + inr(r100(ten)) + ', and growing</dd></div>' : '') + '</dl><hr>' +
+        '<p class="cv2-rn">MindForge ' + C.NAME[k].replace(' ', '&nbsp;') + '</p><dl class="cv2-dl"><div><dt>Our fee</dt><dd><b>' + inr(ours) + '</b> a year, flat</dd></div></dl>' +
+        (theirs < ours
+          ? '<p class="cv2-rv cv2-cheaper">At ' + L(A) + ' your fund costs less: our flat fee is cheaper only above about ' + L1(be) + '.</p>'
+          : '<p class="cv2-rv">At your amount: <b>' + inr(r100(theirs - ours)) + ' less</b> this year. Below about ' + L1(be) + ', the fund costs less.</p>') +
+        '<p class="cv2-ra"><a class="cv2-wa" href="' + share + '" target="_blank" rel="noopener noreferrer" data-cv2-share="' + esc(String(f[1]).slice(0, 30)) + '">Share on WhatsApp&nbsp;&#8599;</a>' +
+        '<a href="calculators/mindforge-vs-fund.html">Its 5-year return vs ours&nbsp;&rarr;</a></p></div>';
+    };
+    D.addEventListener('click', function (e) { var s = e.target.closest && e.target.closest('[data-cv2-share]'); if (s) T('fund_share', s.getAttribute('data-cv2-share')); }, true);
+    W.addEventListener('mfc-cv-funds', function () {
+      var nm = ls('mfc_cv_fund'), fin = D.getElementById('cv-find-in'), fs = C.funds && C.funds();
+      if (!nm || !fin || fin.value || !fs || C.fund()) return;
+      var hit = fs.filter(function (f) { return f[0] === nm; })[0];
+      if (hit) { fin.value = nm; lastReceipt = nm; C.showFund(hit, true); }
+    });
+    // the pick's own kind of fund first in the list (small caps for SmallMicro)
+    W.addEventListener('mfc-cv-funds', function () {
+      var p = bk(ls('mfc_cv_pick') || ''), dl = D.getElementById('cv-find-list'), fs = C.funds && C.funds();
+      if (!dl || !fs || p !== 'sm') return;
+      var a = fs.filter(function (f) { return /small/i.test(f[1]); }).concat(fs.filter(function (f) { return !/small/i.test(f[1]); }));
+      dl.innerHTML = a.map(function (f) { return '<option value="' + esc(f[0]) + '">'; }).join('');
+    });
+  }
+
+  /* ── M12: the footer's link groups fold on a phone ────────────────────────────────────────────────── */
+  if (on('tidy') && W.matchMedia && matchMedia('(max-width:600px)').matches) {
+    $$('footer .footer-col').forEach(function (col, i) {
+      var h = col.querySelector(':scope > h3'), ul = col.querySelector(':scope > ul');
+      if (!h || !ul) return;
+      var id = 'cv2-fc-' + i, b = D.createElement('button');
+      ul.id = ul.id || id; b.type = 'button'; b.className = 'cv2-foldbtn'; b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', ul.id);
+      b.textContent = h.textContent; h.textContent = ''; h.appendChild(b);
+      col.classList.add('cv2-fold');
+      b.addEventListener('click', function () { var o = col.classList.toggle('is-open'); b.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+    });
+  }
+
+  /* everything that follows the plan redraws when the amount, the finder or the fund changes */
+  W.addEventListener('mfc-cv-change', function () { chrome(); if (on('fit-up')) drawFall(); });
+  C.refit();
+  chrome();
+  welcome();
+  var st0 = state(); if (st0.set && (st0.fit || st0.pick)) viewedOnce(st0);
 })();
 </script>
 <script>

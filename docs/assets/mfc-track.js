@@ -29,7 +29,7 @@
     * Referrer is reduced to its HOST and only when it is off-site.
     * v1.0.6: seconds the page was visible (`engaged`), a number with no label.
     * V40.7: or, for a visit that arrived by one of the owner's own ?ref= links,
-      a two-letter tag from a fixed list (see REF_TAGS) — never free text.
+      a short tag from a fixed list (see REF_TAGS) — never free text.
 
     OPT-OUTS ARE HONOURED BEFORE ANYTHING ELSE RUNS
     Do Not Track and Global Privacy Control both disable the module completely.
@@ -120,7 +120,7 @@
      sheet: a tag outside the list is ignored. The parameter is then removed from
      the address bar, so a bookmark or a re-share is untagged. A member link (one
      that carries `token`) is never touched. privacy.html §2 says all of this. */
-  var REF_TAGS = { li: 1, wa: 1, x: 1, ig: 1, fb: 1, yt: 1, em: 1, qr: 1 };
+  var REF_TAGS = { li: 1, wa: 1, x: 1, ig: 1, fb: 1, yt: 1, em: 1, qr: 1, cal: 1 };   // v1.0.8: cal = the homepage's calendar file
   var campaign = (function () {
     try {
       var q = new URLSearchParams(location.search);
