@@ -644,6 +644,9 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
 .an-ctl select{padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:16px;background:var(--card);color:var(--ink);font-family:inherit;}
 .an-ctl .btn-activate{padding:9px 16px;}
 .an-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+.an-me{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:13px;color:var(--ink);line-height:1.45;cursor:pointer;}
+.an-me input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent);}
+.an-me #an-notrack-st{color:var(--green);font-weight:600;}
 .an-note{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5;}
 .an-warn{color:var(--orange);font-weight:600;}
 .an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,40%),1fr));gap:10px;margin:14px 0 6px;}
@@ -826,6 +829,7 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
         </div>
       </div>
       <p class="an-note">From the site's own first-party tracker (no cookies, no IP). A visitor is one browser-tab session; time is how long a page was open in front of the reader, counted from 9 Dec 2026. Visits from browsers set to Do Not Track are not counted.</p>
+      <label class="an-me"><input type="checkbox" id="an-notrack" onchange="anSetNoTrack(this.checked)"> <span><b>Don't count my visits from this browser.</b> On by default on any browser that opens this page. Each browser and device counts separately; on an iPhone with the site installed as an app, open this page inside the app once. <span id="an-notrack-st"></span></span></label>
       <div id="an-out"><p class="an-note">Loading…</p></div>
     </div>
     <!-- v1.0.0 — the owner's record of members (get_members): every subscription, its plan dates, and the amount and
@@ -1093,6 +1097,7 @@ function loadLeads() {
         allLeads = data.leads || [];
         renderTable(allLeads);
         updateStats(allLeads);
+        if (typeof anNoTrackInit === 'function') anNoTrackInit();
         if (typeof loadAnalytics === 'function') { if (!window._anLoaded) loadAnalytics(); else if (window._an) renderAnalytics(window._an); }
       } else {
         showError('Failed to load leads: ' + (data.error || 'Unknown error'));
@@ -2130,6 +2135,19 @@ async function bulkDecline(){
   clearBulkSelection();
   setTimeout(loadLeads, 600);
 }
+
+// v1.0.7 — the owner's own browsers are not counted. mfc-track.js stops at its first lines when
+// localStorage mfc_owner_notrack is "1". Set on the first successful unlock here (the passcode
+// proves it is the owner); "0" means the owner turned it off and it is left alone.
+function anNoTrackRead(){ try { return localStorage.getItem('mfc_owner_notrack'); } catch (e) { return null; } }
+function anNoTrackPaint(){
+  var v = anNoTrackRead(), cb = document.getElementById('an-notrack'), st = document.getElementById('an-notrack-st');
+  if (cb) cb.checked = v === '1';
+  if (st) { st.textContent = v === '1' ? 'This browser is not counted.' : 'This browser is counted.'; st.style.color = v === '1' ? '' : 'var(--orange)'; }
+}
+function anNoTrackInit(){ try { if (anNoTrackRead() === null) localStorage.setItem('mfc_owner_notrack', '1'); } catch (e) {} anNoTrackPaint(); }
+function anSetNoTrack(on){ try { localStorage.setItem('mfc_owner_notrack', on ? '1' : '0'); } catch (e) {} anNoTrackPaint();
+  showToast(on ? 'Your visits from this browser will not be counted.' : 'Your visits from this browser will be counted again.', 'success'); }
 
 var AN_DEV = { xs: 'Small phone', sm: 'Phone', md: 'Tablet', lg: 'Laptop', xl: 'Large screen', '?': 'Unknown' };
 var AN_REF = { '(direct)': 'Direct / app / no referrer', 'ref:wa': 'WhatsApp link (ref=wa)', 'ref:li': 'LinkedIn link (ref=li)', 'ref:x': 'X link (ref=x)',

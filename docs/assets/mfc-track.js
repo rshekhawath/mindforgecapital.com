@@ -56,6 +56,12 @@
     if (dnt === "1" || dnt === "yes") return;
   } catch (e) { return; }
 
+  /* v1.0.7: the owner's own browsers. admin.html sets mfc_owner_notrack=1 on any browser
+     that unlocks it (and has a switch to undo it), so the owner's reading of the site is
+     not counted as a visitor. Same exit as an opt-out. Per browser: an installed iPhone
+     app keeps its own storage and needs the admin page opened inside it once. */
+  try { if (localStorage.getItem("mfc_owner_notrack") === "1") return; } catch (e) {}
+
   /* V44.4: only the live site counts. A QA visit on localhost wrote the same rows into the
      analytics sheet as a real reader, so every funnel read carried a little noise. Same exit as
      an opt-out: window.mfcTrack stays undefined, and every caller already checks for that. */
