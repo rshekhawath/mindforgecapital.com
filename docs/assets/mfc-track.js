@@ -27,6 +27,7 @@
       so it cannot join one visit to another.
     * Viewport width is bucketed, not exact — an exact width is a fingerprint.
     * Referrer is reduced to its HOST and only when it is off-site.
+    * v1.0.6: seconds the page was visible (`engaged`), a number with no label.
     * V40.7: or, for a visit that arrived by one of the owner's own ?ref= links,
       a two-letter tag from a fixed list (see REF_TAGS) — never free text.
 
@@ -261,8 +262,24 @@
   /* ── 4 · flush on the way out ───────────────────────────────────────────── */
   /* pagehide is the reliable one on iOS Safari, where unload never fires;
      visibilitychange covers a tab switch that never comes back. */
-  window.addEventListener("pagehide", function () { flush(true); });
+  /* v1.0.6 — TIME ON PAGE. Seconds the page was VISIBLE (a background tab does
+     not count), sent as one `engaged` event each time the page is hidden, so a
+     reader who switches tabs and comes back reports two parts that sum. Capped at
+     30 minutes a part; under 2 seconds is not sent. A number only: no label, and
+     nothing about what was on screen. Off with the rest under DNT / GPC. */
+  var visSince = document.visibilityState === "hidden" ? 0 : Date.now(), visAcc = 0;
+  function engaged() {
+    try {
+      if (visSince) { visAcc += Date.now() - visSince; visSince = 0; }
+      var secs = Math.min(1800, Math.round(visAcc / 1000));
+      visAcc = 0;
+      if (secs >= 2) track("engaged", "", secs);
+    } catch (e) {}
+  }
+  window.addEventListener("pagehide", function () { engaged(); flush(true); });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted && !visSince) visSince = Date.now(); });
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "hidden") flush(true);
+    if (document.visibilityState === "hidden") { engaged(); flush(true); }
+    else if (!visSince) visSince = Date.now();
   });
 })();

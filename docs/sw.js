@@ -965,7 +965,7 @@
 // (an anchor lands below the sticky header) and mfc-calc.css 410 (the calculators' bars share one baseline); the
 // Performance tabs, edge cue and dark charts, the FAQ's deep links, sign-up's nav button, the 404's order and the
 // homepage (no longer loads the retired walkthrough's files) changed.
-const CACHE = 'mfc-v176';
+const CACHE = 'mfc-v177';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
