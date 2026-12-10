@@ -238,6 +238,7 @@ def main() -> int:
     total, ok, err = len(symbols), 0, 0
     t0 = time.time()
     for n, sym in enumerate(symbols, 1):
+        t_call = time.time()
         try:
             d = server.fetch_stock_info(sym)
             if d and "error" not in d:
@@ -256,7 +257,10 @@ def main() -> int:
             eta = (total - n) / rate if rate else 0
             print(f"[{n}/{total}] ok={ok} err={err} "
                   f"elapsed={el/60:.1f}m eta={eta/60:.1f}m", flush=True)
-        time.sleep(0.3)   # same pacing as the Flask bulk fetch
+        # v1.0.9 — pace only real Yahoo calls. A row served from the cache returns in
+        # milliseconds; sleeping 0.3 s on each of those made a same-day rerun take 10+ min.
+        if time.time() - t_call > 0.05:
+            time.sleep(0.3)   # same pacing as the Flask bulk fetch
 
     print(f"\nFetch done: {ok} ok, {err} failed of {total}.")
     check_nse_renames(symbols)
