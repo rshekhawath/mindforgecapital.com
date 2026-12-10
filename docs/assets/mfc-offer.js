@@ -1,5 +1,8 @@
 /* ============================================================================
-   MindForge Capital — site-wide "1st month FREE" launch offer (V9.0, upd V10.0)
+   MindForge Capital — site-wide "First month free" launch offer (V9.0, upd V10.0)
+   v1.0.9: the homepage's wording everywhere (v1.0.5's decision): "First month free · no card ·
+   nothing auto-debits", button "Start month one free →"; at 560 px and under the strip keeps
+   to "First month free" and "Start free →" (mfc-offer-sub and mfc-offer-tail hide there).
    ----------------------------------------------------------------------------
    Injects a slim, branded, dismissible announcement strip at the very top of the
    page (above the sticky nav, so it scrolls away while the nav stays pinned).
@@ -46,9 +49,8 @@
     bar.innerHTML =
       '<div class="mfc-offer-inner">' +
         '<span class="mfc-offer-gift" aria-hidden="true">🎁</span>' +
-        '<span class="mfc-offer-text"><strong>1st month FREE</strong><span class="mfc-offer-tail"> for all new members</span>' +
-          '<span class="mfc-offer-sub"> · only pay from month two</span></span>' +
-        (onSignup ? "" : '<a class="mfc-offer-cta" href="/signup.html">Get started →</a>') +
+        '<span class="mfc-offer-text"><strong>First month free</strong><span class="mfc-offer-sub"> · no card · nothing auto-debits</span></span>' +
+        (onSignup ? "" : '<a class="mfc-offer-cta" href="/signup.html">Start<span class="mfc-offer-tail"> month one</span> free →</a>') +
         '<button class="mfc-offer-x" type="button" aria-label="Dismiss offer">×</button>' +
       "</div>";
 

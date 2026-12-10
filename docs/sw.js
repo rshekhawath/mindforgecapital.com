@@ -968,7 +968,10 @@
 // v1.0.8 -> mfc-v179. The homepage stickiness plan (markdowns/homepage-stickiness-plan-2026-12-09.md): index.html, and the
 // sample on dashboard.html (mfc-dash.js's token, mfc-simple.js 6, mfc-simple.css 5); mfc-gloss.js 2 (one term);
 // mfc-track.js 16 (the cal tag) behind mfc-chrome.js 4493 on every page; six new images in assets/home/ (not precached).
-const CACHE = 'mfc-v179';
+// v1.0.9 -> mfc-v180. The founder's reason for starting MindForge (index.html); "Try the ten minutes." plays the
+// sample month like a screen recording (six live-*.webp in assets/home/, not precached; the six demo-*.webp are gone);
+// the launch-offer strip says what the homepage's says on every page (its markup on 49 pages, mfc-offer.js 4431 on 55).
+const CACHE = 'mfc-v180';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
