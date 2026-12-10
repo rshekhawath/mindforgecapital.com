@@ -442,7 +442,11 @@ def fv(row, key):
 
 
 # ── Core fetch ────────────────────────────────────────────────────────────────
-def fetch_stock_info(symbol):
+# v1.0.9 — the cache lifetime, normally 1 hour. refresh-stocks.command raises it for a
+# same-day rerun (MFC_CACHE_HOURS=12) so a rerun after a stopped publish reuses the
+# morning's fetch instead of spending another hour re-downloading every stock.
+CACHE_HOURS = float(os.environ.get("MFC_CACHE_HOURS", "1") or 1)
+def fetch_stock_info(symbol, force=False):
     """
     Pull 65+ fields from Yahoo Finance for a single NSE stock.
     Results cached in SQLite for 1 hour to avoid hammering Yahoo.
@@ -455,8 +459,10 @@ def fetch_stock_info(symbol):
     """
     conn = get_db()
     row = conn.execute("SELECT data, updated_at FROM stock_cache WHERE symbol=?", (symbol,)).fetchone()
-    if row:
-        if datetime.now() - datetime.fromisoformat(row["updated_at"]) < timedelta(hours=1):
+    # v1.0.9 — force=True skips the one-hour cache; refresh_data.py uses it to re-ask Yahoo
+    # for the stocks whose statements came back empty in the main pass.
+    if row and not force:
+        if datetime.now() - datetime.fromisoformat(row["updated_at"]) < timedelta(hours=CACHE_HOURS):
             conn.close()
             return json.loads(row["data"])
     try:

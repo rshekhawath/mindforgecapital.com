@@ -17,7 +17,7 @@ Usage
     python3 refresh_data.py            # full universe (about an hour)
     python3 refresh_data.py 100        # first N symbols only (smoke test)
 """
-import csv, io, sys, time
+import csv, io, json, os, subprocess, sys, time
 from datetime import datetime, timedelta, timezone
 
 import requests
@@ -86,6 +86,137 @@ def check_nse_renames(universe) -> None:
         print("  NSE symbol-change check: no universe symbol has been renamed.")
 
 
+
+# ── v1.0.9 — STATEMENT RECOVERY ──────────────────────────────────────────────
+# On 10 Dec 2026 Yahoo's statements backend answered HTTP 500 for a stretch of
+# the run. yfinance does not raise on that: it hands back EMPTY annual frames,
+# so fetch_stock_info() derived every balance-sheet field as None and overwrote
+# 172 good rows. The coverage gate then (rightly) refused to publish, and the
+# whole hour-long run was wasted. Statements change once a year; one bad Yahoo
+# morning must not erase them. Two steps, after the main pass:
+#   1. RETRY  — re-fetch (bypassing the 1-hour cache) only the stocks that lost
+#               statement fields against the last PUBLISHED snapshot (git HEAD).
+#   2. CARRY  — any statement field still empty keeps its published value, for
+#               at most CARRY_MAX_DAYS from the first day it was carried
+#               (tracked in screener.db, table stmt_carry). After that it is
+#               allowed to go empty, and the coverage gate judges it as real.
+# Only fields computed from the annual statements alone are carried; anything
+# that mixes in the price (P/E, EV/EBITDA, FCF yield…) is never carried.
+STATEMENT_FIELDS = (
+    "revenue", "revenue_cr", "gross_profit", "gross_profit_cr", "ebitda", "ebitda_cr",
+    "net_profit", "net_profit_cr", "operating_cf", "operating_cf_cr", "free_cashflow", "fcf_cr",
+    "total_cash", "total_cash_cr", "total_debt", "total_debt_cr", "net_debt", "net_debt_cr",
+    "total_assets", "total_assets_cr", "working_capital_cr",
+    "gross_margin", "ebitda_margin", "operating_margin", "net_margin", "opcf_margin",
+    "roe", "roa", "roce", "current_ratio", "quick_ratio", "debt_to_equity", "debt_to_assets",
+    "equity_multiplier", "net_debt_ebitda", "interest_coverage", "op_leverage",
+    "asset_turnover", "inventory_turnover", "receivable_days", "payable_days",
+    "cash_conv_cycle", "capex_to_revenue",
+)
+CARRY_MAX_DAYS = 120
+RETRY_PAUSE_S = 60       # give a Yahoo hiccup a minute to clear before the retry pass
+RETRY_PACING_S = 1.0
+
+
+def _published_snapshot():
+    """{symbol: record} from the last COMMITTED stocks.json (what the site serves)."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    try:
+        out = subprocess.run(["git", "-C", root, "show", "HEAD:docs/screener/stocks.json"],
+                             capture_output=True, text=True, timeout=60)
+        if out.returncode == 0:
+            return {r["symbol"]: r for r in json.loads(out.stdout).get("stocks", []) if r.get("symbol")}
+    except Exception as e:
+        print(f"  (statement recovery: could not read the published snapshot: {e})", flush=True)
+    return {}
+
+
+def _cached(conn, symbol):
+    row = conn.execute("SELECT data FROM stock_cache WHERE symbol=?", (symbol,)).fetchone()
+    try:
+        d = json.loads(row["data"]) if row else None
+    except Exception:
+        d = None
+    return d if d and "error" not in d else None
+
+
+def _lost_fields(cur, pub):
+    return [f for f in STATEMENT_FIELDS if cur.get(f) is None and pub.get(f) is not None]
+
+
+def recover_statements(symbols) -> None:
+    published = _published_snapshot()
+    if not published:
+        print("  statement recovery skipped (no published snapshot to compare with)", flush=True)
+        return
+    conn = server.get_db()
+    conn.execute("CREATE TABLE IF NOT EXISTS stmt_carry ("
+                 "symbol TEXT, field TEXT, since TEXT, PRIMARY KEY (symbol, field))")
+    conn.commit()
+
+    def losers():
+        out = {}
+        for sym in symbols:
+            cur, pub = _cached(conn, sym), published.get(sym)
+            if cur and pub:
+                lost = _lost_fields(cur, pub)
+                if lost:
+                    out[sym] = lost
+        return out
+
+    lost = losers()
+    retried = bool(lost)
+    if lost:
+        print(f"\nStatement recovery: {len(lost)} stocks came back with statement fields missing "
+              f"that the live site has. Retrying them in {RETRY_PAUSE_S}s…", flush=True)
+        conn.close()
+        time.sleep(RETRY_PAUSE_S)
+        for sym in list(lost):
+            try:
+                server.fetch_stock_info(sym, force=True)
+            except Exception:
+                pass
+            time.sleep(RETRY_PACING_S)
+        conn = server.get_db()
+        still = losers()
+        fixed = len(lost) - len(still)
+        print(f"  retry pass: {fixed} recovered from Yahoo, {len(still)} still missing", flush=True)
+        lost = still
+
+    today = datetime.now().date()
+    carried_rows = carried_fields = expired = 0
+    for sym, fields in lost.items():
+        cur = _cached(conn, sym)
+        pub = published[sym]
+        took = 0
+        for f in fields:
+            r = conn.execute("SELECT since FROM stmt_carry WHERE symbol=? AND field=?", (sym, f)).fetchone()
+            since = datetime.fromisoformat(r["since"]).date() if r else today
+            if (today - since).days > CARRY_MAX_DAYS:
+                expired += 1
+                continue
+            cur[f] = pub[f]
+            took += 1
+            if not r:
+                conn.execute("INSERT INTO stmt_carry (symbol, field, since) VALUES (?,?,?)",
+                             (sym, f, today.isoformat()))
+        if took:
+            conn.execute("UPDATE stock_cache SET data=? WHERE symbol=?", (json.dumps(cur), sym))
+            carried_rows += 1
+            carried_fields += took
+    # A field Yahoo answered again is no longer carried: forget its start date.
+    for sym, f in conn.execute("SELECT symbol, field FROM stmt_carry").fetchall():
+        cur = _cached(conn, sym)
+        if cur and cur.get(f) is not None and f not in lost.get(sym, ()):
+            conn.execute("DELETE FROM stmt_carry WHERE symbol=? AND field=?", (sym, f))
+    conn.commit(); conn.close()
+    if carried_rows or expired:
+        print(f"  carried forward: {carried_fields} statement fields on {carried_rows} stocks "
+              f"(last published values, at most {CARRY_MAX_DAYS} days); {expired} expired and left empty",
+              flush=True)
+    elif not retried:
+        print("Statement recovery: nothing missing.", flush=True)
+
 def main() -> int:
     # V29.7 — CREATE THE SCHEMA FIRST. server.py calls init_db() only under its
     # `if __name__ == "__main__"` guard, so importing it (as this script does)
@@ -129,6 +260,7 @@ def main() -> int:
 
     print(f"\nFetch done: {ok} ok, {err} failed of {total}.")
     check_nse_renames(symbols)
+    recover_statements(symbols)
 
     # V29.7 — say plainly when the run fetched nothing. Yahoo answers HTTP 429
     # once an IP has been hammered (this Mac hits it after back-to-back runs), and
