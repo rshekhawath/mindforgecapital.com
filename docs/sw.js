@@ -971,7 +971,9 @@
 // v1.0.9 -> mfc-v180. The founder's reason for starting MindForge (index.html); "Try the ten minutes." plays the
 // sample month like a screen recording (six live-*.webp in assets/home/, not precached; the six demo-*.webp are gone);
 // the launch-offer strip says what the homepage's says on every page (its markup on 49 pages, mfc-offer.js 4431 on 55).
-const CACHE = 'mfc-v180';
+// 11 Dec 2026 -> mfc-v181. mfc-track.js 17 (the ig-flow-1 tag, one Instagram ad's link) behind mfc-chrome.js 4494 on
+// every page; precached documents point at it.
+const CACHE = 'mfc-v181';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

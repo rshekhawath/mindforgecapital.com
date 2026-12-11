@@ -120,7 +120,7 @@
      sheet: a tag outside the list is ignored. The parameter is then removed from
      the address bar, so a bookmark or a re-share is untagged. A member link (one
      that carries `token`) is never touched. privacy.html §2 says all of this. */
-  var REF_TAGS = { li: 1, wa: 1, x: 1, ig: 1, fb: 1, yt: 1, em: 1, qr: 1, cal: 1 };   // v1.0.8: cal = the homepage's calendar file
+  var REF_TAGS = { li: 1, wa: 1, x: 1, ig: 1, fb: 1, yt: 1, em: 1, qr: 1, cal: 1, "ig-flow-1": 1 };   // v1.0.8: cal = the homepage's calendar file; 11 Dec 2026: ig-flow-1 = the umbrella reel's Instagram ad
   var campaign = (function () {
     try {
       var q = new URLSearchParams(location.search);
