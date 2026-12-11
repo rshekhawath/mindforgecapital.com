@@ -9077,12 +9077,15 @@ html[data-theme="dark"] .fit-chip[aria-pressed="true"]{ color:#fff; background:#
     <div class="section-label">1st month free</div>
     <h2 class="why-h2 fade-up" id="band-h">Try the routine free.</h2>
     <p class="hm2-lead">Start SmallMicro or LargeMidcap with the first month free. No card, and nothing auto-debits: you renew only if you want to.</p>
-    <!-- v1.0.8 — M11 (CV2_CAL): the five steps after the click, then the button and the calendar -->
-    <div class="cv2-nextw"><p class="cv2-k">What happens next</p><ol class="cv2-next"><li><b>Today</b><span>sign up, no card</span></li><li><b>Within 24 hours</b><span>your dashboard link by e-mail</span></li><li><b data-cv-next>the 1st</b><span>your first list</span></li><li><b>About 10 minutes</b><span>place it in your own account</span></li><li><b>Before <span data-cv2-after>the next 1st</span></b><span>renew only if you want to. Nothing auto-debits.</span></li></ol></div>
+    <!-- v1.0.8 — M11 (CV2_CAL): the steps after the click, then the button and the calendar.
+         11 Dec 2026 (the owner's call): the free month is ONE list, the one current when access starts, as signup.html, the
+         FAQ and the backend have it (MONTHLY_PLAN_UPDATES is false). These steps used to give the next 1st as "your first
+         list" and the 1st after it as the renewal, which promised a second list free. -->
+    <div class="cv2-nextw"><p class="cv2-k">What happens next</p><ol class="cv2-next"><li><b>Today</b><span>sign up, no card</span></li><li><b>Within 24 hours</b><span>your dashboard link by e-mail, with the current list</span></li><li><b>About 10 minutes</b><span>place it in your own account</span></li><li><b data-cv2-renew>Every 1st</b><span>a new list comes out. Renew if you want it. Nothing auto-debits.</span></li></ol></div>
     <div class="hero-actions"><a href="signup.html" class="btn-primary" data-cv-main>Start month one free →</a><a href="dashboard.html?demo=first&amp;book=sm" class="btn-ghost" data-cv2-sample>See a sample dashboard&nbsp;&rarr;</a><button type="button" class="btn-ghost cv2-cal" data-cv2="cal" hidden>Add the 1st to my calendar</button></div>
     <a class="cv-free-link" href="signup.html?strategy=multiasset">Or start with MultiAsset, free for good&nbsp;&rarr;</a>
     <p class="cv-nocard">Dashboard link by e-mail within 24 hours&nbsp;· your money stays in your account</p>
-    <p class="cv-next-line">Next list: <b data-cv-next>the 1st</b> <span data-cv-next-in></span>. Start before then and place it on day one.</p>
+    <p class="cv-next-line">Next list: <b data-cv-next>the 1st</b> <span data-cv-next-in></span>. Start now and the current one is yours within 24 hours.</p>
     <form class="cv-net" id="cv-net" novalidate>
       <label for="cv-net-mail"><b>Not ready?</b> Get the starter checklist by e-mail: what to check before you invest anything. One e-mail, no tips, no spam.</label>
       <div class="cv-net-row"><input type="email" id="cv-net-mail" name="email" required autocomplete="email" inputmode="email" placeholder="you@email.com"><button type="submit" class="btn-primary" id="cv-net-go">Send it to me</button></div>
@@ -12373,10 +12376,13 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), d2 = new Date(n.getFullYear(), n.getMonth() + 2, 1), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
     var days = Math.round((d - t0) / 864e5), MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
     function day(x) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][x.getDay()] + ' ' + x.getDate() + ' ' + MO[x.getMonth()]; }
-    // v1.0.8: the date itself, the list after it and the list's month, for the calendar file, the demo and the closing
-    window.mfcCvNext = { text: day(d), days: days, date: d, after: day(d2), afterShort: d2.getDate() + ' ' + MO[d2.getMonth()],
+    // v1.0.8: the date itself, the list after it and the list's month, for the calendar file and the demo
+    // soon: a list goes out up to four days before its 1st (27 Nov 2026 for December), and whoever joins after that already
+    // has it. So in a month's last four days nothing says "renew to get the next one" with a date on it.
+    window.mfcCvNext = { text: day(d), days: days, date: d, after: day(d2), soon: days <= 4,
       month: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()] };
     set('[data-cv-next]', window.mfcCvNext.text);
+    if (!window.mfcCvNext.soon) set('[data-cv2-renew]', window.mfcCvNext.text);
     set('[data-cv-next-in]', '(in ' + days + ' day' + (days === 1 ? '' : 's') + ')');
   })();
 
@@ -12567,12 +12573,11 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   var T0 = C.T, ls = C.ls, L = C.L, L1 = C.L1, inr = C.inr, r100 = C.r100;
   // C.T waits for the load event when mfc-track.js hasn't arrived yet (an early return_days, plan_view)
   function T(e, l, v) { return T0(e, l, v); }
-  var NX = W.mfcCvNext || { text: 'the 1st', days: 0, after: 'the next 1st' };
+  var NX = W.mfcCvNext || { text: 'the 1st', days: 0, after: 'the next 1st', soon: true };
   var RM = W.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var FACE = 'assets/team/Sagar_Shekhawath.jpg?v=c5bfc11e';
   R.classList.add('cv2-js');
   function set(q, t) { $$(q).forEach(function (e) { e.textContent = t; }); }
-  if (NX.afterShort) set('[data-cv2-after]', NX.afterShort);
   if (NX.month) set('[data-cv2-month]', NX.month);
 
   /* ── the calendar file (M11): one event on the next list's date, 7:00–7:15 pm IST, no back end ─────────────── */
@@ -12582,7 +12587,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MindForge Capital//List day//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
       'BEGIN:VEVENT', 'UID:list-day-' + z(st) + '@mindforgecapital.com', 'DTSTAMP:' + z(new Date()), 'DTSTART:' + z(st), 'DTEND:' + z(en),
       'SUMMARY:MindForge list day: about 10 minutes',
-      'DESCRIPTION:Your list is published today. Open your dashboard and place it in your own account: about 10 minutes.\\nhttps://mindforgecapital.com/?ref=cal',
+      'DESCRIPTION:A new MindForge list comes out today. If your plan includes it\\, open your dashboard and place it in your own account: about 10 minutes. If not\\, today is the day to start or renew.\\nhttps://mindforgecapital.com/?ref=cal',
       'URL:https://mindforgecapital.com/?ref=cal',
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:MindForge list day', 'TRIGGER:-PT15M', 'END:VALARM',
       'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
@@ -12611,6 +12616,13 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     return '<div><dt>Your fund</dt><dd>' + esc(String(f[0]).replace(/ Fund$/, '')) + ': <b>' + inr(r100(theirs)) + '</b> this year, and it grows' +
       (ours != null && theirs < ours ? '<small>At this amount your fund costs less than ' + (st.pick === 'both' ? 'our two flat fees' : short(bk(st.pick)) + '’s flat fee') + '.</small>' : '') + '</dd></div>';
   }
+  /* what they get, and when: the current list within 24 hours (MultiAsset opens itself, and every new list comes with it).
+     11 Dec 2026: this row gave the next 1st as the "First list"; a free month is the current one alone. */
+  function firstList(st) {
+    if (st.pick === 'ma') return '<div><dt>First list</dt><dd><b>The current one</b>, in minutes<small>Then a new one every 1st, still free.</small></dd></div>';
+    return '<div><dt>First list</dt><dd><b>The current one</b>' + (st.pick === 'both' ? ' for each' : '') + ', within 24 hours<small>' +
+      (NX.soon ? 'A new one comes out every 1st' : 'The next one comes out on ' + esc(NX.text)) + '. Renew if you want it.</small></dd></div>';
+  }
   function card(st, where) {
     var A = st.amt, k = bk(st.pick), id = 'cv2-m-' + where, h = '';
     if (st.pick === 'not') {
@@ -12625,7 +12637,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
       dl += '<div><dt>Fee</dt><dd>SmallMicro&nbsp;500 <b>' + inr(C.FEE.sm) + '</b> a year (' + (C.FEE.sm / A * 100).toFixed(2) + '%), LargeMidcap&nbsp;250 <b>' + inr(C.FEE.lm) +
         '</b> (' + (C.FEE.lm / A * 100).toFixed(2) + '%), MultiAsset free. The same at ₹1&nbsp;crore.</dd></div>';
       dl += fundLine(st, null);
-      dl += '<div><dt>Time</dt><dd>about 10 minutes on the 1st</dd></div><div><dt>First list</dt><dd><b>' + esc(NX.text) + '</b></dd></div>';
+      dl += '<div><dt>Time</dt><dd>about 10 minutes on the 1st</dd></div><div><dt>Next list</dt><dd><b>' + esc(NX.text) + '</b></dd></div>';
       return '<div class="cv2-plan"><p class="cv2-k">Your plan, so far</p><h3 class="cv2-h">On ' + L(A) + '</h3><dl class="cv2-dl">' + dl + '</dl>' +
         '<div class="cv-acts"><a class="btn-primary" href="#fit" data-cv2="change">Which one is yours? Three taps&nbsp;&rarr;</a></div>' +
         '<p class="cv2-more"><button type="button" data-cv2="cal">Add the 1st to my calendar</button></p></div>';
@@ -12647,7 +12659,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     } else if (C.DD[k] != null) {
       dl += '<div><dt>Worst stretch in the test</dt><dd><b>−' + L(A * C.DD[k] / 100) + '</b>, ' + C.UW[k] + '&nbsp;months back</dd></div>';
     }
-    dl += '<div><dt>First list</dt><dd><b>' + esc(NX.text) + '</b></dd></div>';
+    dl += firstList(st);
     var reason = where === 'fit' && st.fit && st.fit.p ? String(st.fit.p).replace(/\s*The founder’s own [^.]*\.\s*$/, '') : '';
     var own = st.pick === 'both' ? (reason ? '' : 'The founder’s own split: ₹15&nbsp;lakh in SmallMicro, ₹10&nbsp;lakh in LargeMidcap') :
               k === 'sm' ? 'The founder’s own ₹15&nbsp;lakh is in this list' : k === 'lm' ? 'The founder’s own ₹10&nbsp;lakh is in this list' : '';
@@ -12719,7 +12731,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var bits = st.pick === 'not' ? ['not this, for now'] : C.NAME[k]
       ? [(st.pick === 'both' ? 'SmallMicro and LargeMidcap' : short(k)) + ' on ' + L(st.amt), k === 'ma' ? 'free' : inr(st.pick === 'both' ? C.FEE.sm + C.FEE.lm : C.FEE[k]) + ' a year']
       : ['on ' + L(st.amt)];
-    bits.push('first list ' + NX.text);
+    bits.push(st.pick === 'not' || !C.NAME[k] ? 'next list ' + NX.text : k === 'ma' ? 'list in minutes' : 'list within a day');
     var href = C.NAME[k] ? 'signup.html?strategy=' + C.SLUG[k] : 'signup.html';
     bar.setAttribute('aria-label', 'Your plan');
     bar.innerHTML = '<div class="mfc-offer-inner"><span class="mfc-offer-text"><button type="button" class="cv2-barbtn" data-cv2="open" aria-haspopup="dialog"><strong>Your plan:</strong> ' +
@@ -12747,7 +12759,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var plan = (st.pick === 'both' ? 'SmallMicro and LargeMidcap' : short(k)) + ' on ' + L(st.amt);
     back.innerHTML = (on('cal') && now.getDate() <= 7
       ? 'The ' + mon + ' list is out; members are placing it this week. Your plan: <b>' + plan + '</b>. '
-      : 'Welcome back. Your plan: <b>' + plan + '</b>, first list <b>' + esc(NX.text) + '</b>. ') +
+      : 'Welcome back. Your plan: <b>' + plan + '</b>. Next list <b>' + esc(NX.text) + '</b>. ') +
       '<button type="button" class="cv2-open" data-cv2="open" aria-haspopup="dialog">Your plan&nbsp;&#9652;</button> ' +
       '<a href="signup.html?strategy=' + C.SLUG[k] + '" data-cv-main>' + (k === 'ma' ? 'Start free' : 'Start month one free') + '&nbsp;&rarr;</a>';
     back.hidden = false;
@@ -12784,7 +12796,8 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var m = f.querySelector('input'), note = f.querySelector('.cv-net-note'), go = f.querySelector('button'), v = m.value.trim(), st = state(), fd = st.fund, ft = st.fit;
     if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(v)) { note.textContent = 'Please enter a valid e-mail address.'; m.focus(); return; }
     go.disabled = true; note.textContent = 'Sending…';
-    var k = bk(st.pick), plan = { k: st.pick, amt: Math.round(st.amt), next: NX.text };
+    // no `next` any more: the backend prints it as "First list", and a free month's first list is the current one
+    var k = bk(st.pick), plan = { k: st.pick, amt: Math.round(st.amt) };
     if (C.DD[k] != null) { plan.dd = C.DD[k]; plan.uw = C.UW[k]; }
     if (fd) plan.ter = +fd[3];   // the fund's expense ratio only: the e-mail never repeats a name typed here
     if (ft) { plan.h = ft.b; plan.f = ft.c; }
