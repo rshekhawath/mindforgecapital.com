@@ -106,7 +106,7 @@
       o.cost += q * p; o.val += q * (l || p);
       if (l && pr) { pv += q * pr; nv += q * l; }
     });
-    o.g = o.val - o.cost; o.pc = o.cost > 0 ? o.g / o.cost * 100 : 0; o.d = pv > 0 ? (nv - pv) / pv * 100 : null;
+    var rc = Math.round(o.cost); o.g = Math.round(o.val) - rc; o.pc = rc > 0 ? o.g / rc * 100 : 0;   // from the rounded totals: the gain shown is the difference shown o.d = pv > 0 ? (nv - pv) / pv * 100 : null;
     return o;
   }
   function gain(g, pc) { return '<span class="' + (g < 0 ? 's2-neg' : 's2-pos') + '"><span class="s2-nw">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)) + '</span> (' + pct(pc) + ')</span>'; }
@@ -425,10 +425,13 @@
       : '<p class="s2-amt">' + (pp ? 'Watching' : 'Investing') + ' <b>' + (cap ? inr(cap) : 'no amount yet') + '</b>' + (pp ? ' on paper' : '') + (dn ? '' : ' <button type="button" class="s2-lnk" data-a="amount">Change</button>') + '</p>';
     var pl = '';
     if (keys.length && (!demo() || calm()) && !paperDue()) {
+      // v1.1.0 device QA: every line counts from what the shares cost (the table's "Total invested" / "Put in, on paper"),
+      // and says so in rupees. Whole shares leave some of the amount unspent, so "Watching ₹15,00,000" over "₹15,41,618 ·
+      // +₹44,898" did not add up, and on the 1st the same money read "your ₹15,00,000 is now ₹15,44,898".
       var w = worth(H), day = view() === 'bad' && W._sampleView ? 'on ' + dm(W._sampleView.to) : w.live ? 'today' : 'at the prices ' + (pp ? 'on the list' : 'you paid');
       pl = '<p class="s2-pl">' + (pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b> ' + day +
         (dn && w.d != null ? ' · <span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> today' : '') +
-        (w.live && w.cost > 0 ? ' · ' + gain(w.g, w.pc) + (pp ? ' on the list’s prices' : ' on what you paid') : '') + '</p>';
+        (w.live && w.cost > 0 ? ' · ' + gain(w.g, w.pc) + ' on the ' + inr(w.cost) + (pp ? ' put in' : ' you paid') : '') + '</p>';
     }
     return amt + pl;
   }
@@ -460,9 +463,9 @@
     if (W._mfRenew) return renewHTML(W._mfRenew);
     var pd = paperDue();
     if (pd) {
-      var x = worth(holdings()), base = Number(pd.amt) || x.cost, mo = listMonth();
+      var x = worth(holdings()), mo = listMonth();
       return '<h2 class="s2-big">' + (mo ? mo + '’s list is out.' : 'The new list is out.') + '</h2>' +
-        (x.live ? '<p class="s2-lead">On paper, your ' + inr(base) + ' is now <b>' + inr(base + x.g) + '</b>.</p>' : '') +
+        (x.live ? '<p class="s2-lead">On paper, you put in ' + inr(x.cost) + '. It’s worth <b>' + inr(x.val) + '</b> today (' + pct(x.pc) + ').</p>' : '') +
         '<p class="s2-p">Want to place this one for real?</p>' +
         '<div class="s2-act s2-two"><button type="button" class="s2-btn s2-pri" data-a="real">Place it for real</button><button type="button" class="s2-btn" data-a="paper-on">Keep watching on paper</button></div>';
     }
@@ -589,10 +592,7 @@
         '<p class="s2-note">Or send it to <b>' + esc(r.pay.upi) + '</b> (' + esc(r.pay.name) + ') from any UPI app. <button type="button" class="s2-in-l" data-a="copy" data-copy="' + esc(r.pay.upi) + '">Copy</button></p>' +
         '<form class="s2-amt-f s2-paid" data-f="paid"><label for="s2-ref">Last 4 digits of the payment’s reference <span class="s2-sub">(optional)</span></label><span class="s2-amt-box"><input id="s2-ref" inputmode="numeric" maxlength="4" autocomplete="off"></span><button type="submit" class="s2-btn">I’ve paid</button></form>' + back();
     }
-    if (w.live && Object.keys(H).length) {
-      var base = amt || w.cost;
-      li.push(pp ? 'On paper, your ' + inr(base) + ' is now <b>' + inr(base + w.g) + '</b>.' : 'You put in ' + inr(w.cost) + '. It’s worth <b>' + inr(w.val) + '</b> today (' + pct(w.pc) + ').');
-    }
+    if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '. It’s worth <b>' + inr(w.val) + '</b> today (' + pct(w.pc) + ').');
     if (r.changed != null && r.of) li.push(r.changed ? '<b>' + r.changed + ' of your ' + r.of + '</b> names changed. ' + r.stayed + ' stay.' : 'None of your ' + r.of + ' names changed.');
     var e = doneAll()[bookKey()] || {}, min = Math.round(spent(0) / 60);
     if (!r.expired && (e.f || pp) && min >= 1) li.push('You spent about <b>' + min + ' minute' + (min === 1 ? '' : 's') + '</b> on this page all month.');
@@ -725,10 +725,10 @@
   /* v1.0.4c — the owner's "add in the last row of total, total invested, total current": what was paid (shares x
      average price) and what it is worth now (today's price where known, else the price paid), and the difference. */
   function totalsHTML(inv, cur, pp) {
-    var g = cur - inv, pc = inv > 0 ? g / inv * 100 : 0;
+    var ri = Math.round(inv), g = Math.round(cur) - ri, pc = ri > 0 ? g / ri * 100 : 0;
     return '<tr class="s2-tot"><th scope="row" colspan="5">' + (pp ? 'Put in, on paper' : 'Total invested') + '</th><td class="s2-num">' + inr(inv) + '</td></tr>' +
       '<tr class="s2-tot"><th scope="row" colspan="5">' + (pp ? 'Worth now, on paper' : 'Total current') + '</th><td class="s2-num"><b>' + inr(cur) + '</b>' +
-      (inv > 0 && Math.round(g) !== 0 ? '<span class="s2-totg ' + (g < 0 ? 's2-neg' : 's2-pos') + '">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)) + ' (' + pct(pc) + ')</span>' : '') + '</td></tr>';
+      (ri > 0 && g !== 0 ? '<span class="s2-totg ' + (g < 0 ? 's2-neg' : 's2-pos') + '">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)) + ' (' + pct(pc) + ')</span>' : '') + '</td></tr>';
   }
   var _drawing = false;
   function render() {

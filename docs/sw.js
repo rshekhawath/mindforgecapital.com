@@ -981,7 +981,8 @@
 // the sample's tabs no longer stick over the header. One short September, "Sep" (Chrome printed "Sept", and
 // mfc-simple.js "Septt"): mfc-dash.js's token, mfc-insight.js 20, mfc-simple.js 8, mfc-plan.js 2, mfc-deep.js 4, screener-data.js 156.
 // v1.1.0 device QA, second pass (mfc-v184): the precached index.html's plan bar keeps its spaces on touch screens.
-const CACHE = 'mfc-v184';
+// v1.1.0 device QA, third pass (mfc-v185): mfc-simple.js?v=9, the dashboard's paper and holdings lines count from one base.
+const CACHE = 'mfc-v185';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
