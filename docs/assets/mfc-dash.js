@@ -450,24 +450,38 @@ const token = (function () {
   return t;
 })();
 
-const demoMode = new URLSearchParams(window.location.search).get('demo');
-// V29.0: was `demoMode === '1'`, so the moment demo gained a second strategy the
-// switch to ?demo=2 fell through to the TOKEN path, found no token and rendered
-// nothing. Accept every mode _demoData() knows about, and nothing else — an
-// unrecognised ?demo= value must still take the real path, not a blank dashboard.
-const DEMO_MODES = ['1', '2', 'pinned', 'restricted', 'first'];   // V39.1 — 'pinned' is the test-only state ?demo=1 used to be; V39.5 — 'restricted' is the career-safe test state; V44.4 — 'first' is the sample's month one, linked from /start/ and the banner
-const isDemo = DEMO_MODES.indexOf(demoMode) > -1;
-// v1.0.8 — M3: the sample opens on the book the homepage leads with, or the visitor's pick there (&book=sm). Without
-// the parameter, or with SAMPLE_CV2 off, every other page's sample link keeps LargeMidcap 250's screen as before.
-const demoBook = (function(){
+/* v1.1.0 — THE SAMPLE IS THREE DAYS OF A MONTH, ON REAL CLOSES: 'day' (an ordinary day, and what it opens on),
+   'first' (the 1st, with the orders to place) and 'bad' (a losing month). '1' is a later month's 1st, reached from
+   'first' and by links from before this release; '2' is MultiAsset's sample under its older name. 'pinned' and
+   'restricted' are test states. Anything else in ?demo= still takes the real path, never a blank page.
+   `signedOutSample`: nobody is signed in here and this browser never has been, so dashboard.html itself shows the
+   sample, with the sign-in line above it. A browser that has opened a member's dashboard still gets the sign-in box. */
+const DEMO_MODES = ['day', 'first', 'bad', '1', '2', 'pinned', 'restricted'];
+const _demoAsked = new URLSearchParams(window.location.search).get('demo');
+const signedOutSample = (function(){
   try {
-    if (window.SAMPLE_CV2 === false || demoMode === '2') return 'lm';
-    return String(new URLSearchParams(window.location.search).get('book') || '').toLowerCase() === 'sm' ? 'sm' : 'lm';
-  } catch (e) { return 'lm'; }
+    if (token || DEMO_MODES.indexOf(_demoAsked) > -1) return false;
+    if (localStorage.getItem('mfc_dash_seen') === '1' || Object.keys(readStratRegistry()).length) return false;
+    return true;
+  } catch (e) { return false; }          // storage blocked: we cannot tell, so the sign-in box
+})();
+const isDemo = signedOutSample || DEMO_MODES.indexOf(_demoAsked) > -1;
+let demoMode = !isDemo ? null : (signedOutSample || _demoAsked === '2') ? 'day' : _demoAsked;
+/* The portfolio shown: the link's (&book=sm|lm|ma), else the one this visitor picked on the site, else SmallMicro 500.
+   ?demo=1 without a book keeps LargeMidcap 250's screen, which its older links describe. */
+let demoBook = (function(){
+  try {
+    if (_demoAsked === '2') return 'ma';
+    var b = String(new URLSearchParams(window.location.search).get('book') || '').toLowerCase();
+    if (b === 'sm' || b === 'lm' || b === 'ma') return b;
+    if (_demoAsked === '1' || _demoAsked === 'pinned' || _demoAsked === 'restricted') return 'lm';
+    var p = String(localStorage.getItem('mfc_cv_pick') || '');
+    return p === 'lm' || p === 'ma' ? p : 'sm';
+  } catch (e) { return 'sm'; }
 })();
 // V41.0 — C1: the authoritative nav state. The <head> guess (mf-v410-navstate)
 // mirrors this from the URL and storage; this line is the one that decides.
-try { document.documentElement.setAttribute('data-nav', isDemo ? 'demo' : (token ? 'member' : 'out')); } catch (e) {}
+try { document.documentElement.setAttribute('data-nav', isDemo && !signedOutSample ? 'demo' : (token ? 'member' : 'out')); } catch (e) {}
 
 /* V30.4 — THE BACK/FORWARD CACHE. This is the Safari fix; the nonce above is not.
    MEASURED, in Safari 26.5.2 via safaridriver against the live origin:
@@ -693,8 +707,64 @@ const CAPITAL_PRESETS = {
   _default:                      { recommended: 500000,  options: [100000, 500000, 1000000, 2500000] }
 };
 
-// ── DEMO DATA for local visual testing (?demo=1) ────────────────────────────
-function _demoData(mode) {
+/* v1.1.0 — the sample's real closes (docs/screener/sample-prices.json, written by screener/sample_prices.py with the
+   daily refresh): per portfolio, what each company closed at on the day's two dates and on the bad month's. The
+   <head> starts this read (mf-v110-sample); it is asked for again here if that failed. Never more than 4 s. */
+function _samplePrices() {
+  var get = function () { return fetch('/screener/sample-prices.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }); };
+  var p = window.__mfSample || get();
+  return Promise.race([
+    p.then(function (j) { return j || get(); }).catch(function () { return null; }),
+    new Promise(function (res) { setTimeout(function () { res(null); }, 4000); })
+  ]);
+}
+/* Lays them over the fixture: the price paid is the first close, and the last one is "today" on an ordinary day and on
+   the bad month's last. Kept apart from _livePx, so no card of a real member's page ever reads a sample's price. */
+function _sampleLay(d) {
+  var b = window._mfSample && window._mfSample[demoBook], v = b && b[demoMode === 'bad' ? 'bad' : 'day'];
+  window._samplePx = {}; window._sampleView = v || null;
+  if (!v) return d;
+  (d.stocks || []).forEach(function (s) {
+    var p = v.px[s.ticker];
+    if (!p) return;
+    s.recommended_price = p[0];
+    if (demoMode === 'day' || demoMode === 'bad') window._samplePx[s.yahoo_ticker] = { price: p[1] };
+  });
+  if (demoMode === '1' && v.out) Object.keys(v.out).forEach(function (t) { window._samplePx[t + '.NS'] = { price: v.out[t] }; });   // what a sale brings
+  return d;
+}
+/* The later month's earlier holdings, bought at that list's own closes with the visitor's amount. */
+function _sampleWas(pos) {
+  var v = window._sampleView, w = v && v.was;
+  if (!w) return pos;
+  var amt = _sampleAmt() || { sm: 1500000, lm: 1000000, ma: 100000 }[demoBook];   // the portfolio's usual size, as in CAPITAL_PRESETS
+  Object.keys(pos).forEach(function (t) {
+    if (!(w[t] > 0)) return;
+    pos[t].rec = w[t];
+    pos[t].qty = Math.floor(amt * (Number(pos[t].w) || 0) / 100 / w[t]);
+  });
+  return pos;
+}
+/* The tabs switch in place: same page, another day. */
+window.mfcSampleGo = function (mode, book) {
+  if (!isDemo || ['day', 'first', 'bad', '1'].indexOf(mode) < 0) return false;
+  if ((mode === 'day' || mode === 'bad') && !(window._mfSample && window._mfSample[book || demoBook])) return false;
+  demoMode = mode;
+  if (book === 'sm' || book === 'lm' || book === 'ma') demoBook = book;
+  if (!signedOutSample) {
+    try { window.history.replaceState(null, '', window.location.pathname + '?demo=' + mode + '&book=' + demoBook); } catch (e) {}
+  }
+  var d = _demoData(demoMode);
+  stocksData = d.stocks;
+  currentCapital = 0;                          // each portfolio opens on the visitor's amount, or its own usual one
+  try { _v412SampleCopy(); } catch (e) {}
+  renderDashboard(d.subscription, d.stocks);
+  return true;
+};
+
+// ── DEMO DATA for the sample dashboard ──────────────────────────────────────
+function _demoData(mode) { return _sampleLay(_demoFixture(mode)); }
+function _demoFixture(mode) {
   const now = new Date();
   const exp = new Date(); exp.setDate(exp.getDate() + 18);
   // V28.2: subscribed_at drives the real billing-term length (see
@@ -749,7 +819,7 @@ function _demoData(mode) {
   // V29.0 — ?demo=2 is the MultiAsset book: 8 ETFs, composite-score weighted (NOT
   // equal-weighted), which is also the fixture that exercises isWeightedBook() and
   // the "Why these 25" multiplicative-chain branch. Weights are a real run's.
-  if (mode === '2') {
+  if (demoBook === 'ma') {
     const etfs = [
       {ticker:'MON100',     company_name:'NASDAQ ETF',              weight_pct:29.92, recommended_price:305.18},
       {ticker:'HDFCSML250', company_name:'Nifty SmallCap 250 ETF',  weight_pct:16.13, recommended_price:180.67},
@@ -828,51 +898,31 @@ function _demoData(mode) {
   };
 }
 
-/* V41.2 — C2. Every sample link on the site opens ?demo=1, LargeMidcap 250's screen, and
-   its banner and ending promised the free book as "this screen". The free book is
-   MultiAsset's ETF screen (?demo=2, whose words stay as they were). */
+/* The sample's two offers (the slim bar at the top, the card at the end): the portfolio on the screen, month one free.
+   MultiAsset is free for good, so its button says so. The tabs and the words live in mfc-simple.js. */
 function _v412SampleCopy(){
-  var go = 'Start free with MultiAsset \u2014 the same dashboard, its own ETFs <span aria-hidden="true">\u2192</span>';
-  var lm = 'LargeMidcap\u00A0250, the book shown here <span aria-hidden="true">\u2192</span>';
-  var cv2 = window.SAMPLE_CV2 !== false, slug = demoBook === 'sm' ? 'smallmicro' : 'largemidcap';
-  ['demo-banner', 'demo-end'].forEach(function(id){
-    var box = document.getElementById(id); if (!box) return;
-    var a = box.querySelectorAll('.demo-banner-cta');
-    if (cv2) {
-      // v1.0.8 \u2014 M3: the homepage's one offer (D2), for the book on this screen; the free book stays one quiet link
-      if (a[0]) { a[0].innerHTML = 'Start month one free <span aria-hidden="true">\u2192</span>'; a[0].setAttribute('href', '/signup.html?strategy=' + slug); }
-      if (a[1]) { a[1].innerHTML = 'Or start with MultiAsset, free for good <span aria-hidden="true">\u2192</span>'; a[1].setAttribute('href', '/signup.html?strategy=multiasset'); }
-      return;
-    }
-    if (a[0]) a[0].innerHTML = go;
-    if (a[1]) { a[1].innerHTML = lm; a[1].setAttribute('href', '/largemidcap.html'); }
-  });
-  // V44.4: the sample's two months, so a first-time reader can see what their own first month looks like
-  try {
-    var mv = document.getElementById('demo-months');
-    if (mv) {
-      mv.hidden = false;
-      mv.querySelectorAll('a').forEach(function (x) {
-        var on = x.getAttribute('data-demo') === demoMode;
-        x.classList.toggle('is-on', on);
-        if (on) x.setAttribute('aria-current', 'page');
-        if (cv2 && demoBook === 'sm') x.setAttribute('href', '?demo=' + x.getAttribute('data-demo') + '&book=sm');   // v1.0.8: both months stay on the book shown
-      });
-    }
-  } catch (e) {}
+  var ma = demoBook === 'ma', slug = ma ? 'multiasset' : demoBook === 'sm' ? 'smallmicro' : 'largemidcap';
+  var name = ma ? 'MultiAsset' : demoBook === 'sm' ? 'SmallMicro\u00A0500' : 'LargeMidcap\u00A0250';
+  var long = ma ? 'Start free' : 'Start month one free', arr = ' <span aria-hidden="true">\u2192</span>';
+  var top = document.querySelector('#demo-banner .demo-banner-cta'), end = document.querySelectorAll('#demo-end .demo-banner-cta');
+  if (top) { top.setAttribute('href', '/signup.html?strategy=' + slug); top.setAttribute('aria-label', long); top.innerHTML = '<span class="smp-l">' + long + '</span><span class="smp-s">Start</span>' + arr; }
+  if (end[0]) { end[0].setAttribute('href', '/signup.html?strategy=' + slug); end[0].innerHTML = long + arr; }
+  if (end[1]) end[1].hidden = ma;
   var t = document.querySelector('#demo-end .demo-banner-txt');
-  if (t) t.innerHTML = cv2
-    ? '<b>That\u2019s the whole month.</b> ' + (demoBook === 'sm' ? 'SmallMicro\u00A0500' : 'LargeMidcap\u00A0250') + ', shown here, starts with its first month free: no card, and nothing auto-debits. MultiAsset runs on this same dashboard, free for good.'
-    : '<b>That\u2019s the whole month.</b> The free book, MultiAsset, runs on this same dashboard with its own ETFs; LargeMidcap\u00A0250, shown here, is a paid book.';
+  if (t) t.innerHTML = '<b>That\u2019s the whole month.</b> ' + (ma
+    ? 'MultiAsset, shown here, is free: no card, and nothing to pay.'
+    : name + ', shown here, starts with its first month free: no card, and it stops by itself.');
 }
 
 async function init() {
   try { loadNseSeries(); } catch (e) {}   // V43.9 — Kite's names for BE-series stocks
   try { loadNseHolidays(); } catch (e) {} // V44.1 — NSE's trading holidays (status bar, Kite AMO, price polling)
   if (isDemo) {
-    try { var db = document.getElementById('demo-banner'); if (db) db.hidden = false; } catch (e) {}
-    try { var de = document.getElementById('demo-end'); if (de) de.hidden = false; } catch (e) {}   // V40.7 — B3
-    if (demoMode !== '2') { try { _v412SampleCopy(); } catch (e) {} }                                 // V41.2 — C2
+    window._mfSample = await _samplePrices();
+    // no prices (offline, or the file is missing): the 1st needs none, so it is what shows
+    if ((demoMode === 'day' || demoMode === 'bad') && !(window._mfSample && window._mfSample[demoBook])) demoMode = 'first';
+    ['demo-banner', 'demo-end', 'smp-tabs', signedOutSample ? 'smp-out' : ''].forEach(function (id) { var x = id && document.getElementById(id); if (x) x.hidden = false; });
+    try { _v412SampleCopy(); } catch (e) {}
     const d = _demoData(demoMode);
     stocksData = d.stocks;
     renderDashboard(d.subscription, d.stocks);
@@ -928,6 +978,11 @@ async function init() {
     // the third shape through to renderDashboard(undefined, …).
     if (isErrorPayload(data)) {
       var _expNm = _expiredStrategy();          // V40.3 — B2.3: read before the registry drops it
+      if (data.renew && /expired/i.test(errMessage(data))) {
+        _mfPxStop(); _mfVerified();
+        showExpired(_expNm || data.renew.strategy, data.renew);
+        return;
+      }
       if (isAuthFailure(data)) {
         // V21.6: clear the dead SESSION token, but KEEP the strategy switcher registry —
         // only drop this one dead strategy from it. Previously clearDashSession() wiped
@@ -964,6 +1019,7 @@ async function init() {
       stocksData = data.stocks || [];
       window._mfNote = (data && data.note) || null;   // V42.3 — M10: the analyst's latest note for this book, if any
     }
+    window._mfRenew = data.renew || null;   // v1.1.0 — a one-month plan whose next list is out (mfc-simple.js draws it)
     // V38.7 — awaited, and ONLY on a device with no history of its own: see
     // bookHistSyncLoad(). On every other load it resolves synchronously-fast
     // without a request, so this costs a first paint nothing in the normal case
@@ -986,6 +1042,7 @@ async function init() {
       }
     }
     _mfVerified();
+    if (window._mfRenew) { try { window.mfcSimple.render(); } catch (e) {} }   // v1.1.0: the saved copy on screen has no renewal card
     syncStrategiesFromServer(data.subscription.strategy || '');  // V29.6: fill the switcher (non-blocking, fail-soft)
   } catch(e) {
     if (_painted) { _mfSavedNotice(_saved.at); return; }   // V44.3 — keep the picks, pause the orders
@@ -1084,7 +1141,7 @@ function _lateJoinState(now){
 function _fmNow(){ try { return !!window._isFirstMonth(); } catch (e) { return false; } }   // V44.5
 window._isFirstMonth = function () {
   try {
-    if (demoMode === 'first') return true;
+    if (demoMode === 'first' || demoMode === 'day' || demoMode === 'bad') return true;
     if (isDemo) return false;
     var su = window._currentSub || {}, j = su.subscribed_at ? new Date(su.subscribed_at) : null;
     if (!j || isNaN(j.getTime())) return false;
@@ -1188,7 +1245,7 @@ function renderCycleRail(now, expiry, nextReb, daysLeft, daysToReb){
     if (daysLeft > 14 && daysLeft <= RENEW_CTA_FROM && _subIsFree()){
       acts.innerHTML = _freeRenewCta();            // V39.1 — ₹0 needs no chat
       acts.style.display = '';
-    } else if (daysLeft > 14 && daysLeft <= RENEW_CTA_FROM){
+    } else if (daysLeft > 14 && daysLeft <= RENEW_CTA_FROM && !_subIsPinned()){   // v1.1.0: a one-month plan renews from its own card (mfc-simple.js)
       var sub = window._currentSub || {};
       acts.innerHTML = '<a class="renew-cta" target="_blank" rel="noopener" href="https://wa.me/917601032082?text=' +
         encodeURIComponent('Hi MindForge Capital — I would like to renew my subscription. Strategy: ' +
@@ -1854,7 +1911,7 @@ function renderDashboard(sub, stocks) {
     var _seen = false;
     try { _seen = !!localStorage.getItem('mfc_dash_seen'); } catch (e) {}
     if (_greet && !isDemo && !_seen && !(loadSavedCapital(sub.strategy || '') > 0)) _greet.textContent = 'Welcome';
-    if (_greet && demoMode === 'first') _greet.textContent = 'Welcome';   // V44.4: the sample's month one
+    if (_greet && isDemo && demoMode !== '1') _greet.textContent = 'Welcome';   // V44.4: the sample's month one
     if (!isDemo) { try { localStorage.setItem('mfc_dash_seen', '1'); } catch (e) {} }
   } catch (e) {}
   // expiry-date span lives inside the pill that we re-render below — defensive
@@ -1907,7 +1964,8 @@ function renderDashboard(sub, stocks) {
   const consumed = knowTerm ? Math.min(cycleDays, Math.max(0, cycleDays - daysLeft)) : 0;
   const progPct = knowTerm ? (consumed / cycleDays) * 100 : 0;
   const expiryStr = mfDate(expiry, {day:'numeric',month:'short',year:'numeric'});
-  const renewBtn = _subIsFree(sub) ? _freeRenewCta() :      // V39.1 — ₹0 needs no chat
+  // v1.1.0 — a one-month SmallMicro or LargeMidcap plan renews from its own card once the next list is out (W15)
+  const renewBtn = (_subIsPinned(sub) && !_subIsFree(sub)) ? '' : _subIsFree(sub) ? _freeRenewCta() :      // V39.1 — ₹0 needs no chat
     '<a class="renew-cta" target="_blank" rel="noopener" href="https://wa.me/917601032082?text=' +
     encodeURIComponent('Hi MindForge Capital — I would like to renew my subscription. Strategy: ' + (sub.strategy||'') + '. Email: ' + (sub.email||'') + '.') +
     '"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true"><path d="M20.52 3.48A11.93 11.93 0 0 0 12.04 0C5.46 0 .12 5.34.12 11.92c0 2.1.55 4.15 1.6 5.95L0 24l6.27-1.64a11.9 11.9 0 0 0 5.77 1.47h.01c6.58 0 11.92-5.34 11.92-11.92 0-3.18-1.24-6.18-3.45-8.43z"/></svg>Renew on WhatsApp</a>';
@@ -2780,7 +2838,18 @@ function loadSavedCapital(strategy) {
     return v > 0 ? v : 0;
   } catch (e) { return 0; }
 }
+/* v1.1.0 — the sample opens on the amount this visitor chose on the site (the same key every page reads, so an amount
+   changed here follows them to the sign-up form); 0 when they never chose one. */
+function _sampleAmt() { var v = 0; try { v = Number(localStorage.getItem('mfc_cv_amt')) || 0; } catch (e) {} return normaliseCapital(v || window._mfSampleAmt || 0); }
+/* ...and a new member's first dashboard opens on it too, instead of the portfolio's usual size. Kept without a time
+   stamp, so an amount the server already has still wins; capitalSyncLoad() sends this one up when it has none. */
+function _signupAmt(strategy) {
+  var v = _sampleAmt();
+  if (v > 0) { try { localStorage.setItem(capitalStorageKey(strategy), String(v)); } catch (e) {} }
+  return v;
+}
 function saveCapital(strategy, v) {
+  if (isDemo) { window._mfSampleAmt = normaliseCapital(v); try { localStorage.setItem('mfc_cv_amt', String(window._mfSampleAmt)); } catch (e) {} return; }
   try { localStorage.setItem(capitalStorageKey(strategy), String(normaliseCapital(v))); } catch (e) {}
   // V39.3 — B4: a timestamp, so a newer amount on another device can win.
   try { localStorage.setItem(capitalStorageKey(strategy) + '_at', new Date().toISOString()); } catch (e) {}
@@ -2847,6 +2916,7 @@ function capitalSyncLoad(strategy) {
       // This device holds an amount the server has not got (or an older one):
       // send it up, now that the backend is known to keep it.
       if (!serverNewer && window._capServer && window._capEntered && localAt) _capPush(strategy, currentCapital);
+      else if (!(v > 0) && window._capServer && window._capEntered && !localAt) saveCapital(strategy, currentCapital);   // v1.1.0: the amount from sign-up, kept for their other devices
       return serverNewer ? v : null;
     })
     .catch(function () { return null; });
@@ -2917,7 +2987,7 @@ function setupCapitalCalculator(stocks, strategy) {
   const card = document.getElementById('size-card');
   const presets = capitalPresetsFor(strategy);
   // Use saved capital if present; otherwise recommended preset
-  const saved = loadSavedCapital(strategy);
+  const saved = isDemo ? _sampleAmt() : (loadSavedCapital(strategy) || _signupAmt(strategy));
   // V30.2: normalise on the way IN as well — a stored value written by an older
   // release (or hand-edited) must not re-enter the page unbounded.
   currentCapital = normaliseCapital(saved > 0 ? saved : presets.recommended);
@@ -6551,7 +6621,7 @@ function _demoKiteSheet() {
           'You sign in to Zerodha there and confirm; nothing is placed until you do. ' +
           'These are placeholder stocks, so the sample stops here.</p>' +
         '<div class="dks-acts">' +
-          '<a class="dks-go" href="/signup.html?strategy=multiasset">Start the free book (₹0) <span aria-hidden="true">→</span></a>' +
+          '<a class="dks-go" href="/signup.html">Start month one free <span aria-hidden="true">→</span></a>' +
           '<button type="button" class="dks-x">Close</button>' +
         '</div>' +
       '</div>';
@@ -6571,6 +6641,8 @@ function _demoKiteSheet() {
       else if (i < 0) { e.preventDefault(); f[0].focus(); }
     });
   }
+  var go = sh.querySelector('.dks-go'), bar = document.querySelector('#demo-end .demo-banner-cta');
+  if (go && bar) { go.setAttribute('href', bar.getAttribute('href')); go.innerHTML = bar.innerHTML; }   // the portfolio on the screen
   sh._opener = document.activeElement;
   sh.hidden = false;
   document.documentElement.classList.add('dks-open');
@@ -7745,6 +7817,7 @@ function showError(title, msg, opts) {
       else { actA.removeAttribute('target'); actA.removeAttribute('rel'); }
     }
   }
+  var rnb = document.getElementById('error-renew'); if (rnb) { rnb.hidden = true; rnb.innerHTML = ''; }
   var pros = document.getElementById('error-prospect');   // V42.1 — A3: only the no-token branch shows it
   if (pros) pros.hidden = true;
   var retry = !!opts.retry;
@@ -7803,16 +7876,21 @@ function _expiredStrategy(){
     return Object.keys(reg).filter(function(n){ return reg[n] === token; })[0] || '';
   } catch (e) { return ''; }
 }
-function showExpired(name){
+function showExpired(name, rn){
   var nm = String(name || '').replace(/ /g, ' ').trim();
-  var free = /multiasset/i.test(nm);
+  var free = /multiasset/i.test(nm), box = document.getElementById('error-renew');
+  if (rn && box && typeof window.mfcRenewInto === 'function') {       // v1.1.0 — W15: their own facts, and three equal ways on
+    showError('Your month with ' + nm.replace(/^MindForge /, '').replace(/ (\d+)$/, '\u00A0$1') + ' has ended', 'It stopped by itself, as it said it would. Nothing renews or charges on its own, and your shares stay in your own account.');
+    window.mfcRenewInto(box, rn);
+    return;
+  }
   if (free) {
     showError('Your access has ended',
-      'Your free MultiAsset registration has run its course. Start it again — still ₹0 — and the next book reaches you.',
+      'Your free MultiAsset registration has run its course. Start it again, still ₹0, and the next list reaches you.',
       { action: { href: 'signup.html?strategy=multiasset', label: 'Start it again (₹0) →' } });
   } else {
     showError('Your access has ended',
-      'Your shares stay in your own demat either way. To keep receiving the monthly book' + (nm ? ' for ' + nm : '') + ', renew.',
+      'Your shares stay in your own demat either way. To keep receiving the monthly list' + (nm ? ' for ' + nm : '') + ', renew.',
       { action: { href: 'https://wa.me/917601032082?text=' + encodeURIComponent(
           'Hi MindForge Capital — my dashboard access has ended and I would like to renew' + (nm ? ' ' + nm : '') + '.'),
         label: 'Renew on WhatsApp →', ext: true } });
@@ -7869,6 +7947,7 @@ async function refreshDashboard() {
        is also not a toast: route it to the same Access Denied panel init() uses,
        which carries the way back to the member's other strategies. */
     if (isErrorPayload(data)) {
+      if (data.renew && /expired/i.test(errMessage(data))) { showExpired(data.renew.strategy, data.renew); return; }   // v1.1.0
       if (isAuthFailure(data)) {
         var _expNm2 = _expiredStrategy();       // V40.3 — B2.3: read before the registry drops it
         clearDashSession({ keepRegistry: true });
@@ -7884,6 +7963,7 @@ async function refreshDashboard() {
     _mfVerified();              // V44.3 — a Refresh that lands is as good as the first answer
     window._splits = data.splits || null;   // V44.5 — see _splitTicks
     stocksData = data.stocks || [];
+    window._mfRenew = data.renew || null;
     window._mfNote = (data && data.note) || null;   // V42.3 — M10: the analyst's latest note for this book, if any
     // V38.7 — awaited, and ONLY on a device with no history of its own: see
     // bookHistSyncLoad(). On every other load it resolves synchronously-fast
@@ -8297,9 +8377,9 @@ function bookDiff(sub, stocks){
   // on every load (V40.0), so the sample always shows its own fixture's diff.
   if (isDemo){
     slot = { cur:{ key:key, tickers:tickers, pos:pos, when:new Date().toISOString(), entered:true },
-             prev:{ key:'demo-prev', tickers:_demoPrevTickers(), pos:_demoPrevPos(),
+             prev:{ key:'demo-prev', tickers:_demoPrevTickers(), pos:_sampleWas(_demoPrevPos()),
                     when:new Date(Date.now()-31*864e5).toISOString(), entered:true } };
-    if (demoMode === 'first') delete slot.prev;   // V44.4: no last month, so every surface takes its real first-cycle branch
+    if (demoMode === 'first' || demoMode === 'day' || demoMode === 'bad') delete slot.prev;   // V44.4: no last month, so every surface takes its real first-cycle branch
   } else if (!slot.cur){
     slot.cur = { key:key, tickers:tickers, pos:pos, when:new Date().toISOString() };
     _carryHeld(slot, sub);                                 // V44.5 — a device that only knows the server's last cycle
@@ -8553,7 +8633,7 @@ function _demoSwapN(){
   return Math.max(1, Math.min(inn.length, out.length, Math.round(m / 2)));
 }
 function _demoPrevTickers(){
-  if (demoMode === '2') return ['MON100','HDFCSML250','JUNIORBEES','MID150BEES','GILT5YBEES','GOLDBEES','SILVERBEES','NIFTYBEES'];
+  if (demoBook === 'ma') return ['MON100','HDFCSML250','JUNIORBEES','MID150BEES','GILT5YBEES','GOLDBEES','SILVERBEES','NIFTYBEES'];
   var sm = demoBook === 'sm', k = _demoSwapN(), gone = (sm ? _DEMO_SM_NEW : _DEMO_LM_NEW).slice(0, k);
   var cur = (stocksData || []).map(function(s){ return String(s.ticker || ''); }).filter(Boolean);
   if (!cur.length) cur = sm ? ['CDSL','CYIENT','CASTROLIND','CHAMBLFERT','RITES','ZENSARTECH','CUB','SOBHA','FINCABLES','CESC','BLS','REDINGTON','CROMPTON','EIDPARRY','GRANULES']
@@ -8583,7 +8663,7 @@ function _demoPrevPos(){
   // is 7 orders, one basket: trims of JUNIORBEES 2, MID150BEES 10, GILT5YBEES 48 and
   // NIFTYBEES 7, then adds of MON100 13, HDFCSML250 15 and GOLDBEES 7; SILVERBEES
   // moves +0.2 pp and stays at 20 shares.
-  if (demoMode === '2') return mk([
+  if (demoBook === 'ma') return mk([
     ['MON100',     291.44,   85, 24.80, 'NASDAQ ETF'],
     ['HDFCSML250', 176.12,   74, 13.05, 'Nifty SmallCap 250 ETF'],
     ['JUNIORBEES', 812.30,   15, 12.90, 'Nifty Next 50 ETF'],

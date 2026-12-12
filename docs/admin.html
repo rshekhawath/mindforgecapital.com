@@ -842,7 +842,7 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
           <button type="button" class="btn-activate" id="btn-members" onclick="loadMembers()" style="padding:9px 16px;">Load members</button>
         </div>
       </div>
-      <p style="margin:6px 0 0;font-size:13px;color:#64748b;line-height:1.55;">Every subscription, newest first: the plan and its dates, and the amount and holdings the member has recorded on their dashboard for that book. Holdings are what the member entered, not broker data.</p>
+      <p style="margin:6px 0 0;font-size:13px;color:#64748b;line-height:1.55;">Every subscription, newest first: the plan and its dates, and the amount and holdings the member has recorded on their dashboard for that portfolio. Holdings are what the member entered, not broker data.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
         <input id="members-q" type="search" placeholder="Search name, e-mail or phone" oninput="renderMembers()" style="flex:1 1 220px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
         <select id="members-st" onchange="renderMembers()" style="padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px;">
@@ -1186,6 +1186,7 @@ function renderTable(leads) {
           'data-phone="'     + esc(lead.phone    || '') + '" ' +
           'data-strategy="'  + esc(lead.strategy || '') + '" ' +
           'data-duration="'  + esc(lead.duration_months || '1') + '" ' +
+          (/RENEWAL/.test(String(lead.price || '')) ? 'data-renewal="1" ' : '') +
           'data-timestamp="' + esc(tsRaw) + '"';
       actionCell = '<div class="action-cell">' +
         '<button class="btn-activate" ' + dataAttrs + '>Activate</button>' +
@@ -1214,6 +1215,7 @@ function renderTable(leads) {
         '" data-name="' + esc(lead.name||'') +
         '" data-phone="' + esc(lead.phone||'') +
         '" data-duration="' + esc(lead.duration_months||'1') +
+        (/RENEWAL/.test(String(lead.price || '')) ? '" data-renewal="1' : '') +
         '" data-timestamp="' + esc(bulkTs) +
         '" onchange="refreshBulkBar()" style="width:18px;height:18px;cursor:pointer;accent-color:var(--accent);">'
       : '';
@@ -1273,6 +1275,7 @@ document.addEventListener('click', function(e) {
     var phone    = act.getAttribute('data-phone');
     var strategy = act.getAttribute('data-strategy');
     var duration = act.getAttribute('data-duration');
+    _actRenewal = act.getAttribute('data-renewal') === '1';
     openActivateModal(name, email, phone, strategy, duration);
     return;
   }
@@ -1393,7 +1396,8 @@ function admInr(n){ return '₹' + Math.round(n).toLocaleString('en-IN'); }
    ADM_FIRST_MONTH_FREE mirrors signup.html's FIRST_MONTH_FREE — change both. */
 var ADM_FIRST_MONTH_FREE = true;
 function _admFree(strategy){ return /multiasset/i.test(String(strategy || '').replace(/\u00A0/g, ' ')); }
-function _admBilling(strategy){ return _admFree(strategy) ? 'free' : (ADM_FIRST_MONTH_FREE ? 'offer' : 'paid'); }
+function _admBilling(strategy, renewal){ return _admFree(strategy) ? 'free' : renewal ? 'paid' : (ADM_FIRST_MONTH_FREE ? 'offer' : 'paid'); }   // v1.1.0: a RENEWAL row is a paid month
+var _actRenewal = false;
 
 function updateActPrice(){
   var strat = document.getElementById('act-strategy').value;
@@ -1493,7 +1497,7 @@ async function bulkActivate(){
         body: JSON.stringify({
           action: 'activate', name: name, email: email, phone: phone,
           strategy: strategy, duration_months: _admFree(strategy) ? 12 : duration,
-          billing: _admBilling(strategy),
+          billing: _admBilling(strategy, cb.getAttribute('data-renewal') === '1'),
           admin_secret: getAdminSecret()
         })
       });
@@ -1570,7 +1574,7 @@ function confirmActivate() {
       phone:           phone,
       strategy:        strategy,
       duration_months: _admFree(strategy) ? 12 : duration,
-      billing:         _admBilling(strategy),     // V39.1 — read by the activation email once deployed
+      billing:         _admBilling(strategy, _actRenewal),     // V39.1 — read by the activation email; v1.1.0: 'paid' for a renewal
       admin_secret:    getAdminSecret()
     })
   })
@@ -2151,7 +2155,7 @@ function anSetNoTrack(on){ try { localStorage.setItem('mfc_owner_notrack', on ? 
 
 var AN_DEV = { xs: 'Small phone', sm: 'Phone', md: 'Tablet', lg: 'Laptop', xl: 'Large screen', '?': 'Unknown' };
 var AN_REF = { '(direct)': 'Direct / app / no referrer', 'ref:wa': 'WhatsApp link (ref=wa)', 'ref:li': 'LinkedIn link (ref=li)', 'ref:x': 'X link (ref=x)',
-  'ref:ig': 'Instagram link (ref=ig)', 'ref:ig-flow-1': 'Instagram ad: umbrella reel (ref=ig-flow-1)', 'ref:fb': 'Facebook link (ref=fb)', 'ref:yt': 'YouTube link (ref=yt)', 'ref:em': 'E-mail link (ref=em)', 'ref:qr': 'QR code (ref=qr)' };
+  'ref:ig': 'Instagram link (ref=ig)', 'ref:ig-flow-1': 'Instagram ad: umbrella reel (ref=ig-flow-1)', 'ref:ig-news-1': 'Instagram ad: list-day reel (ref=ig-news-1)', 'ref:ig-founder-1': 'Instagram ad: founder reel (ref=ig-founder-1)', 'ref:fb': 'Facebook link (ref=fb)', 'ref:yt': 'YouTube link (ref=yt)', 'ref:em': 'E-mail link (ref=em)', 'ref:qr': 'QR code (ref=qr)' };
 function anDur(sec){ sec = Math.round(sec || 0); if (sec < 60) return sec + 's'; var m = Math.floor(sec / 60); if (m < 60) return m + 'm ' + (sec % 60) + 's'; return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
 function anNum(n){ return Number(n || 0).toLocaleString('en-IN'); }
 function anDay(d){ var t = new Date(d + 'T00:00:00'); return t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
@@ -2240,6 +2244,20 @@ function renderAnalytics(d){
     '<div><div class="an-h3">Homepage sections reached' + (homeV ? ' (of ' + anNum(homeV) + ' homepage visitors)' : '') + '</div>' + anRows(secs, function (k) { return '#' + k; }, homeV) + '</div>' +
     '<div><div class="an-h3">What visitors did</div>' + anRows(evs.filter(function (x) { return !/^(first_visit|return_visit|ab_bucket)/.test(x.k); }).slice(0, 14), function (k) { return k.replace(/_/g, ' '); }, 0) + '</div>' +
     '</div>';
+  // v1.1.0 — one row per ad (apps_script get_analytics `ads`): what the visitors each link sent went on to do, once per visit.
+  var ads = d.ads || [];
+  if (ads.length) {
+    var AC = [['visits', 'Visits'], ['stay', 'Stayed 10s+'], ['tap', 'Tapped'], ['sample', 'Sample'], ['form', 'Sign-up page'], ['start', 'Started'], ['done', 'Signed up'], ['open', 'Opened dashboard'], ['watch', 'Watch first'], ['saved', 'Saved plan']];
+    h += '<div class="an-h3" style="margin-top:18px">One row per ad or link</div><div style="overflow-x:auto"><table class="an-tbl"><thead><tr><th>Source</th>' +
+      AC.map(function (c) { return '<th class="r">' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      ads.map(function (r) {
+        return '<tr><td class="pg">' + esc(AN_REF[r.k] || r.k) + '</td>' + AC.map(function (c, j) {
+          var n = Number(r[c[0]]) || 0;
+          return '<td class="r">' + anNum(n) + (j && r.visits ? ' <small style="color:#64748b">' + Math.round(100 * n / r.visits) + '%</small>' : '') + '</td>';
+        }).join('') + '</tr>';
+      }).join('') + '</tbody></table></div>' +
+      '<p class="an-note">Each visit counts once in each column. Saved plan = sent it to WhatsApp, e-mailed it, added the 1st to a calendar, or asked to be told when the list is out.</p>';
+  }
   h += '<p class="an-note">Period: ' + (daily.length ? anDay(daily[0].d) + ' – ' + anDay(daily[daily.length - 1].d) : '') + ' (IST). Tracking on record since ' + (d.since ? anDay(d.since) + ' ' + d.since.slice(0, 4) : '—') + '. "Read to end" = visitors who scrolled to the bottom.</p>';
   out.innerHTML = h;
 }

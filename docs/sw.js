@@ -973,7 +973,11 @@
 // the launch-offer strip says what the homepage's says on every page (its markup on 49 pages, mfc-offer.js 4431 on 55).
 // 11 Dec 2026 -> mfc-v181. mfc-track.js 17 (the ig-flow-1 tag, one Instagram ad's link) behind mfc-chrome.js 4494 on
 // every page; precached documents point at it.
-const CACHE = 'mfc-v181';
+// v1.1.0 -> mfc-v182. The Instagram plan (markdowns/instagram-conversion-plan-2026-12-11.md, W1-W17): index.html, start/,
+// signup.html, dashboard.html (the sample opens on a normal day; mfc-dash.js's token, mfc-simple.js 7 / .css 6),
+// mfc-plan.js 1 / .css 1 (new), login.html (the sample's sign-in hand-over), terms, privacy, admin, the strategy pages;
+// mfc-track.js 18 (two more Instagram tags) behind mfc-chrome.js 4495 on every page; "book" says portfolio.
+const CACHE = 'mfc-v182';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
