@@ -977,7 +977,10 @@
 // signup.html, dashboard.html (the sample opens on a normal day; mfc-dash.js's token, mfc-simple.js 7 / .css 6),
 // mfc-plan.js 1 / .css 1 (new), login.html (the sample's sign-in hand-over), terms, privacy, admin, the strategy pages;
 // mfc-track.js 18 (two more Instagram tags) behind mfc-chrome.js 4495 on every page; "book" says portfolio.
-const CACHE = 'mfc-v182';
+// v1.1.0 device QA (mfc-v183): mfc-finish.css 4431 (the offer button on touch tablets), the homepage chip card,
+// the sample's tabs no longer stick over the header. One short September, "Sep" (Chrome printed "Sept", and
+// mfc-simple.js "Septt"): mfc-dash.js's token, mfc-insight.js 20, mfc-simple.js 8, mfc-plan.js 2, mfc-deep.js 4, screener-data.js 156.
+const CACHE = 'mfc-v183';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

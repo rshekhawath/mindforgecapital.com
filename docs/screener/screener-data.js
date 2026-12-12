@@ -42,7 +42,7 @@
 
   function fmtDate(s) {
     try {
-      return new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      return new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }).replace(/\bSept\b/, "Sep");
     } catch (e) { return ""; }
   }
 

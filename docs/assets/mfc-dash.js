@@ -402,7 +402,7 @@ function _mfSavedNotice(at){
   _mfRefreshSpin(false);
   var n = document.getElementById('mf-saved-note'), t = document.getElementById('mf-saved-note-t');
   if (t) t.textContent = 'These are the picks saved on this device on ' +
-    new Date(Number(at)).toLocaleDateString('en-GB', { day:'numeric', month:'short', timeZone:'Asia/Kolkata' }) +
+    new Date(Number(at)).toLocaleDateString('en-GB', { day:'numeric', month:'short', timeZone:'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep') +
     '. The server could not be reached just now, so orders are paused until it can confirm them.';
   if (n) n.hidden = false;
 }
@@ -2753,7 +2753,7 @@ function mfDateTime(d, opts) {
 }
 function _mfBindDate(str) {
   return String(str)
-    .replace(/\bSep\b/g, 'Sept')   // v1.1.0 — Safari's en-IN short month; Chrome's and the site's copy say Sept
+    .replace(/\bSept\b/g, 'Sep')   // Chrome's Intl writes "Sept", Safari's and every static page "Sep"
     .replace(/(\d)\s+([A-Za-z])/g, '$1\u00a0$2')
     .replace(/([A-Za-z])\s+(\d)/g, '$1\u00a0$2');
 }
@@ -10804,9 +10804,10 @@ function renderTrackRecord(){
      book was published: the cycle rebalanced on 31 Aug is the market from 1 Sept
      to 30 Sept, and calling it "Aug ’26" sent a reader checking it against what
      they knew of August. Month-end rebalances make that the next day's month. */
-  /* v1.1.0 — the site's own month names: Safari's en-IN short month is "Sep" where Chrome's is "Sept",
-     so the same row read differently on an iPhone. */
-  var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sept','Oct','Nov','Dec'];
+  /* Dec 2026 (v1.1.0) — one short September across the site: "Sep", as every static page writes it (the publish
+     scripts, the month tables, the studies). It was "Sept" here, Chrome's Intl spelling, so the dashboard and the
+     pages beside it disagreed. Safari's Intl already says "Sep"; _mfBindDate turns Chrome's into it. */
+  var MON3 = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var mon = function(iso){
     var dt = new Date(iso + 'T00:00:00');
     if (!isNaN(dt.getTime())) dt.setDate(dt.getDate() + 1);

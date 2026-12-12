@@ -60,7 +60,7 @@
   P.next = (function () {
     var n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
     var MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    var DY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], SH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+    var DY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], SH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var days = Math.round((d - t0) / 864e5);
     return { date: d, days: days, soon: days <= 4, late: n.getDate() >= 25, month: MO[d.getMonth()], now: MO[n.getMonth()], day: DY[d.getDay()],
              text: DY[d.getDay()].slice(0, 3) + ' 1 ' + SH[d.getMonth()], long: DY[d.getDay()] + ' 1 ' + MO[d.getMonth()], dom: n.getDate() };

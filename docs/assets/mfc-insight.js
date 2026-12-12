@@ -66,7 +66,7 @@
   function dshort(d) {
     if (!d) return '';
     try { return W.mfDate(d, { day: 'numeric', month: 'short' }); } catch (e) {}
-    return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+    return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
   }
   function dlong(d) {
     if (!d) return '';
@@ -920,7 +920,7 @@
   }
   function monthName(ym) {
     var m = /^(\d{4})-(\d{2})$/.exec(ym || ''); if (!m) return ym;
-    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1];
+    return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][Number(m[2]) - 1] + ' ' + m[1];
   }
 
   // ── M2 + M3 · ahead or behind the index, and why ──────────────────────────

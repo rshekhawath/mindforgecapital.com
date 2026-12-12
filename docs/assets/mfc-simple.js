@@ -432,7 +432,7 @@
     }
     return amt + pl;
   }
-  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'], MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function dm(iso, yr) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || '')); return m ? Number(m[3]) + ' ' + MON[m[2] - 1] + (yr ? ' ' + m[1] : '') : ''; }
   function fig(k) { var n = D.querySelector('#mfrisk [data-k="' + sbook() + ':' + k + '"]'); return n ? n.textContent.trim().replace('-', '−') : ''; }
   function sname(k) { return { sm: 'SmallMicro 500', lm: 'LargeMidcap 250', ma: 'MultiAsset' }[k || sbook()] || ''; }
@@ -485,7 +485,7 @@
   function rebalHTML() {
     var p = plan(), sub = W._currentSub || {}, n = p.all.length;
     var when = '';
-    try { var d = call('parseRebalanceDate', sub); if (d && !isNaN(d.getTime())) when = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace('Sep', 'Sept'); } catch (e) {}
+    try { var d = call('parseRebalanceDate', sub); if (d && !isNaN(d.getTime())) when = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep'); } catch (e) {}
     var h = '<div class="s2-top"><h2 id="s2-rebal-h">Rebalance</h2><span class="s2-sub">' + (demo() ? 'Sample list' : when ? 'Model list of ' + esc(when) : 'The model’s list') + ' · ' + stocks().length + (sbook() === 'ma' ? ' ETFs' : ' stocks') + '</span></div>';
     if (!stocks().length) return h + '<p class="s2-p">The model’s list is loading…</p>';
     var pend = getPending();
@@ -576,7 +576,7 @@
   /* ── v1.1.0: W15, the renewal. Drawn on the dashboard once the next list is out, and on the "ended" page after. ── */
   function renewHTML(r) {
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), li = [], pp = !!paper();
-    var fee = inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace('Sep', 'Sept') : '';
+    var fee = inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var h = '<h2 class="s2-big">' + (r.out === false ? mo + '’s list comes out on ' + esc(dm(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
     if (a === 'paid') return h + '<p class="s2-lead">Thank you. It opens here as soon as the payment shows up, and we’ll e-mail you.</p>' + back('Not paid yet?');
     if (a === 'ask') return h + '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r)) + '">Open WhatsApp again</a></div>' + back();
@@ -645,7 +645,7 @@
     if (m.regime && m.regime.label) line.push('Market mood: <b>' + esc(m.regime.label) + '</b>');
     if (m.breadth && m.breadth.above200 != null) line.push(Math.round(m.breadth.above200) + '% of NSE stocks are above their 200-day average');
     var asOf = '';
-    try { var d = new Date(String(m.as_of || ix.nifty50.as_of) + 'T00:00:00+05:30'); if (!isNaN(d)) asOf = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace('Sep', 'Sept'); } catch (e) {}
+    try { var d = new Date(String(m.as_of || ix.nifty50.as_of) + 'T00:00:00+05:30'); if (!isNaN(d)) asOf = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep'); } catch (e) {}
     return '<div class="s2-top"><h2 id="s2-mkt-h">Today’s market</h2><span class="s2-sub">' + (asOf ? 'At the close of ' + esc(asOf) : '') + '</span></div>' +
       '<dl class="s2-mk">' + items.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
       (line.length ? '<p class="s2-note">' + line.join(' · ') + '. Information only, not a call to trade.</p>' : '');
