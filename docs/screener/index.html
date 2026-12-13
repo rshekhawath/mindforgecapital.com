@@ -367,6 +367,25 @@ html[data-theme="dark"] .sidebar{background:linear-gradient(180deg,var(--ink2) 0
 .empty-ico svg{width:34px;height:34px;stroke-width:1.5}
 .action-bar{display:flex;align-items:center;gap:8px}
 
+/* v1.1.1 — the Scanner's look, brought level with the Integrity Score's: the same blue-to-teal
+   word in the title, a breadth tile in the strip, and on phones the strip as a tidy 2×2 of tiles. */
+.content-title .ct-grad{background:linear-gradient(90deg,#1a50d8,#2563eb 45%,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.scan-strip .ss-breadth{min-width:170px}
+.scan-strip .ss-breadth .ss-num{display:flex;align-items:baseline;gap:6px;font-size:17px}
+.scan-strip .sb-up{color:var(--ink-pos,#047857)}
+.scan-strip .sb-dn{color:var(--ink-neg,#b91c1c)}
+.scan-strip .sb-sl{color:var(--text3);font-weight:500}
+.scan-strip .sb-bar{display:flex;height:6px;border-radius:4px;overflow:hidden;background:var(--ink3);margin-top:7px;gap:2px}
+.scan-strip .sb-bar i{display:block;height:100%;transition:width .6s cubic-bezier(.22,1,.36,1)}
+.scan-strip .sb-g{background:linear-gradient(90deg,#059669,#10b981)}
+.scan-strip .sb-r{background:linear-gradient(90deg,#f87171,#dc2626)}
+@media(max-width:560px){
+  .scan-strip{display:grid !important;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+  .scan-strip .ss-item{min-width:0}
+  .scan-strip .ss-breadth{min-width:0}
+  .scan-strip .ss-chip{grid-column:1 / -1;justify-self:start}
+}
+
 /* Scanner summary strip */
 .scan-strip{display:flex;align-items:center;gap:20px;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:14px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 8px 24px -16px rgba(37,99,235,.18);position:relative;overflow:hidden;flex-wrap:wrap}
 .scan-strip::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#1a50d8,#2563eb,#0891b2,#2dd4bf)}
@@ -1121,7 +1140,6 @@ tbody tr.detail-row>td{padding:0;background:linear-gradient(180deg,rgba(37,99,23
       <a href="https://mindforgecapital.com/performance/">Performance</a>
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="../start/">Start here</a><a href="../learn/">Learn hub</a><a href="../faq/">FAQ &amp; team</a><a href="../methodology/">How a portfolio is built</a><a href="../risk/">Risks</a><a href="../compare/">Compare</a><a href="../fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group has-active"><summary>Tools</summary><div class="nav-group-menu"><a href="../factor-report/">Factor Report</a><a href="../fii-dii/">FII/DII activity</a><a href="index.html" class="active">Stock Scanner</a><a href="../scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
-      <a href="https://mindforgecapital.com/index.html#strategies">Pricing</a>
       <a href="https://mindforgecapital.com/login.html">Sign In</a>
       <a href="https://mindforgecapital.com/signup.html?strategy=multiasset" class="nav-cta">Start free</a>
     </div>
@@ -1385,7 +1403,7 @@ tbody tr.detail-row>td{padding:0;background:linear-gradient(180deg,rgba(37,99,23
         <!-- V25.6: was a <div>, so the Scanner shipped with no <h1> at all. The
              visible label gains one word ("Stock Scanner") so the heading carries
              the term the page actually ranks for — no hidden keyword text. -->
-        <h1 class="content-title">Stock Scanner</h1>
+        <h1 class="content-title">Stock <span class="ct-grad">Scanner</span></h1>
         <div class="content-sub" id="resultMeta">
           Fetch data and run a screen to see results
         </div>
@@ -1407,6 +1425,12 @@ tbody tr.detail-row>td{padding:0;background:linear-gradient(180deg,rgba(37,99,23
       <div class="ss-item"><span class="ss-num" id="ssSectors">—</span><span class="ss-lbl">Sectors</span></div>
       <div class="ss-sep"></div>
       <div class="ss-item"><span class="ss-num" id="ssUpdated">—</span><span class="ss-lbl">Data updated</span></div>
+      <!-- v1.1.1: the day's breadth, counted from the same bundle: how many rose, how many fell -->
+      <div class="ss-item ss-breadth" id="ssBreadth" hidden>
+        <span class="ss-num"><span class="sb-up" id="ssUp">—</span><span class="sb-sl">/</span><span class="sb-dn" id="ssDn">—</span></span>
+        <span class="sb-bar" aria-hidden="true"><i class="sb-g" id="ssBarUp"></i><i class="sb-r" id="ssBarDn"></i></span>
+        <span class="ss-lbl">Rose / fell, last session</span>
+      </div>
       <span class="ss-chip"><span class="ss-dot"></span>Refreshed daily</span>
     </div>
 
@@ -2660,6 +2684,16 @@ checkHealth();
       document.getElementById("ssStocks").textContent=Number(n).toLocaleString("en-IN");
       document.getElementById("ssSectors").textContent=sectors||"—";
       document.getElementById("ssUpdated").textContent=dt?new Date(dt).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}).replace(/\bSept\b/,"Sep"):"—";
+      // v1.1.1 — breadth: a stock with no day change (suspended, new) counts in neither
+      var up=0,dn=0;(b.stocks||[]).forEach(function(s){var d=Number(s&&s.day_change);if(isFinite(d)&&s.day_change!==null&&s.day_change!==""){if(d>0)up++;else if(d<0)dn++;}});
+      if(up+dn>0){
+        document.getElementById("ssUp").textContent="▲ "+up.toLocaleString("en-IN");
+        document.getElementById("ssDn").textContent="▼ "+dn.toLocaleString("en-IN");
+        document.getElementById("ssBarUp").style.width=(up/(up+dn)*100).toFixed(1)+"%";
+        document.getElementById("ssBarDn").style.width=(dn/(up+dn)*100).toFixed(1)+"%";
+        var br=document.getElementById("ssBreadth");br.hidden=false;
+        br.setAttribute("aria-label",up+" stocks rose and "+dn+" fell in the last session");
+      }
       document.getElementById("scanStrip").style.display="flex";
     }catch(e){}
   }).catch(function(){});

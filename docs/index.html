@@ -4995,6 +4995,20 @@ html[data-cv-tips="off"] #problem .why-grid{ grid-template-columns:repeat(3,minm
 .cv-arr{ color:var(--text3); font-weight:700; }
 .cv-no{ font-size:12.5px; font-weight:650; color:#b91c1c; }
 html[data-theme="dark"] .cv-no{ color:#fca5a5; }
+/* v1.1.1: on phones the money's path is one unbroken chain (You → broker → demat), read top to bottom; the row of three
+   wrapped and left an arrow hanging at a line's end. MindForge joins it by a dashed line: a list, never the money. */
+@media (max-width:600px){
+  .cv-flow{ flex-direction:column; align-items:stretch; gap:0; font-size:14px; }
+  .cv-flow .cv-node{ position:relative; padding:11px 14px 11px 40px; border-radius:12px; }
+  .cv-flow .cv-node::before{ content:""; position:absolute; left:15px; top:50%; width:12px; height:12px; margin-top:-6px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px rgba(26,80,216,.14); }
+  .cv-flow .cv-good::before{ background:#059669; box-shadow:0 0 0 4px rgba(5,150,105,.16); }
+  .cv-flow .cv-arr{ position:relative; font-size:0; height:34px; margin-left:20px; padding-left:20px; border-left:2px solid rgba(26,80,216,.45); display:flex; align-items:center; }
+  .cv-flow .cv-arr::after{ content:attr(data-m) "\00a0\2193"; font-size:12.5px; font-weight:650; color:var(--text3); letter-spacing:.01em; }
+  .cv-flow2{ margin-top:14px; padding-top:14px; border-top:1px dashed var(--border2); }
+  .cv-flow2 .cv-arr{ border-left-style:dashed; border-left-color:var(--border2); }
+  .cv-flow2 .cv-no{ margin:8px 0 0; padding:9px 12px; border-radius:10px; background:rgba(185,28,28,.06); line-height:1.5; }
+  html[data-theme="dark"] .cv-flow2 .cv-no{ background:rgba(252,165,165,.08); }
+}
 
 /* which one is yours? */
 .cv-fit{ padding:22px; }
@@ -5532,7 +5546,6 @@ html[data-theme="dark"] .hm-bf{ fill:#f87171; } html[data-theme="dark"] .hm-bu{ 
       <a href="performance/">Performance</a>
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="start/">Start here</a><a href="learn/">Learn hub</a><a href="faq/">FAQ &amp; team</a><a href="methodology/">How a portfolio is built</a><a href="risk/">Risks</a><a href="compare/">Compare</a><a href="fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group"><summary>Tools</summary><div class="nav-group-menu"><a href="factor-report/">Factor Report</a><a href="fii-dii/">FII/DII activity</a><a href="screener/">Stock Scanner</a><a href="scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
-      <a href="#strategies" style="color:var(--text2);">Pricing</a>
       <a href="login.html" style="color:var(--text2);">Sign In</a>
       <a href="signup.html" class="nav-cta">Start month one free</a>
     </div>
@@ -5839,8 +5852,8 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
         <figcaption>This is the whole job on the 1st. The names are the sample&rsquo;s placeholders, not a recommendation. <a href="dashboard.html?demo=first&amp;book=sm" data-cv2-sample="first">Open the sample dashboard&nbsp;&rarr;</a></figcaption>
       </figure>
       <div class="why-card cv-custody">
-        <div class="cv-flow" aria-hidden="true"><span class="cv-node">You</span><span class="cv-arr">₹&nbsp;&rarr;</span><span class="cv-node">Your broker<small>Zerodha, Groww, Upstox&hellip;</small></span><span class="cv-arr">&rarr;</span><span class="cv-node cv-good">Your demat, in your name</span></div>
-        <div class="cv-flow cv-flow2" aria-hidden="true"><span class="cv-node cv-us">MindForge</span><span class="cv-arr">a list only</span><span class="cv-no">no money&nbsp;· no login&nbsp;· no OTP&nbsp;· no power of attorney</span></div>
+        <div class="cv-flow" aria-hidden="true"><span class="cv-node">You</span><span class="cv-arr" data-m="your money, ₹">₹&nbsp;&rarr;</span><span class="cv-node">Your broker<small>Zerodha, Groww, Upstox&hellip;</small></span><span class="cv-arr" data-m="the shares">&rarr;</span><span class="cv-node cv-good">Your demat, in your name</span></div>
+        <div class="cv-flow cv-flow2" aria-hidden="true"><span class="cv-node cv-us">MindForge</span><span class="cv-arr" data-m="a list only, to you">a list only</span><span class="cv-no">no money&nbsp;· no login&nbsp;· no OTP&nbsp;· no&nbsp;power&nbsp;of&nbsp;attorney</span></div>
         <p><b>Your money never leaves your name.</b> You buy through your own broker, into your own demat account. We send a list; you place it. We will never ask for your broker login, an OTP, or money in our account. If anyone using our name does, it isn&rsquo;t us.</p>
       </div>
     </div>
@@ -13262,6 +13275,30 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     var f=d.funds||[];if(!f.length)return;FUNDS=f;TER=med(f.map(function(x){return x[3]}));fee(TER);fvr(f);
     try{window.dispatchEvent(new CustomEvent('mfc-cv-funds',{detail:{funds:f,ter:TER}}));}catch(e){}
   }).catch(function(){});
+})();
+</script>
+<script>
+/* v1.1.1: a link to a question opens it ("What if I lose money? →" in "What a real year looks like." landed on a closed
+   answer, one more tap to read it). Any same-page link to a <details>, or to something inside one, opens it first;
+   so does arriving with that #address. Links the page already handles (preventDefault) are left alone. */
+(function () {
+  function openAt(id) {
+    if (!id) return null;
+    var t = document.getElementById(id); if (!t) return null;
+    var d = t.closest ? t.closest('details') : null;
+    if (d && !d.open) d.open = true;
+    return t;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || e.defaultPrevented) return;
+    var id = decodeURIComponent(a.getAttribute('href').slice(1));
+    var t = openAt(id); if (!t || !t.closest('details')) return;
+    if (location.hash === '#' + id) { e.preventDefault(); t.scrollIntoView({ block: 'start' }); }
+  });
+  function fromHash() { if (location.hash.length > 1) openAt(decodeURIComponent(location.hash.slice(1))); }
+  window.addEventListener('hashchange', fromHash);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fromHash); else fromHash();
 })();
 </script>
 </body>

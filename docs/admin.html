@@ -160,6 +160,7 @@
     .stat-card .ico-wrap svg { width: 16px; height: 16px; }
     .stat-card.tone-orange .ico-wrap { background: rgba(217,119,6,0.10); color: var(--orange); }
     .stat-card.tone-green  .ico-wrap { background: rgba(5,150,105,0.10);  color: var(--green); }
+    .stat-card.tone-teal   .ico-wrap { background: rgba(14,116,144,0.10); color: #0e7490; }
     .stat-label {
       font-size: 11px;
       font-weight: 700;
@@ -410,6 +411,9 @@
       outline: none;
       transition: border-color .2s;
     }
+    .modal-field label + input, .modal-field input + label { display:block; }
+    .act-receipt-note { margin:8px 0 0; font-size:12.5px; color:#64748b; }
+    .act-receipt-note.on { color:#047857; font-weight:600; }
     .modal-field input:focus,
     .modal-field select:focus { border-color: var(--accent); }
 
@@ -670,7 +674,33 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
 .an-tbl .r{text-align:right;white-space:nowrap;}
 .an-tbl .pg{word-break:break-word;}
 .an-share{position:relative;min-width:90px;}
-.an-share i{display:block;height:8px;border-radius:4px;background:var(--accent);opacity:.75;}
+.an-share{display:flex;align-items:center;gap:8px;min-width:130px;}
+.an-share .an-sh-w{flex:1;height:8px;border-radius:4px;background:rgba(127,140,170,.18);overflow:hidden;}
+.an-share i{display:block;height:8px;border-radius:4px;background:linear-gradient(90deg,#2563eb,#0891b2);}
+.an-share b{font-size:12px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;min-width:38px;text-align:right;}
+/* v1.1.1 — the chart's bars wear a gradient and their numbers; meters likewise */
+.an-chart .bar{fill:url(#an-bar-g);opacity:.9;}
+.an-chart text.val{fill:var(--ink);font-size:10.5px;font-weight:700;}
+.an-row .meter i{background:linear-gradient(90deg,#2563eb,#0891b2);border-radius:4px;}
+.an-kpi{background:linear-gradient(180deg,rgba(37,99,235,.045),transparent);box-shadow:inset 3px 0 0 rgba(37,99,235,.45);}
+/* v1.1.1 — receipts */
+.rc-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,40%),1fr));gap:10px;margin:14px 0 10px;}
+.rc-tbl{width:100%;border-collapse:collapse;font-size:13px;min-width:640px;}
+.rc-tbl th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap;font-weight:700;}
+.rc-tbl td{padding:7px 8px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums;vertical-align:middle;}
+.rc-tbl .r{text-align:right;white-space:nowrap;}
+.rc-no{font-weight:700;white-space:nowrap;}
+.rc-pdf{color:var(--accent);font-weight:600;text-decoration:none;white-space:nowrap;}
+/* phones: each receipt is a small card, not a sideways-scrolling table */
+@media (max-width:600px){
+  .rc-tbl{min-width:0;}
+  .rc-tbl thead{display:none;}
+  .rc-tbl, .rc-tbl tbody, .rc-tbl tr, .rc-tbl td{display:block;}
+  .rc-tbl tr{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 10px;box-shadow:inset 3px 0 0 rgba(14,116,144,.55);}
+  .rc-tbl td{border:0;padding:3px 0;display:flex;justify-content:space-between;gap:12px;text-align:right;}
+  .rc-tbl td::before{content:attr(data-l);font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;text-align:left;flex:none;}
+  .rc-tbl td.rc-no{font-size:14px;}
+}
 .an-scroll{overflow-x:auto;}
 .an-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:4px 32px;}
 .an-row{display:grid;grid-template-columns:minmax(0,1fr) 110px 76px;gap:8px;align-items:center;font-size:13px;padding:4px 0;}
@@ -712,7 +742,7 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
     <p>View registrations and activate subscribers. Free (MultiAsset) and first-month-free signups can be activated straight away; a paid plan outside the offer, once payment is confirmed.</p>
   </div>
 
-  <div class="an-jump" role="navigation" aria-label="Admin sections"><a href="#leads-top">Leads</a><a href="#site-analytics">Site analytics</a><a href="#members-card">Members</a><a href="#pql-card">Warm free members</a><a href="#fr-card">Factor Report</a></div>
+  <div class="an-jump" role="navigation" aria-label="Admin sections"><a href="#leads-top">Leads</a><a href="#site-analytics">Site analytics</a><a href="#members-card">Members</a><a href="#receipts-card">Receipts</a><a href="#pql-card">Warm free members</a><a href="#fr-card">Factor Report</a></div>
   <!-- Stats -->
   <div class="stats-row" id="leads-top">
     <div class="stat-card">
@@ -732,6 +762,12 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
       <div class="stat-label">Activated</div>
       <div class="stat-value" id="stat-activated" style="color:var(--green);">—</div>
       <div class="stat-sub">paying subscribers</div>
+    </div>
+    <div class="stat-card tone-teal">
+      <div class="ico-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg></div>
+      <div class="stat-label">Collected this month</div>
+      <div class="stat-value" id="stat-collected" style="color:#0e7490;">—</div>
+      <div class="stat-sub" id="stat-collected-sub">from receipts</div>
     </div>
   </div>
 
@@ -851,6 +887,18 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
       </div>
       <div id="members-out" style="margin-top:12px;font-size:13.5px;overflow-x:auto;"></div>
     </div>
+    <!-- v1.1.1 — receipts (get_receipts): one per paid activation or renewal, numbered MFC-YYYY-NNNN, PDF in Drive. -->
+    <div id="receipts-card" class="an-card">
+      <div class="an-head">
+        <h2>Receipts</h2>
+        <div class="an-ctl">
+          <button type="button" class="btn-modal-cancel" id="btn-rc-csv" onclick="receiptsCsv()" style="padding:9px 14px;" disabled>Download CSV</button>
+          <button type="button" class="btn-activate" id="btn-rc" onclick="loadReceipts()">Refresh</button>
+        </div>
+      </div>
+      <p class="an-note">A receipt is made and e-mailed, with the member's agreement, whenever an activation or renewal records an amount received above ₹0. Free months and the free portfolio get none.</p>
+      <div id="rc-out"><p class="an-note">Loading…</p></div>
+    </div>
     <div id="pql-card" style="background:#fff;border:1px solid #dbeafe;border-radius:14px;padding:18px 20px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <h2 style="margin:0;font-size:17px;color:#0c1831;">Warm free members</h2>
@@ -932,6 +980,16 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
       <div id="act-price-box" style="display:none;padding:10px 12px;background:rgba(37,99,235,0.05);border:1px solid rgba(37,99,235,0.18);border-radius:8px;font-size:13px;color:#0c1831;">
         <strong id="act-price-total">—</strong> <span id="act-price-meta" style="color:#64748b;"></span>
       </div>
+    </div>
+
+    <!-- v1.1.1: a paid activation carries the amount received; above ₹0 the member gets a numbered receipt
+         (MFC-YYYY-NNNN) with the agreement, attached to the activation e-mail. -->
+    <div class="modal-field act-pay">
+      <label for="act-amount">Amount received (₹)</label>
+      <input type="text" id="act-amount" inputmode="numeric" autocomplete="off" placeholder="0" oninput="this.dataset.touched='1';actReceiptNote()">
+      <label for="act-ref" style="margin-top:10px;">Payment reference <span style="font-weight:400;color:#64748b;">(UPI / UTR, optional)</span></label>
+      <input type="text" id="act-ref" maxlength="40" autocomplete="off" placeholder="e.g. 412345678901">
+      <p id="act-receipt-note" class="act-receipt-note"></p>
     </div>
 
     <div class="modal-actions">
@@ -1099,6 +1157,7 @@ function loadLeads() {
         updateStats(allLeads);
         if (typeof anNoTrackInit === 'function') anNoTrackInit();
         if (typeof loadAnalytics === 'function') { if (!window._anLoaded) loadAnalytics(); else if (window._an) renderAnalytics(window._an); }
+        if (typeof loadReceipts === 'function' && !window._rcLoaded) loadReceipts();
       } else {
         showError('Failed to load leads: ' + (data.error || 'Unknown error'));
       }
@@ -1432,6 +1491,7 @@ function updateActPrice(){
     // run, with rebalance emails), never as the one-month pinned row it used to be.
     if (durSel) { durSel.value = '12'; durSel.disabled = true; }
     document.getElementById('act-price-total').textContent = 'FREE — no end date';
+    actSetAmount(0);
     document.getElementById('act-price-meta').textContent  = '(₹0 — activated as 12 months: updates on the 1st, with an email)';
     box.style.display = 'block';
   } else if (monthly && d && box){
@@ -1440,11 +1500,34 @@ function updateActPrice(){
     var save  = (monthly * d.months) - total;
     var saveTxt = d.disc > 0 ? '  ·  save ' + admInr(save) + ' (' + Math.round(d.disc * 100) + '% off)' : '';
     document.getElementById('act-price-total').textContent = admInr(total) + ' for ' + d.label;
+    actSetAmount((_actRenewal || !ADM_FIRST_MONTH_FREE) ? total : 0);   // a renewal is a paid term; while the offer runs a new member's first month is free
     document.getElementById('act-price-meta').textContent  = '(' + admInr(monthly) + '/mo base)' + saveTxt;
     box.style.display = 'block';
   } else if (box) {
     box.style.display = 'none';
   }
+}
+
+/* v1.1.1 — the amount received: prefilled with the plan's price for a renewal (a paid month), ₹0 for the free
+   first month and the free book; the admin can type what actually arrived. Above ₹0 a receipt is e-mailed. */
+function admPlanTotal(strategy, months){
+  var m = ADMIN_STRATEGY_PRICES[strategy] || 0, d = ADMIN_DURATIONS[String(months)] || ADMIN_DURATIONS['1'];
+  return Math.round(m * d.months * (1 - d.disc));
+}
+function actSetAmount(v){
+  var a = document.getElementById('act-amount'); if (!a) return;
+  if (a.dataset.touched !== '1') a.value = v ? String(v) : '';
+  actReceiptNote();
+}
+function actAmount(){
+  var a = document.getElementById('act-amount');
+  return a ? (parseInt(String(a.value).replace(/[^0-9]/g, ''), 10) || 0) : 0;
+}
+function actReceiptNote(){
+  var n = document.getElementById('act-receipt-note'); if (!n) return;
+  var v = actAmount(), free = _admFree((document.getElementById('act-strategy') || {}).value);
+  n.textContent = free ? 'Free portfolio: no receipt.' : v > 0 ? 'A receipt for ' + admInr(v) + ' and the agreement go with the activation e-mail.' : 'No payment: no receipt (first month free).';
+  n.className = 'act-receipt-note' + (v > 0 && !free ? ' on' : '');
 }
 
 // V5.2 #11: bulk-activate handlers
@@ -1498,6 +1581,7 @@ async function bulkActivate(){
           action: 'activate', name: name, email: email, phone: phone,
           strategy: strategy, duration_months: _admFree(strategy) ? 12 : duration,
           billing: _admBilling(strategy, cb.getAttribute('data-renewal') === '1'),
+          amount_received: (cb.getAttribute('data-renewal') === '1' && !_admFree(strategy)) ? admPlanTotal(strategy, duration) : 0,   // v1.1.1: a renewal is paid: receipt
           admin_secret: getAdminSecret()
         })
       });
@@ -1532,6 +1616,9 @@ function openActivateModal(name, email, phone, strategy, duration) {
   var d = parseInt(duration, 10);
   durSel.value = (d === 3 || d === 6 || d === 12) ? String(d) : '1';
 
+  var am = document.getElementById('act-amount'), rf = document.getElementById('act-ref');
+  if (am) { am.dataset.touched = ''; am.value = ''; }
+  if (rf) rf.value = '';
   updateActPrice();
   document.getElementById('activate-overlay').style.display = 'flex';
 }
@@ -1575,6 +1662,8 @@ function confirmActivate() {
       strategy:        strategy,
       duration_months: _admFree(strategy) ? 12 : duration,
       billing:         _admBilling(strategy, _actRenewal),     // V39.1 — read by the activation email; v1.1.0: 'paid' for a renewal
+      amount_received: _admFree(strategy) ? 0 : actAmount(),   // v1.1.1 — above 0: a receipt
+      payment_ref:     ((document.getElementById('act-ref') || {}).value || '').trim(),
       admin_secret:    getAdminSecret()
     })
   })
@@ -1587,7 +1676,7 @@ function confirmActivate() {
     }
     if (data.status === 'ok') {
       closeActivateModal();
-      showToast((name || email) + ' activated. Email sent — opening WhatsApp…', 'success');
+      showToast((name || email) + ' activated. Email sent' + (data.receipt_no ? ' with receipt ' + data.receipt_no : '') + ' — opening WhatsApp…', 'success');
 
       // Send WhatsApp to subscriber's number with their dashboard link(s)
       var rawPhone = (phone || '').replace(/\D/g, '');
@@ -1971,6 +2060,7 @@ input:focus-visible, select:focus-visible{
 .stats-row .stat-card:nth-child(1) .mf104-sbar{ animation-delay:.20s; }
 .stats-row .stat-card:nth-child(2) .mf104-sbar{ animation-delay:.32s; }
 .stats-row .stat-card:nth-child(3) .mf104-sbar{ animation-delay:.44s; }
+.stats-row .stat-card:nth-child(4) .mf104-sbar{ animation-delay:.56s; }
 @keyframes mf104-sbar-in{ to{ transform:scaleX(1); } }
 .stats-row .stat-card .ico-wrap{
   animation: mf104-ico .5s cubic-bezier(.34,1.56,.64,1) backwards;
@@ -1979,6 +2069,7 @@ input:focus-visible, select:focus-visible{
 .stats-row .stat-card:nth-child(1) .ico-wrap{ animation-delay:.45s; }
 .stats-row .stat-card:nth-child(2) .ico-wrap{ animation-delay:.57s; }
 .stats-row .stat-card:nth-child(3) .ico-wrap{ animation-delay:.69s; }
+.stats-row .stat-card:nth-child(4) .ico-wrap{ animation-delay:.81s; }
 @keyframes mf104-ico{ from{ transform:scale(0); opacity:0; } to{ transform:scale(1); opacity:1; } }
 .stat-card:hover .ico-wrap{ transform: rotate(-6deg) scale(1.12); }
 
@@ -2158,6 +2249,46 @@ var AN_REF = { '(direct)': 'Direct / app / no referrer', 'ref:wa': 'WhatsApp lin
   'ref:ig': 'Instagram link (ref=ig)', 'ref:ig-flow-1': 'Instagram ad: umbrella reel (ref=ig-flow-1)', 'ref:ig-news-1': 'Instagram ad: list-day reel (ref=ig-news-1)', 'ref:ig-founder-1': 'Instagram ad: founder reel (ref=ig-founder-1)', 'ref:fb': 'Facebook link (ref=fb)', 'ref:yt': 'YouTube link (ref=yt)', 'ref:em': 'E-mail link (ref=em)', 'ref:qr': 'QR code (ref=qr)' };
 function anDur(sec){ sec = Math.round(sec || 0); if (sec < 60) return sec + 's'; var m = Math.floor(sec / 60); if (m < 60) return m + 'm ' + (sec % 60) + 's'; return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
 function anNum(n){ return Number(n || 0).toLocaleString('en-IN'); }
+/* v1.1.1 — receipts: the list, three totals, and this month's total in the top row. */
+function loadReceipts(){
+  var out = document.getElementById('rc-out'), btn = document.getElementById('btn-rc'); if (!out) return;
+  window._rcLoaded = true; if (btn) { btn.disabled = true; btn.textContent = 'Loading…'; }
+  v423Post({ action: 'get_receipts' }).then(function (d) {
+    if (!d || d.status !== 'ok') { out.innerHTML = '<p class="an-note">Could not load: ' + esc((d && d.error) || 'unknown error') + '.</p>'; return; }
+    window._rc = d.receipts || []; renderReceipts(window._rc);
+  }).catch(function () { out.innerHTML = '<p class="an-note">Network error. Try again.</p>'; })
+    .finally(function () { if (btn) { btn.disabled = false; btn.textContent = 'Refresh'; } });
+}
+function rcDate(v){ var t = new Date(v); return isNaN(t) ? String(v || '') : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\bSept\b/, 'Sep'); }
+function renderReceipts(list){
+  var out = document.getElementById('rc-out'); if (!out) return;
+  var now = new Date(), ym = now.getFullYear() * 12 + now.getMonth(), mo = 0, moN = 0, all = 0, fy = 0;
+  var fyStart = new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1);
+  list.forEach(function (r) { var a = Number(r.amount) || 0, t = new Date(r.issued_at); all += a; if (!isNaN(t)) { if (t.getFullYear() * 12 + t.getMonth() === ym) { mo += a; moN++; } if (t >= fyStart) fy += a; } });
+  var sc = document.getElementById('stat-collected'), ss = document.getElementById('stat-collected-sub');
+  if (sc) sc.textContent = '₹' + anNum(mo);
+  if (ss) ss.textContent = moN + ' receipt' + (moN === 1 ? '' : 's') + ' in ' + now.toLocaleDateString('en-IN', { month: 'long' });
+  var csv = document.getElementById('btn-rc-csv'); if (csv) csv.disabled = !list.length;
+  var kpi = function (lab, val, sub) { return '<div class="an-kpi"><span>' + lab + '</span><b>' + val + '</b>' + (sub ? '<small>' + sub + '</small>' : '') + '</div>'; };
+  var h = '<div class="rc-kpis">' + kpi('This month', '₹' + anNum(mo), moN + ' receipt' + (moN === 1 ? '' : 's')) +
+    kpi('This financial year', '₹' + anNum(fy), 'from 1 Apr ' + fyStart.getFullYear()) +
+    kpi('All receipts', '₹' + anNum(all), list.length + ' issued') + '</div>';
+  if (!list.length) { out.innerHTML = h + '<p class="an-note">No receipts yet. The first paid activation or renewal makes one.</p>'; return; }
+  h += '<div class="an-scroll"><table class="rc-tbl"><thead><tr><th>Receipt</th><th>Date</th><th>Member</th><th>Portfolio</th><th>Period</th><th class="r">Amount</th><th>Files</th></tr></thead><tbody>' +
+    list.map(function (r) {
+      return '<tr><td class="rc-no" data-l="Receipt">' + esc(r.receipt_no) + '</td><td data-l="Date">' + esc(rcDate(r.issued_at)) + '</td><td data-l="Member"><span>' + esc(r.name || '') + '<br><small style="color:var(--muted)">' + esc(r.email || '') + '</small></span></td><td data-l="Portfolio">' + esc(r.strategy || '') + '</td><td data-l="Period">' + esc(rcDate(r.period_from)) + ' to ' + esc(rcDate(r.period_to)) + '</td><td class="r" data-l="Amount"><b>₹' + anNum(r.amount) + '</b></td><td data-l="Files"><span>' +
+        (r.receipt_pdf ? '<a class="rc-pdf" href="' + esc(r.receipt_pdf) + '" target="_blank" rel="noopener">Receipt</a>' : '') +
+        (r.agreement_pdf ? ' · <a class="rc-pdf" href="' + esc(r.agreement_pdf) + '" target="_blank" rel="noopener">Agreement</a>' : '') + '</span></td></tr>';
+    }).join('') + '</tbody></table></div>';
+  out.innerHTML = h;
+}
+function receiptsCsv(){
+  var list = window._rc || []; if (!list.length) return;
+  var cols = ['receipt_no', 'issued_at', 'email', 'name', 'phone', 'strategy', 'months', 'period_from', 'period_to', 'amount', 'payment_ref', 'receipt_pdf', 'agreement_pdf'];
+  var q = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; };
+  var csv = cols.join(',') + '\n' + list.map(function (r) { return cols.map(function (c) { return q(r[c]); }).join(','); }).join('\n');
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'mindforge-receipts.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
 function anDay(d){ var t = new Date(d + 'T00:00:00'); return t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }); }
 function anIstDay(v){ var t = Date.parse(v); if (!isFinite(t)) return ''; return new Date(t + 330 * 60000).toISOString().slice(0, 10); }
 function loadAnalytics(){
@@ -2203,17 +2334,23 @@ function renderAnalytics(d){
     (daily.length && daily[0].d < '2026-11-06' ? '<p class="an-note an-warn">Days before 6 Nov 2026 also count the site\'s own test browsers (the tracker only started ignoring them in v0.44.4), so they read far higher than real traffic. Use 7 or 30 days for real visitors.</p>' : '');
 
   // Daily chart: visitors as bars, sign-ups as green dots.
-  var W = 920, H = 200, L = 34, B = 26, n = daily.length || 1, bw = (W - L - 6) / n;
+  var W = 920, H = 216, L = 34, B = 26, n = daily.length || 1, bw = (W - L - 6) / n;
   var maxV = Math.max(1, Math.max.apply(null, daily.map(function (x) { return Math.max(x.visitors, leadsByDay[x.d] || 0); })));
   var mag = Math.pow(10, Math.floor(Math.log10(maxV))), top = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(function (k) { return k * mag; }).filter(function (v) { return v >= maxV; })[0];
-  var y = function (v) { return H - B - v / top * (H - B - 10); };
+  var y = function (v) { return H - B - v / top * (H - B - 24); };
   var svg = '<svg class="an-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Visitors per day">';
+  svg += '<defs><linearGradient id="an-bar-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#0891b2"/></linearGradient></defs>';
   [0, 0.5, 1].forEach(function (f) { var v = Math.round(top * f), yy = y(v).toFixed(1); svg += '<line class="grid" x1="' + L + '" x2="' + W + '" y1="' + yy + '" y2="' + yy + '"/><text x="' + (L - 6) + '" y="' + (+yy + 4) + '" text-anchor="end">' + v + '</text>'; });
   var every = Math.ceil(n / 10);
+  // v1.1.1 — each bar carries its number: every bar while they are wide enough to hold one (up to ~5 weeks),
+  // then the labelled days and the busiest day only, so a 90-day chart does not turn into a wall of digits.
+  var allNums = bw >= 16, maxDay = daily.reduce(function (a, x) { return x.visitors > a ? x.visitors : a; }, 0);
   daily.forEach(function (x, i) {
     var bx = L + i * bw + bw * 0.12, w = Math.max(1, bw * 0.76), lv = leadsByDay[x.d] || 0;
     svg += '<rect class="bar" x="' + bx.toFixed(1) + '" y="' + y(x.visitors).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + (H - B - y(x.visitors)).toFixed(1) + '" rx="2"><title>' +
       anDay(x.d) + ': ' + x.visitors + ' visitors, ' + x.views + ' page views' + (x.secs ? ', ' + anDur(x.secs) + ' reading' : '') + (lv ? ', ' + lv + ' sign-up' + (lv > 1 ? 's' : '') : '') + '</title></rect>';
+    if (x.visitors && (allNums || i % every === 0 || i === n - 1 || x.visitors === maxDay))
+      svg += '<text class="val" x="' + (bx + w / 2).toFixed(1) + '" y="' + (y(x.visitors) - 4).toFixed(1) + '" text-anchor="middle">' + anNum(x.visitors) + '</text>';
     if (lv) svg += '<circle class="lead" cx="' + (bx + w / 2).toFixed(1) + '" cy="' + y(lv).toFixed(1) + '" r="4"><title>' + anDay(x.d) + ': ' + lv + ' sign-up' + (lv > 1 ? 's' : '') + '</title></circle>';
     if (i % every === 0 || i === n - 1) svg += '<text x="' + (bx + w / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + anDay(x.d) + '</text>';
   });
@@ -2230,7 +2367,7 @@ function renderAnalytics(d){
   h += '<div class="an-h3">' + (byTime ? 'Where readers spend their time' : 'Most viewed pages') + '</div><div class="an-scroll"><table class="an-tbl"><thead><tr><th>Page</th><th class="r">Views</th><th class="r">Visitors</th><th class="r">Total time</th><th class="r">Avg per visitor</th><th class="r">Read to end</th><th>' + (byTime ? 'Share of time' : 'Share of views') + '</th></tr></thead><tbody>' +
     pages.slice().sort(function (a, b) { return byTime ? (b.secs - a.secs) || (b.views - a.views) : b.views - a.views; }).slice(0, 40).map(function (p, i) {
       var share = byTime ? p.secs / tsec : (tv ? p.views / tv : 0);
-      return '<tr' + (i >= 12 ? ' class="an-more" hidden' : '') + '><td class="pg"><a href="' + esc(p.p) + '" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">' + esc(p.p) + '</a></td><td class="r">' + anNum(p.views) + '</td><td class="r">' + anNum(p.visitors) + '</td><td class="r">' + (p.secs ? anDur(p.secs) : '—') + '</td><td class="r">' + (p.secs && p.visitors ? anDur(p.secs / p.visitors) : '—') + '</td><td class="r">' + (p.visitors ? Math.round(Math.min(p.s100, p.visitors) / p.visitors * 100) + '%' : '—') + '</td><td class="an-share" title="' + (share * 100).toFixed(1) + '%"><i style="width:' + Math.max(2, share * 100).toFixed(1) + '%"></i></td></tr>';
+      return '<tr' + (i >= 12 ? ' class="an-more" hidden' : '') + '><td class="pg"><a href="' + esc(p.p) + '" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none;">' + esc(p.p) + '</a></td><td class="r">' + anNum(p.views) + '</td><td class="r">' + anNum(p.visitors) + '</td><td class="r">' + (p.secs ? anDur(p.secs) : '—') + '</td><td class="r">' + (p.secs && p.visitors ? anDur(p.secs / p.visitors) : '—') + '</td><td class="r">' + (p.visitors ? Math.round(Math.min(p.s100, p.visitors) / p.visitors * 100) + '%' : '—') + '</td><td class="an-share" title="' + (share * 100).toFixed(1) + '%"><span class="an-sh-w"><i style="width:' + Math.max(2, share * 100).toFixed(1) + '%"></i></span><b>' + (share * 100).toFixed(share < 0.1 ? 1 : 0) + '%</b></td></tr>';
     }).join('') + '</tbody></table></div>' +
     (pages.length > 12 ? '<button type="button" class="an-showall" onclick="document.querySelectorAll(\'#an-out tr.an-more\').forEach(function(r){r.hidden=false});this.remove();">Show all ' + Math.min(40, pages.length) + ' pages</button>' : '') +
     (byTime ? '' : '<p class="an-note">Time on page starts filling in from the v1.0.6 release (9 Dec 2026); until then pages are ranked by views.</p>');
