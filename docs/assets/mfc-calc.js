@@ -46,6 +46,8 @@
   // it is).
   function compact(n) {
     var a = Math.abs(Number(n) || 0), sign = n < 0 ? '−' : '';
+    // v1.1.2: past ₹1,000 crore the crore figure is grouped too (₹36,76,846Cr, not ₹3676846.87Cr)
+    if (a >= 1e10) return sign + '₹' + group(Math.round(a / 1e7)) + 'Cr';
     if (a >= 1e7) return sign + '₹' + (a / 1e7).toFixed(2).replace(/\.00$/, '') + 'Cr';
     if (a >= 1e5) return sign + '₹' + (a / 1e5).toFixed(2).replace(/\.00$/, '') + 'L';
     if (a >= 1e3) return sign + '₹' + group(a);
@@ -819,7 +821,10 @@
       bCsv.hidden = !(out.table && out.table.rows && out.table.rows.length);
       if (live && out.fig) {
         live.querySelector('.clive-k').textContent = out.fig.k || 'Result';
-        live.querySelector('.clive-v').textContent = out.fig.v || '—';
+        // v1.1.2: with returns to 50% and terms to 60 years a result can run to twenty digits; the strip
+        // pinned above the inputs shows ₹100 crore and more in crore form, so it fits a phone.
+        var lv = out.fig.v || '—', ln = moneyNum(lv);
+        live.querySelector('.clive-v').textContent = (ln != null && Math.abs(ln) >= 1e9) ? compact(ln) : lv;
       }
     }
 

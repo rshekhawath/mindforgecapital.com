@@ -51,7 +51,7 @@
     return m && okAmt(a) ? { pick: m[1], amt: a } : null;
   };
   P.lakh = function (x) {
-    if (x >= 1e7) return '₹' + String(Math.round(x / 1e5) / 100).replace(/\.?0+$/, '') + ' crore';
+    if (x >= 1e7) return '₹' + String(Math.round(x / 1e5) / 100) + ' crore';
     return '₹' + (Math.round(x / 1e3) / 100).toFixed(2).replace(/\.?0+$/, '') + ' lakh';
   };
   P.inr = function (x) { x = Math.round(x); var s = String(Math.abs(x)), l = s.slice(-3), r = s.slice(0, -3); return (x < 0 ? '−' : '') + '₹' + (r ? r.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + l : l); };
