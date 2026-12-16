@@ -652,6 +652,7 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
 .an-me input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--accent);}
 .an-me #an-notrack-st{color:var(--green);font-weight:600;}
 .an-note{margin:8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.5;}
+.an-t{width:100%;min-width:0;border-collapse:collapse;font-size:13px;margin-top:8px;}.an-t th,.an-t td{padding:6px 8px;text-align:left;border-bottom:1px solid var(--border);vertical-align:top;}.an-t th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);}.an-t small{color:var(--muted);}
 .an-warn{color:var(--orange);font-weight:600;}
 .an-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,40%),1fr));gap:10px;margin:14px 0 6px;}
 .an-kpi{border:1px solid var(--border);border-radius:10px;padding:10px 12px;}
@@ -886,6 +887,17 @@ html[data-theme="dark"] #passcode-input:focus { background: var(--card) !importa
         </select>
       </div>
       <div id="members-out" style="margin-top:12px;font-size:13.5px;overflow-x:auto;"></div>
+    </div>
+    <!-- v1.2.0 — M1 (markdowns/member-retention-plan-2026-12-16.md): payments to check, from the leads already loaded,
+         and the retention view (get_retention): counts only, no names. -->
+    <div id="ret-card" class="an-card">
+      <div class="an-head">
+        <h2>Payments to check and retention</h2>
+        <div class="an-ctl"><button type="button" class="btn-activate" id="btn-ret" onclick="loadRetention()">Refresh</button></div>
+      </div>
+      <p class="an-note">Payments to check: renewals and plans a member says they have paid for, still waiting to be activated. Check your UPI app, then Activate the row in the table below.</p>
+      <div id="pay-out"><p class="an-note">Loads with the leads.</p></div>
+      <div id="ret-out" style="margin-top:14px;"><p class="an-note">Press Refresh to load the retention figures.</p></div>
     </div>
     <!-- v1.1.1 — receipts (get_receipts): one per paid activation or renewal, numbered MFC-YYYY-NNNN, PDF in Drive. -->
     <div id="receipts-card" class="an-card">
@@ -1158,6 +1170,7 @@ function loadLeads() {
         if (typeof anNoTrackInit === 'function') anNoTrackInit();
         if (typeof loadAnalytics === 'function') { if (!window._anLoaded) loadAnalytics(); else if (window._an) renderAnalytics(window._an); }
         if (typeof loadReceipts === 'function' && !window._rcLoaded) loadReceipts();
+        if (typeof renderPayments === 'function') renderPayments(allLeads);
       } else {
         showError('Failed to load leads: ' + (data.error || 'Unknown error'));
       }
@@ -1753,6 +1766,40 @@ function v423Post(body) {
   return fetch(APPS_SCRIPT_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
     .then(function (r) { return r.json(); });
 }
+// ── v1.2.0 · M1: payments to check, and the retention view (get_retention) ─────
+function renderPayments(leads) {
+  var out = document.getElementById('pay-out'); if (!out) return;
+  var rows = (leads || []).filter(function (l) {
+    var s = String(l.status || '').toLowerCase(), p = String(l.price || '');
+    return s !== 'activated' && s !== 'declined' && /RENEWAL/.test(p);
+  });
+  if (!rows.length) { out.innerHTML = '<p class="an-note">Nothing waiting.</p>'; return; }
+  out.innerHTML = '<div style="overflow-x:auto"><table class="an-t"><thead><tr><th>Asked</th><th>Member</th><th>Portfolio</th><th>What they said</th></tr></thead><tbody>' +
+    rows.map(function (l) {
+      var p = String(l.price || ''), paid = /says paid/.test(p);
+      return '<tr><td>' + esc(memDay(l.timestamp)) + '</td><td>' + esc(l.name || '') + '<br><small>' + esc(l.email || '') + '</small></td><td>' + esc(l.strategy || '') + '</td><td>' +
+        (paid ? '<b>Says paid</b> · ' : '') + esc(p) + '</td></tr>';
+    }).join('') + '</tbody></table></div>';
+}
+function loadRetention() {
+  var out = document.getElementById('ret-out'), b = document.getElementById('btn-ret');
+  if (b) b.disabled = true; out.innerHTML = '<p class="an-note">Loading…</p>';
+  v423Post({ action: 'get_retention' }).then(function (d) {
+    if (maybeReauthOn401(d)) return;
+    if (!d || d.status !== 'ok') { out.innerHTML = '<p class="an-note">' + esc((d && (d.error || d.message)) || 'Could not load. Is the backend on Version 46?') + '</p>'; return; }
+    var R = d.retention || {}, C = R.cohorts || {}, mix = R.plan_mix || {}, inv = R.invites || {}, L = R.lists || {};
+    function pc(a, b) { return b ? Math.round(a / b * 100) + '%' : '—'; }
+    out.innerHTML =
+      '<p class="an-note"><b>' + (R.paying_now || 0) + '</b> paying now · plans: 1 month ' + (mix[1] || 0) + ', 3 months ' + (mix[3] || 0) + ', 6 months ' + (mix[6] || 0) + ', a year ' + (mix[12] || 0) + '</p>' +
+      '<div style="overflow-x:auto"><table class="an-t"><thead><tr><th>Started</th><th>Members</th><th>Month 2</th><th>Month 3</th><th>Month 6</th><th>Month 12</th></tr></thead><tbody>' +
+      Object.keys(C).sort().reverse().map(function (k) { var c = C[k]; return '<tr><td>' + esc(k) + '</td><td>' + c.members + '</td><td>' + pc(c.m2, c.members) + '</td><td>' + pc(c.m3, c.members) + '</td><td>' + pc(c.m6, c.members) + '</td><td>' + pc(c.m12, c.members) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>' +
+      '<p class="an-note">Lists ticked "Rebalance done": ' + (Object.keys(L).sort().reverse().slice(0, 6).map(function (k) { return esc(k) + ' ' + L[k].placed; }).join(' · ') || 'none yet') + '</p>' +
+      '<p class="an-note">Renewals: ' + ((R.renewals || {}).says_paid || 0) + ' said paid · ' + ((R.renewals || {}).before_the_1st || 0) + ' booked from the 26th on · ' +
+      'invites: ' + (inv.codes || 0) + ' codes, ' + (inv.joined || 0) + ' joined, ' + (inv.paid || 0) + ' paid, ' + (inv.rewards_owed || 0) + ' free months owed · ' + (R.questions || 0) + ' questions asked</p>';
+  }).catch(function () { out.innerHTML = '<p class="an-note">That did not load. Try again.</p>'; })
+    .then(function () { if (b) b.disabled = false; });
+}
 // ── v1.0.0 · Members: the owner's record (get_members) ───────────────────────
 var _members = [];
 function memHoldVal(x) { return (x.holdings || []).reduce(function (a, h) { return a + (Number(h.qty) || 0) * (Number(h.avg_price) || 0); }, 0); }
@@ -2245,7 +2292,7 @@ function anSetNoTrack(on){ try { localStorage.setItem('mfc_owner_notrack', on ? 
   showToast(on ? 'Your visits from this browser will not be counted.' : 'Your visits from this browser will be counted again.', 'success'); }
 
 var AN_DEV = { xs: 'Small phone', sm: 'Phone', md: 'Tablet', lg: 'Laptop', xl: 'Large screen', '?': 'Unknown' };
-var AN_REF = { '(direct)': 'Direct / app / no referrer', 'ref:wa': 'WhatsApp link (ref=wa)', 'ref:li': 'LinkedIn link (ref=li)', 'ref:x': 'X link (ref=x)',
+var AN_REF = { '(direct)': 'Direct / app / no referrer', 'ref:fr': 'A member’s invite (ref=fr)', 'ref:wa': 'WhatsApp link (ref=wa)', 'ref:li': 'LinkedIn link (ref=li)', 'ref:x': 'X link (ref=x)',
   'ref:ig': 'Instagram link (ref=ig)', 'ref:ig-flow-1': 'Instagram ad: umbrella reel (ref=ig-flow-1)', 'ref:ig-news-1': 'Instagram ad: list-day reel (ref=ig-news-1)', 'ref:ig-founder-1': 'Instagram ad: founder reel (ref=ig-founder-1)', 'ref:fb': 'Facebook link (ref=fb)', 'ref:yt': 'YouTube link (ref=yt)', 'ref:em': 'E-mail link (ref=em)', 'ref:qr': 'QR code (ref=qr)' };
 function anDur(sec){ sec = Math.round(sec || 0); if (sec < 60) return sec + 's'; var m = Math.floor(sec / 60); if (m < 60) return m + 'm ' + (sec % 60) + 's'; return Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
 function anNum(n){ return Number(n || 0).toLocaleString('en-IN'); }

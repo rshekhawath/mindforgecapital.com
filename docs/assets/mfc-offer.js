@@ -20,6 +20,96 @@
     if (document.readyState !== "loading") fn();
     else document.addEventListener("DOMContentLoaded", fn);
   }
+  /* v1.2.0 — S1/S2 (markdowns/member-retention-plan-2026-12-16.md): MEMBER MODE. A member (a dashboard token on this
+     device, plus the strategy registry the dashboard writes) is never asked to sign up: the strip names their next list,
+     the nav reads "My Account" and "My dashboard", every "Start … free" button opens the dashboard, and the sample's
+     links go. On the homepage the welcome line and the closing section are theirs. The dashboard keeps first name,
+     portfolio and done-or-not in mfc_member_v1 (no amounts, no e-mail). Off = RET_MEMBER_MODE false. */
+  var RET_MEMBER_MODE = true;
+  function cget(k) { try { var m = document.cookie.match(new RegExp("(?:^|;\\s*)" + k + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; } catch (e) { return ""; } }
+  function lget(k) { try { return localStorage.getItem(k) || ""; } catch (e) { return ""; } }
+  function isMember() {
+    if (!RET_MEMBER_MODE || !(cget("mfc_dash_token") || lget("mfc_dash_token"))) return false;
+    var raw = cget("mfc_dash_strats") || lget("mfc_dash_strats"), o = {};
+    try { o = JSON.parse(raw || "{}") || {}; } catch (e) {}
+    return Object.keys(o).length > 0;
+  }
+  var MEMBER = isMember();
+  function unveil() { var s = document.getElementById("mfc-mem-pre"); if (s) s.remove(); document.documentElement.setAttribute("data-member", MEMBER ? "on" : "off"); }
+  if (!MEMBER) ready(unveil);
+  else ready(function () {
+    try {
+      var D = document, W = window, M = {}; try { M = JSON.parse(lget("mfc_member_v1") || "{}") || {}; } catch (e) {}
+      var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], now = new Date();
+      var nx = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      function fmt(d) { return DAYS[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()].slice(0, 3); }
+      function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+      var thisMon = MON[now.getMonth()], nextMon = MON[nx.getMonth()], done = M.d === thisMon, early = now.getDate() <= 7;
+      var exp = M.x ? new Date(M.x) : null, endsSoon = Number(M.m) === 1 && exp && exp - now < 7 * 864e5 && exp > now;
+      var inDays = Math.max(1, Math.round((nx - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5));
+      // 1 · the strip
+      var bar = D.getElementById("mfc-offer-bar"), dismissed = false;
+      try { dismissed = sessionStorage.getItem("mfc-offer-dismissed") === "1"; } catch (e) {}
+      if (bar && !dismissed) {
+        var txt = early && !done ? "<strong>" + thisMon + "’s list is out</strong>"
+          : endsSoon ? "<strong>" + nextMon + "’s list comes out " + fmt(nx) + "</strong>"
+          : "<strong>Your next list: " + fmt(nx) + "</strong><span class=\"mfc-offer-sub\"> · <a href=\"/account/#calendar\" style=\"color:inherit\">Add to calendar</a></span>";
+        var cta = early && !done ? ["/dashboard.html", "Open it →"] : endsSoon ? ["/account/#plan", "Book it →"] : ["/dashboard.html", "Open my dashboard →"];
+        var inner = bar.querySelector(".mfc-offer-inner");
+        if (inner) {
+          var g = inner.querySelector(".mfc-offer-gift"); if (g) g.textContent = "📅";
+          var tx = inner.querySelector(".mfc-offer-text"); if (tx) tx.innerHTML = txt;
+          var a = inner.querySelector(".mfc-offer-cta"); if (a) { a.setAttribute("href", cta[0]); a.textContent = cta[1]; }
+          bar.setAttribute("aria-label", "Your next list");
+        }
+      }
+      // 2 · the nav
+      Array.prototype.forEach.call(D.querySelectorAll("nav a"), function (a) {
+        var t = (a.textContent || "").trim(), h = a.getAttribute("href") || "";
+        if (/login\.html/.test(h) && (t === "Sign In" || t === "Portfolio")) { a.setAttribute("href", "/account/"); a.textContent = "My Account"; }
+        else if (a.classList.contains("nav-cta")) { a.setAttribute("href", "/dashboard.html"); a.textContent = "My dashboard"; }
+      });
+      // 3 · the buttons (again after load: the homepage's plan script re-points its own buttons once list-news.json arrives)
+      function buttons() {
+        Array.prototype.forEach.call(D.querySelectorAll("main a[href], section a[href]"), function (a) {
+          if (a.closest("nav") || a.closest("#mfc-offer-bar") || a.closest(".hm2-end") || a.closest(".cv-quant-card")) return;
+          var t = (a.textContent || "").replace(/\s+/g, " ").trim(), h = a.getAttribute("href") || "";
+          if (a.getAttribute("data-member-cta") || (/signup\.html/.test(h) && /^(Start( month one)? free|Try the routine free|Start (SmallMicro|LargeMidcap)|Start my free month)/i.test(t))) {
+            if (h !== "/dashboard.html") a.setAttribute("href", "/dashboard.html");
+            if (t !== "Open my dashboard →") a.textContent = "Open my dashboard →";
+            a.setAttribute("data-member-cta", "1");
+          } else if (/dashboard\.html\?demo/.test(h)) {
+            if (/#quant/.test(h)) { a.setAttribute("href", "/dashboard.html#quant"); a.textContent = "Open my Quant view →"; }
+            else { a.hidden = true; a.style.setProperty("display", "none", "important"); }
+          }
+        });
+      }
+      buttons();
+      W.addEventListener("load", function () { setTimeout(buttons, 600); setTimeout(buttons, 2500); });
+      // 4 · the homepage: the welcome line and the closing section (S2)
+      var back = D.getElementById("cv-back");
+      if (back) {
+        var hi = M.n ? "Welcome back, " + esc(M.n) + ". " : "Welcome back. ", bk = M.b ? esc(M.b) + " " : "";
+        back.setAttribute("data-member", "1");
+        back.innerHTML = done ? "Done for " + thisMon + ". Nothing to do until <b>" + fmt(nx) + "</b>. <a href=\"/dashboard.html\">Open my dashboard&nbsp;&rarr;</a>"
+          : early ? hi + thisMon + "’s list is out. It’s waiting on your dashboard: about 10 minutes. <a href=\"/dashboard.html\">Open it&nbsp;&rarr;</a>"
+          : hi + nextMon + "’s " + bk + "list: <b>" + fmt(nx) + "</b>, in " + inDays + " day" + (inDays === 1 ? "" : "s") + ". <a href=\"/dashboard.html\">Open my dashboard&nbsp;&rarr;</a>";
+        back.hidden = false;
+      }
+      var end = D.querySelector(".hm2-end");
+      if (end) {
+        var h2 = end.querySelector("h2"), lead = end.querySelector(".hm2-lead"), lab = end.querySelector(".section-label");
+        if (lab) lab.textContent = "For members";
+        if (h2) h2.textContent = "Bring someone along.";
+        if (lead) lead.textContent = "Their first two months are free. When they pay for a month, you get a month free. Your invite link is on your account page.";
+        Array.prototype.forEach.call(end.querySelectorAll(".cv2-nextw, .cv-free-link, .cv-nocard, .cv-next-line, .cv-net, noscript, [data-cv2-sample], .cv2-cal"), function (x) { x.hidden = true; x.style.display = "none"; });
+        var m = end.querySelector("[data-cv-main]"); if (m) { m.setAttribute("href", "/account/#invite"); m.textContent = "Get my invite link →"; }
+      }
+      document.documentElement.setAttribute("data-member", "on");
+    } catch (e) {}
+    unveil();
+  });
   ready(function () {
     /* V44.3 — the bar is now in the page's own markup, styled by mfc-finish.css, and its ×
        carries its own onclick, so it works before this deferred file has arrived. A small
@@ -30,6 +120,7 @@
     try { dismissed = sessionStorage.getItem("mfc-offer-dismissed") === "1"; } catch (e) {}
     if (dismissed) { if (existing && existing.parentNode) existing.parentNode.removeChild(existing); return; }
     if (existing) return;
+    if (MEMBER) return;   // v1.2.0 — a member is never shown the offer
 
     var onSignup = /signup\.html$/i.test(location.pathname);
     /* V37.7 — THE CTA WAS RELATIVE, AND FIVE SURFACES ARE NOT AT THE ROOT.
@@ -82,7 +173,7 @@
     var signedIn = false;
     try { signedIn = /(?:^|;\s*)mfc_dash_token=[^;]/.test(document.cookie); } catch (e) {}
     if (!signedIn) { try { signedIn = !!localStorage.getItem("mfc_dash_token"); } catch (e) {} }
-    if (!signedIn) return;
+    if (!signedIn || MEMBER) return;
     var links = document.querySelectorAll('nav a[href*="login.html"]');
     for (var i = 0; i < links.length; i++) {
       var a = links[i];

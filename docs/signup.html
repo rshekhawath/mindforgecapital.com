@@ -673,6 +673,10 @@ function mfcValidMobile(d){
       if (d.months === 1) { o.offer = 'month1'; if (booking()) o.start = 'next'; }
     }
     if (S.watch) o.price += ' · watching first';
+    try {   // v1.2.0 — F1: a member's invite code, from /start/ or this page's own ?via= (30 days, this device)
+      var vq = (/[?&]via=([A-Za-z0-9]{4,8})(?:&|$)/.exec(location.search) || [])[1], vs = JSON.parse(localStorage.getItem('mfc_via') || 'null');
+      if (vq) o.via = vq.toUpperCase(); else if (vs && vs.c && Date.now() - vs.t < 30 * 864e5) o.via = vs.c;
+    } catch (e) {}
     return o;
   }
   var busy = false, slow = 0;
@@ -984,7 +988,7 @@ html[data-theme="dark"] .card::after{
   .card::after{ animation:none; }
 }
 </style>
-<script defer src="assets/mfc-chrome.js?v=4495"></script>
+<script defer src="assets/mfc-chrome.js?v=4496"></script>
 
 <!-- ═══ V27.6 · MOBILE DENSITY — PHONES ONLY (max-width:600px) ════════════════
      Mobile users reported too much scrolling. Every rule below is scoped to

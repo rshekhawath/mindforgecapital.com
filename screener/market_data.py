@@ -295,6 +295,12 @@ def build_market(ycl, sessions, snap, rebal, as_of, prev, cons500):
             'off3m_low': r2(pct(last, min(w63))), 'fall3m': r2(pct(min(w63), max(w63))),
             'series': [[d, r2(c)] for d, c in s[-SERIES_DAYS:]],
         }
+        # v1.2.0 — B1 (retention plan): the index feed can lag the bhavcopy. On 15 Dec the file said 14 Dec and every
+        # index still held 11 Dec's close, and the dashboard labelled the whole card with the file's date. Say so here,
+        # loudly, and mark the index: the card dates each figure, or leaves a stale one out.
+        if s[-1][0] < as_of:
+            idx[key]['stale'] = True
+            log(f'WARNING: {name} ends {s[-1][0]}, older than as_of {as_of} — marked stale')
 
     vix = None
     vs = upto(ycl.get(VIX), as_of)

@@ -27,7 +27,7 @@ Refresh workflow
 """
 
 import sqlite3, json, os, math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 HERE      = os.path.dirname(os.path.abspath(__file__))
@@ -1142,10 +1142,20 @@ def main() -> int:
     hist_dir = os.path.join(OUT_DIR, "hist")
     os.makedirs(hist_dir, exist_ok=True)
     day = (latest_update or datetime.now(timezone.utc).isoformat())[:10]
+    # v1.2.0 — DP6 (quant-view plan): a row used to be dated by the refresh (latest_update) while holding the
+    # snapshot's price, which a morning refresh takes from the PREVIOUS session: 62% of rows were a session late.
+    # Each row is now the official NSE close of the session it names, from the newest bhavcopy the refresh fetched.
+    off_day, off_px = _official_closes()
+    if off_day and off_day >= (datetime.fromisoformat(day) - timedelta(days=6)).date().isoformat():
+        day = off_day
+    else:
+        off_px = None
     hwritten = 0
     for s in stocks:
         sym = s.get("symbol")
         px = s.get("current_price")
+        if off_px is not None:
+            px = off_px.get(sym)                 # no trade that session: no row, rather than a stale price
         if not sym or not isinstance(px, (int, float)):
             continue
         pe = s.get("pe_ratio")
@@ -1236,6 +1246,34 @@ def main() -> int:
     print(f"  Directory: {len(dir_urls)} pages under {os.path.join(OUT_DIR, 'stocks')}")
     print(f"  Sitemap: {smap_path}  ({n_urls} URLs — directory + screener + scores)")
     return 0
+
+
+def _official_closes():
+    """(session iso, {symbol: official close}) from the newest cached NSE bhavcopy (market_data.py and
+    quant_data.py write them under screener/data/), or (None, None)."""
+    import glob
+    base = os.environ.get("MFC_CACHE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
+    files = sorted(glob.glob(os.path.join(base, "bhav", "cm_*.csv")) + glob.glob(os.path.join(base, "bhavq", "cm_*.csv")),
+                   key=lambda f: os.path.basename(f))
+    if not files:
+        return None, None
+    f = files[-1]
+    iso = os.path.basename(f)[3:11]
+    iso = iso[:4] + "-" + iso[4:6] + "-" + iso[6:]
+    out = {}
+    try:
+        import csv as _csv
+        with open(f, encoding="utf-8") as fh:
+            for row in _csv.DictReader(fh):
+                try:
+                    c = float(row.get("ClsPric") or 0)
+                except Exception:
+                    continue
+                if c > 0 and (row["TckrSymb"] not in out or row.get("SctySrs") == "EQ"):
+                    out[row["TckrSymb"]] = round(c, 2)
+    except Exception:
+        return None, None
+    return iso, out
 
 
 def _safe_name(sym):

@@ -51,10 +51,17 @@
        spent on this page. Both are counted only for someone counted from their first list.
      THE RENEWAL (W15): once the next list is out, a one-month member gets the facts of their own month and three equal
        buttons: open it, move to MultiAsset, stop here. Their own list stays open underneath. */
+/* v1.2.0 (16 Dec 2026) — markdowns/member-retention-plan-2026-12-16.md. This file gains: the renewal card for every plan
+   length with one default button, longer plans in rupees and a quiet "Not now" (P1–P7); "7 out, 7 in, 1 resized" over
+   the orders and "Adding this month's savings?" on list day (D13, D7); "All went through as sent" (D13); the market
+   card dates each figure and goes when nothing on it is from the latest session (B1); and the "today" move, whose line
+   had slipped into a comment. Everything else on the done page is assets/mfc-ret.js, drawn after this file's render().
+   Each piece has its own switch in dashboard.html's mf-ret-flags (window.MFC_RET). */
 (function () {
   'use strict';
   var D = document, W = window;
   if (D.documentElement.getAttribute('data-simple2') !== 'on') return;
+  function ret(k) { var f = W.MFC_RET || {}; return !!f[k]; }
 
   var HOLD_KEY = 'mfc_hold_v1', PEND_KEY = 'mfc_s2_pending', DONE_KEY = 'mfc_s2_done_v1', PAPER_KEY = 'mfc_s2_paper_v1', HOW_KEY = 'mfc_s2_how_v1', TIME_KEY = 'mfc_s2_time_v1', KB_MAX = 10;
 
@@ -106,7 +113,8 @@
       o.cost += q * p; o.val += q * (l || p);
       if (l && pr) { pv += q * pr; nv += q * l; }
     });
-    var rc = Math.round(o.cost); o.g = Math.round(o.val) - rc; o.pc = rc > 0 ? o.g / rc * 100 : 0;   // from the rounded totals: the gain shown is the difference shown o.d = pv > 0 ? (nv - pv) / pv * 100 : null;
+    var rc = Math.round(o.cost); o.g = Math.round(o.val) - rc; o.pc = rc > 0 ? o.g / rc * 100 : 0;   // from the rounded totals: the gain shown is the difference shown
+    o.d = pv > 0 ? (nv - pv) / pv * 100 : null;   // v1.2.0: this sat at the end of the comment above, so "· +0.4% today" never showed
     return o;
   }
   function gain(g, pc) { return '<span class="' + (g < 0 ? 's2-neg' : 's2-pos') + '"><span class="s2-nw">' + (g < 0 ? '−' : '+') + inr(Math.abs(g)) + '</span> (' + pct(pc) + ')</span>'; }
@@ -371,7 +379,21 @@
   }
 
   /* ── recording what went through ─────────────────────────────────────────────────────────────────────── */
+  /* v1.2.0 — the ledger (led): every recorded fill as [day, ticker, B|S, shares, price, the list's price], the last 160,
+     on this device and under the same capital:: key. "Since you started", the year's orders (D9), the fills against the
+     list's prices (Q11) and the tax lots (Q12) read it. */
+  var LED_KEY = 'mfc_led_v1';
+  function ledger(rows) {
+    if (demo()) return;
+    var all = {}; try { all = JSON.parse(lsGet(LED_KEY) || '{}') || {}; } catch (e) {}
+    var L = Array.isArray(all[bookKey()]) ? all[bookKey()] : [], day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), T = targets();
+    rows.forEach(function (r) { var q = Math.floor(Number(r.q) || 0); if (q > 0) L.push([day, String(r.t), r.side === 'SELL' ? 'S' : 'B', q, Math.round((Number(r.p) || 0) * 100) / 100, T[r.t] ? T[r.t].price : 0]); });
+    all[bookKey()] = L.slice(-160);
+    lsSet(LED_KEY, JSON.stringify(all));
+    if (ret('LEDGER')) pushEntry('led', { t: new Date().toISOString(), d: JSON.stringify(all[bookKey()]) });
+  }
   function apply(rows) {
+    ledger(rows);
     var H = JSON.parse(JSON.stringify(holdings()));
     rows.forEach(function (r) {
       var t = r.t, q = Math.floor(Number(r.q) || 0), pr = Number(r.p) || 0;
@@ -437,6 +459,7 @@
   }
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   function dm(iso, yr) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || '')); return m ? Number(m[3]) + ' ' + MON[m[2] - 1] + (yr ? ' ' + m[1] : '') : ''; }
+  function wd(iso) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(iso || '')); if (!m) return ''; var d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3])); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getUTCDay()] + ' ' + Number(m[3]) + ' ' + MON[m[2] - 1]; }
   function fig(k) { var n = D.querySelector('#mfrisk [data-k="' + sbook() + ':' + k + '"]'); return n ? n.textContent.trim().replace('-', '−') : ''; }
   function sname(k) { return { sm: 'SmallMicro 500', lm: 'LargeMidcap 250', ma: 'MultiAsset' }[k || sbook()] || ''; }
 
@@ -460,7 +483,7 @@
       return '<h2 class="s2-big">The list is out.</h2><p class="s2-lead"><b>' + n + ' orders</b>, ' + ten + '. Then nothing until the next 1st.</p>' +
         '<p class="s2-note">This is month one, when everything is a buy. <button type="button" class="s2-in-l" data-a="day-later">See a later month</button></p>';
     }
-    if (W._mfRenew) return renewHTML(W._mfRenew);
+    if (W._mfRenew) { if (!rn.seen) { rn.seen = 1; track('renew_view', String(W._mfRenew.months || 1)); } return renewHTML(W._mfRenew); }
     var pd = paperDue();
     if (pd) {
       var x = worth(holdings()), mo = listMonth();
@@ -473,7 +496,7 @@
   }
   function orderRows(list, withSide) {
     return list.map(function (o) {
-      return '<tr><td>' + stockLink(o.ticker, o.name, o.y) + '</td>' +
+      return '<tr data-t="' + esc(o.ticker) + '"' + (o.side === 'BUY' && !o.from ? ' data-new="1"' : '') + '><td>' + stockLink(o.ticker, o.name, o.y) + '</td>' +
         '<td class="s2-num s2-c2" data-l="Shares">' + (demo() && !o.from ? '' : o.from + ' <span aria-hidden="true">→</span><span class="s2-sr"> to </span> ') + o.to + '</td>' +
         '<td class="s2-c1"><span class="s2-side ' + (o.side === 'SELL' ? 's2-sell' : 's2-buy') + '">' + (o.side === 'SELL' ? 'Sell' : 'Buy') + ' ' + o.qty + '</span></td>' +
         '<td class="s2-num s2-c2" data-l="Price">' + (o.price > 0 ? price(o.price) : '—') + '</td></tr>';
@@ -500,6 +523,11 @@
     if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>' + tickHTML(true);
     var batch = nextBatch(p), side = batch[0].side, more = (side === 'SELL' ? p.sells : p.buys).length > batch.length;
     var what = side === 'SELL' ? (p.buys.length ? 'Sales first: their money pays for the buys.' : '') : '';
+    if (!demo() && ret('EASE')) {               // v1.2.0 — D13: the month in one line, before the orders
+      var nOut = p.sells.filter(function (o) { return o.out || o.to === 0; }).length, nIn = p.buys.filter(function (o) { return !o.from; }).length, nRe = n - nOut - nIn;
+      h += '<p class="s2-p s2-sum"><b>' + ([nOut ? nOut + ' out' : '', nIn ? nIn + ' in' : '', nRe ? nRe + ' resized' : ''].filter(Boolean).join(', ') || n + ' resized') + '.</b> ' + (sbook() === 'ma' || /multiasset/i.test(strat()) ? 'A few minutes.' : 'About ' + Math.max(5, Math.min(20, Math.round(n * 0.7))) + ' minutes.') + '</p>';
+    }
+    if (!demo() && ret('ADD') && !fresh() && !isPaper() && amount() > 0) h += addHTML();   // v1.2.0 — D7
     h += '<p class="s2-p"><b>' + n + ' order' + (n === 1 ? '' : 's') + '</b>' +
       (p.sells.length ? ' · ' + p.sells.length + ' to sell' : '') + (p.buys.length ? ' · ' + p.buys.length + ' to buy' : '') +
       (p.onTarget ? ' · ' + p.onTarget + ' already at the model’s quantity' : '') +
@@ -508,7 +536,7 @@
     var fold = demo() && !openAll && n > 6, seen = 0;
     function grp(list, title) {
       if (!list.length) return '';
-      var rows = orderRows(list).replace(/<tr>/g, function () { seen++; return fold && seen > 5 ? '<tr class="s2-fx">' : '<tr>'; });
+      var rows = orderRows(list).replace(/<tr data-t=/g, function () { seen++; return fold && seen > 5 ? '<tr class="s2-fx" data-t=' : '<tr data-t='; });
       return '<tr class="s2-grp' + (fold && seen - list.length >= 5 ? ' s2-fx' : '') + '"><th scope="rowgroup" colspan="4">' + title + '</th></tr>' + rows;
     }
     h += '<div class="s2-tw' + (fold ? ' s2-fold' : '') + '" id="s2-orders"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">' + (view() === 'first' ? 'Shares' : 'You hold → model') + '</th><th scope="col">Order</th><th scope="col" class="s2-num">Price</th></tr></thead><tbody>' +
@@ -536,6 +564,12 @@
     h += tickHTML(false);
     if (fresh() && how() === 'place') h += '<p class="s2-note">Not ready to put money in? <button type="button" class="s2-in-l" data-a="paper">Watch this month on paper</button></p>';
     return h;
+  }
+  /* v1.2.0 — D7: "Adding this month's savings?" One line on list day; it uses the amount's own Change, so the buys resize. */
+  function addHTML() {
+    return '<form class="s2-amt-f s2-add-f" data-f="add"><label for="s2-add-in"><b>Adding this month’s savings?</b></label><span class="s2-amt-box"><span aria-hidden="true">₹</span>' +
+      '<input id="s2-add-in" inputmode="numeric" autocomplete="off" placeholder="0" aria-describedby="s2-add-h"></span><button type="submit" class="s2-btn">Add</button>' +
+      '<span class="s2-sub" id="s2-add-h">The buys resize to the new amount.</span></form>';
   }
   /* v1.1.0 — W10. The two choices weigh the same, and the list is already open underneath. */
   function howHTML() {
@@ -577,7 +611,84 @@
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
   }
   /* ── v1.1.0: W15, the renewal. Drawn on the dashboard once the next list is out, and on the "ended" page after. ── */
+  /* v1.2.0 — P1–P7 (RET_RENEW). The member's month in facts (or their whole term), what changes, one default button,
+     the longer plans in rupees under it, a free month from an invite, the price kept while they stay, and a quiet
+     "Not now" (a month off, MultiAsset, LargeMidcap where the flat fee costs more) beside "Stop here", one tap away.
+     After "I've paid": the times the owner checks payments by hand (Q4, P3). Off: the v1.1.0 card, renewOld(). */
   function renewHTML(r) {
+    if (!ret('RENEW')) return renewOld(r);
+    var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), pp = !!paper();
+    var mine = [1, 3, 6, 12].indexOf(Number(r.months)) >= 0 ? Number(r.months) : 1, P = r.plans || {};
+    function pm(m) { return (P[m] && Number(P[m].price)) || (m === 1 ? Number(r.price) : 0); }
+    function span(m) { return m === 12 ? 'a year' : m === 1 ? 'one month' : m + ' months'; }
+    var ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
+    var book = String(r.strategy || strat() || '').replace(/^MindForge /, '').replace(/\u00a0/g, ' ');
+    var h = '<h2 class="s2-big">' + (mine > 1 && !r.expired && until ? 'Your ' + (mine === 12 ? 'year' : mine + ' months') + ' with ' + esc(book) + ' ends on ' + esc(until) + '.' :
+      r.out === false ? mo + '’s list comes out on ' + esc(wd(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
+    if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
+    if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e-mail you. Sagar</p>' + back();
+    if (a === 'ask') return h + '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, rn.m || mine)) + '">Open WhatsApp again</a></div>' + back();
+    if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off. Your price holds for two months, and this page stays open with your holdings. Come back on any 1st, in one tap.</p>' + back('Changed your mind?');
+    if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay. Your holdings page stays open. We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
+    if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
+    if (rn.step === 'pay' && r.pay) {
+      var m = rn.m || mine, fee = inr(pm(m));
+      var upi = 'upi://pay?pa=' + encodeURIComponent(r.pay.upi) + '&pn=' + encodeURIComponent(r.pay.name) + '&am=' + Number(pm(m)).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent('MindForge ' + (r.month || '') + ' list' + (m > 1 ? ', ' + m + ' months' : ''));
+      var qr = !touch() && typeof W.mfcQR === 'function' ? W.mfcQR(upi) : '';
+      return h + '<p class="s2-lead">Pay ' + fee + (m > 1 ? ' for ' + span(m) : '') + ', once. Nothing is saved, and nothing repeats.</p>' +
+        '<div class="s2-act"><a class="s2-btn s2-pri s2-upi" href="' + esc(upi) + '">Pay ' + fee + ' by UPI</a></div>' +
+        (qr ? '<figure class="s2-qr">' + qr + '<figcaption>On a laptop? Scan this with any UPI app on your phone.</figcaption></figure>' : '') +
+        '<p class="s2-note">Or send it to <b>' + esc(r.pay.upi) + '</b> (' + esc(r.pay.name) + ') from any UPI app. <button type="button" class="s2-in-l" data-a="copy" data-copy="' + esc(r.pay.upi) + '">Copy</button></p>' +
+        '<form class="s2-amt-f s2-paid" data-f="paid"><label for="s2-ref">Last 4 digits of the payment’s reference <span class="s2-sub">(optional, so Sagar can match it quickly)</span></label><span class="s2-amt-box"><input id="s2-ref" inputmode="numeric" maxlength="4" autocomplete="off"></span><button type="submit" class="s2-btn">I’ve paid</button></form>' + back();
+    }
+    var li = [], e = doneAll()[bookKey()] || {}, k = e.f && Array.isArray(e.l) ? e.l.length : 0, min = Math.round(spent(0) / 60);
+    var pi = MONTH.indexOf(String(r.month || '')), head = mine > 1 ? 'Your ' + (mine === 12 ? 'year' : mine + ' months') : pi >= 0 ? 'Your ' + MONTH[(pi + 11) % 12] : 'Your month';
+    if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '; it’s worth <b>' + inr(w.val) + '</b> today (' + pct(w.pc) + ').');
+    if (!r.expired && (k || pp) && min >= 1) li.push(k ? '<b>' + k + ' list' + (k === 1 ? '' : 's') + '</b>, about ' + min + ' minute' + (min === 1 ? '' : 's') + ' in all.' : 'About ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page.');
+    if (amt > 0 && r.price) li.push(inr(r.price) + ' is <b>' + (r.price / amt * 100).toFixed(r.price / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
+    var gl = W.mfcRet && typeof W.mfcRet.goalLine === 'function' ? W.mfcRet.goalLine() : '';
+    if (gl) li.push(gl);
+    var next = r.changed != null && r.of ? (r.changed ? '<b>' + r.changed + ' of your ' + r.of + ' names change in ' + mo + '.</b> Without the list you won’t know which.' : 'None of your ' + r.of + ' names change in ' + mo + '.') :
+      r.out === false ? mo + '’s list opens here the moment it’s out.' : '';
+    var go = '<div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-go" data-m="' + mine + '">' + (r.out === false || mine > 1 ? 'Book ' : 'Continue: ') +
+      (mine > 1 ? (mine === 12 ? 'another year' : 'another ' + mine + ' months') + ' from ' + mo + '’s list' : mo + '’s list') + ', ' + inr(pm(mine)) + '</button></div>';
+    var longer = [1, 3, 6, 12].filter(function (x) { return x !== mine && pm(x) > 0; }).map(function (x) {
+      var s = P[x] && Number(P[x].save);
+      return '<button type="button" class="s2-in-l" data-a="rn-go" data-m="' + x + '">' + span(x) + ' ' + inr(pm(x)) + (s > 0 ? ' (save ' + inr(s) + ')' : '') + '</button>';
+    });
+    var smLow = r.book === 'sm' && amt > 0 && amt < 1280000;
+    var not = rn.not
+      ? '<div class="s2-three s2-not" id="s2-not"><button type="button" class="s2-btn" data-a="rn-off">Take a month off<small>Your price holds two months</small></button>' +
+        '<button type="button" class="s2-btn" data-a="rn-free">Move to MultiAsset<small>Free</small></button>' +
+        (smLow ? '<button type="button" class="s2-btn" data-a="rn-lm">Switch to LargeMidcap<small>₹499: fits ' + inr(amt) + ' better</small></button>' : '') + '</div>'
+      : '';
+    return h + (li.length ? '<p class="s2-p s2-rh"><b>' + esc(head) + '</b></p><ul class="s2-facts"><li>' + li.join('</li><li>') + '</li></ul>' : '') +
+      (next ? '<p class="s2-lead">' + next + '</p>' : '') + go +
+      (longer.length ? '<p class="s2-note s2-ahead">' + (mine === 1 ? 'Or pay ahead: ' : 'Or: ') + longer.join(' · ') + '</p>' : '') +
+      (Number(r.credit) > 0 ? '<p class="s2-note s2-credit">You have <b>a free month</b> from an invite. <button type="button" class="s2-in-l" data-a="rn-credit">Use it for ' + mo + '</button></p>' : '') +
+      (ret('KEEP') ? '<p class="s2-note">Your price: <b>' + inr(r.price) + ' a month, kept while you stay.</b></p>' : '') +
+      '<p class="s2-note s2-quiet"><button type="button" class="s2-in-l" data-a="rn-not" aria-expanded="' + (rn.not ? 'true' : 'false') + '" aria-controls="s2-not">Not now ›</button> · <button type="button" class="s2-in-l" data-a="rn-stop">Stop here</button></p>' + not +
+      '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') +
+      ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.</p>';
+    function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
+  }
+  function touch() { try { return W.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
+  function kit() {
+    var n = Object.keys(holdings()).length;
+    return '<p class="s2-note s2-kit"><b>' + (n ? 'Your ' + n + ' shares are yours.' : 'Your shares are yours.') + '</b> Three calm ways to handle them: keep them and look again in six months; move to the free MultiAsset from the next 1st; or sell over two months to spread the tax.</p>';
+  }
+  /* P3: the owner checks each payment by hand at fixed times (Script Property PAY_CHECK_TIMES, "9 am, 1 pm, 8 pm") */
+  function paidLine(r) {
+    var t = (r.pay_times || []).map(function (s) {
+      var m = /^(\d{1,2})(?::(\d\d))?\s*(am|pm)$/i.exec(String(s).trim());
+      return m ? { h: Number(m[1]) % 12 + (/pm/i.test(m[3]) ? 12 : 0) + (Number(m[2]) || 0) / 60, s: String(s).trim() } : null;
+    }).filter(Boolean);
+    if (!t.length) return 'Thank you. It opens here as soon as the payment shows up, and we’ll e-mail you.';
+    var now = new Date(Date.now() + 330 * 60000), hr = now.getUTCHours() + now.getUTCMinutes() / 60, nx = t.filter(function (x) { return x.h > hr; })[0];
+    var s = t.map(function (x) { return x.s; }), times = s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1] : s[0];
+    return 'Thank you. I check payments by hand at ' + esc(times) + '. Yours opens by ' + esc(nx ? nx.s + ' today' : t[0].s + ' tomorrow') + ', and you’ll get an e-mail. Sagar';
+  }
+  function renewOld(r) {
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), li = [], pp = !!paper();
     var fee = inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var h = '<h2 class="s2-big">' + (r.out === false ? mo + '’s list comes out on ' + esc(dm(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
@@ -605,13 +716,16 @@
     function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
   }
   // no e-mail or name in the link: the owner already has this request, with the member's details, in their own queue
-  function renewWa(r) { return 'https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’d like ' + (r.month || 'the next month') + '’s ' + (r.strategy || 'MindForge').replace(/^MindForge /, '').replace(/\u00a0/g, ' ') + ' list (₹' + r.price + '). How do I pay?'); }
-  function renewSend(choice, ref) {
+  function renewWa(r, m) {
+    var P = r.plans || {}, n = Number(m) || 1, pr = n > 1 && P[n] ? P[n].price : r.price, b = (r.strategy || 'MindForge').replace(/^MindForge /, '').replace(/\u00a0/g, ' ');
+    return 'https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’d like ' + (n > 1 ? n + ' months of ' + b + ' from ' + (r.month || 'the next month') + '’s list' : (r.month || 'the next month') + '’s ' + b + ' list') + ' (₹' + Number(pr).toLocaleString('en-IN') + '). How do I pay?');
+  }
+  function renewSend(choice, ref, months) {
     var r = W._mfRenew, was = r && r.answered; if (!r) return;
     var url = W.APPS_SCRIPT_URL || (typeof APPS_SCRIPT_URL !== 'undefined' ? APPS_SCRIPT_URL : '');
     r.answered = choice === 'back' ? '' : choice; rn.step = ''; redraw();
     track('renew', choice);
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, keepalive: true, body: JSON.stringify({ action: 'renew', token: tok(), choice: choice, ref: ref || '' }) })
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, keepalive: true, body: JSON.stringify({ action: 'renew', token: tok(), choice: choice, ref: ref || '', months: months || 1 }) })
       .then(function (x) { return x.json(); })
       .then(function (d) {
         if (!d || d.status !== 'ok') throw new Error((d && (d.error || d.message)) || 'no');
@@ -629,26 +743,39 @@
   }
   var endBox = null;                           // the "ended" page's own copy of the card
   function redraw() { if (endBox && W._mfRenew) endBox.innerHTML = renewHTML(W._mfRenew); else render(); }
-  W.mfcRenewInto = function (el, r) { W._mfRenew = r; endBox = el; el.hidden = false; el.innerHTML = renewHTML(r); el.addEventListener('click', onClick); el.addEventListener('submit', function (e) { e.preventDefault(); onSubmit(e.target); }); };
+  W.mfcRenewInto = function (el, r) {
+    W._mfRenew = r; endBox = el; el.hidden = false; el.innerHTML = renewHTML(r); el.addEventListener('click', onClick); el.addEventListener('submit', function (e) { e.preventDefault(); onSubmit(e.target); });
+    if (W.mfcRet && typeof W.mfcRet.ended === 'function') { try { W.mfcRet.ended(el, r); } catch (e) {} }   // v1.2.0 — P5
+  };
   /* v1.0.4 — Today's market: four facts and one plain line, from the files the site already publishes */
   function mktHTML() {
     if (!mkt) { getMarket(); return ''; }
     var m = mkt.m || {}, f = mkt.f || {}, ix = m.indices || {}, items = [];
     function sgn(v) { return '<span class="' + (v < 0 ? 's2-neg' : 's2-pos') + '">' + pct(v) + '</span>'; }
     function cr(v) { var n = Math.round(Number(v) || 0); return '<span class="s2-nw">' + (n < 0 ? '−' : '+') + '₹' + Math.abs(n).toLocaleString('en-IN') + ' cr</span>'; }
-    if (ix.nifty50 && ix.nifty50.last) items.push(['Nifty 50', Number(ix.nifty50.last).toLocaleString('en-IN', { maximumFractionDigits: 0 }) + ' ' + sgn(Number(ix.nifty50.d1) || 0)]);
-    if (ix.midcap150 && ix.smallcap250) items.push(['Mid / small caps', sgn(Number(ix.midcap150.d1) || 0) + ' / ' + sgn(Number(ix.smallcap250.d1) || 0)]);
-    if (f.cash && f.cash.fii && f.cash.dii) items.push(['FII / DII cash', '<span class="' + (f.cash.fii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.fii.net) + '</span> / <span class="' + (f.cash.dii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.dii.net) + '</span>']);
+    /* v1.2.0 — B1. On 16 Dec this card said "At the close of 14 Dec" over an 11 Dec Nifty: the file's own date moved on,
+       the index feed had not. Each figure now carries its own date when it is older than the card's, and the card is
+       not drawn when nothing on it is from the card's session, or the card's session is over a week old. */
+    var top = String(m.as_of || ''), fresh = 0;
+    function own(d) {
+      d = String(d || '');
+      if (!d || !top || d >= top) { if (d) fresh++; return ''; }
+      return ' <span class="s2-tk s2-nw">(' + esc(wd(d)) + ')</span>';
+    }
+    function fiiIso(s) { var x = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(s || '')); if (!x) return ''; var mi = MON.indexOf(x[2].charAt(0).toUpperCase() + x[2].slice(1, 3).toLowerCase()); return mi < 0 ? '' : x[3] + '-' + ('0' + (mi + 1)).slice(-2) + '-' + ('0' + x[1]).slice(-2); }
+    if (ix.nifty50 && ix.nifty50.last) items.push(['Nifty 50' + own(ix.nifty50.as_of), Number(ix.nifty50.last).toLocaleString('en-IN', { maximumFractionDigits: 0 }) + ' ' + sgn(Number(ix.nifty50.d1) || 0)]);
+    if (ix.midcap150 && ix.smallcap250) items.push(['Mid / small caps' + own(ix.midcap150.as_of < ix.smallcap250.as_of ? ix.midcap150.as_of : ix.smallcap250.as_of), sgn(Number(ix.midcap150.d1) || 0) + ' / ' + sgn(Number(ix.smallcap250.d1) || 0)]);
+    if (f.cash && f.cash.fii && f.cash.dii) items.push(['FII / DII cash' + own(fiiIso(f.cash.date || f.data_date)), '<span class="' + (f.cash.fii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.fii.net) + '</span> / <span class="' + (f.cash.dii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.dii.net) + '</span>']);
     if (m.vix && m.vix.last) items.push(['India VIX', Number(m.vix.last).toFixed(1) + (m.vix.pctile_1y != null ? ' <span class="s2-tk">(' + (m.vix.pctile_1y >= 70 ? 'nervous' : m.vix.pctile_1y <= 30 ? 'very calm' : 'normal') + ')</span>' : '')]);
-    if (!items.length) return '';
+    if (!items.length || !fresh) return '';
+    if (top && (Date.now() - new Date(top + 'T15:30:00+05:30').getTime()) / 864e5 > 7) return '';
     var line = [];
     if (m.regime && m.regime.label) line.push('Market mood: <b>' + esc(m.regime.label) + '</b>');
     if (m.breadth && m.breadth.above200 != null) line.push(Math.round(m.breadth.above200) + '% of NSE stocks are above their 200-day average');
-    var asOf = '';
-    try { var d = new Date(String(m.as_of || ix.nifty50.as_of) + 'T00:00:00+05:30'); if (!isNaN(d)) asOf = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep'); } catch (e) {}
-    return '<div class="s2-top"><h2 id="s2-mkt-h">Today’s market</h2><span class="s2-sub">' + (asOf ? 'At the close of ' + esc(asOf) : '') + '</span></div>' +
+    return '<div class="s2-top"><h2 id="s2-mkt-h">Today’s market</h2><span class="s2-sub">' + (top ? 'At the close of ' + esc(wd(top)) : '') + '</span></div>' +
       '<dl class="s2-mk">' + items.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
-      (line.length ? '<p class="s2-note">' + line.join(' · ') + '. Information only, not a call to trade.</p>' : '');
+      (line.length ? '<p class="s2-note">' + line.join(' · ') + '. Information only, not a call to trade.</p>' : '') +
+      (ret('EXPLORE') && !demo() ? '<p class="s2-note s2-more">More: <a href="/fii-dii/">FII/DII activity</a> · <a href="/factor-report/">Factor Report</a></p>' : '');
   }
   function recordHTML(pend) {
     return '<form class="s2-rec" data-f="record"><p class="s2-p"><b>Record what went through.</b> Each order is filled in with what was sent. ' +
@@ -659,7 +786,7 @@
           '<td class="s2-num" data-l="Shares"><input class="s2-in" inputmode="numeric" name="q' + i + '" value="' + o.q + '" aria-label="Shares ' + (o.side === 'SELL' ? 'sold' : 'bought') + ', ' + esc(o.t) + '"></td>' +
           '<td class="s2-num" data-l="Price per share"><input class="s2-in s2-in-p" inputmode="decimal" name="p' + i + '" value="' + (Number(o.p) > 0 ? (Math.round(o.p * 100) / 100) : '') + '" aria-label="Price per share, ' + esc(o.t) + '"></td></tr>';
       }).join('') + '</tbody></table></div>' +
-      '<div class="s2-act"><button type="submit" class="s2-btn s2-pri">Save to my holdings</button><button type="button" class="s2-btn" data-a="cancel">Not now</button></div></form>';
+      '<div class="s2-act"><button type="submit" class="s2-btn s2-pri" data-sent="' + (ret('EASE') ? '1' : '') + '">' + (ret('EASE') ? 'All went through as sent' : 'Save to my holdings') + '</button><button type="button" class="s2-btn" data-a="cancel">Not now</button></div></form>';
   }
   /* v1.1.0 — the sample's portfolio: the same table, first five rows, nothing to edit, its real dates underneath */
   function sampleHold() {
@@ -758,6 +885,7 @@
       if (aid) { var b = r.querySelector('#' + CSS.escape(aid)) || r.querySelector('[name="' + aid + '"]') || r.querySelector('[data-a="' + aid + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
     } finally { _drawing = false; }
     fillPx();
+    if (W.mfcRet && typeof W.mfcRet.render === 'function') { try { W.mfcRet.render(); } catch (e) {} }   // v1.2.0
   }
   /* ── v1.1.0: the sample's tabs (#smp-tabs, in the page) and the five real names under "The 1st" (#smp-five) ── */
   function tabs() {
@@ -810,11 +938,19 @@
     else if (a === 'place') { setHow('place'); render(); var rb = D.getElementById('s2-rebal'); if (rb) try { rb.scrollIntoView({ block: 'start' }); } catch (x) {} }
     else if (a === 'real') { endPaper(); render(); var r2 = D.getElementById('s2-rebal'); if (r2) try { r2.scrollIntoView({ block: 'start' }); } catch (x) {} toast('These are the orders for the list, for real.'); }
     else if (a === 'paper-on') { startPaper(paper()); render(); toTop(); toast('Following the new list, on paper.'); }
-    else if (a === 'rn-go') { if (W._mfRenew && W._mfRenew.pay) { rn.step = 'pay'; redraw(); track('renew', 'open'); } else { var ra = W._mfRenew; W.open(renewWa(ra), '_blank', 'noopener'); renewSend('ask'); } }
+    else if (a === 'rn-go') {
+      var ra = W._mfRenew || {}, rm = Number(b.getAttribute('data-m')) || Number(ra.months) || 1;
+      rn.m = rm; if (rm > (Number(ra.months) || 1)) track('plan_upgrade', String(rm));
+      if (ra.pay) { rn.step = 'pay'; redraw(); track('renew', 'open'); } else { W.open(renewWa(ra, rm), '_blank', 'noopener'); renewSend('ask', '', rm); }
+    }
+    else if (a === 'rn-not') { rn.not = !rn.not; redraw(); var nb = D.querySelector('[data-a="rn-off"]'); if (rn.not && nb) try { nb.focus(); } catch (x) {} }
+    else if (a === 'rn-off') { renewSend('off'); track('month_off'); }
+    else if (a === 'rn-credit') renewSend('credit');
+    else if (a === 'rn-lm') { var rl = W._mfRenew || {}; W.open('https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’d like to switch to LargeMidcap (₹499 a month) from ' + (rl.month || 'the next month') + '’s list. How do I pay?'), '_blank', 'noopener'); renewSend('ask'); }
     else if (a === 'rn-free') renewSend('free');
-    else if (a === 'rn-stop') renewSend('stop');
+    else if (a === 'rn-stop') { renewSend('stop'); if (ret('RENEW')) track('exit_kit'); }
     else if (a === 'rn-open') renewOpen();
-    else if (a === 'rn-back') { if (rn.step) { rn.step = ''; redraw(); } else renewSend('back'); }
+    else if (a === 'rn-back') { rn.not = false; if (rn.step) { rn.step = ''; redraw(); } else renewSend('back'); }
     else if (a === 'amount') editAmount();
     else if (a === 'cancel') { editing = false; if (mode === 'record') mode = ''; render(); }
     else if (a === 'send') send();
@@ -844,7 +980,16 @@
   function num(v) { return Number(String(v == null ? '' : v).replace(/[,\s₹]/g, '')); }
   function onSubmit(f) {
     var k = f.getAttribute('data-f');
-    if (k === 'paid') { renewSend('paid', String((f.querySelector('input') || {}).value || '').replace(/\D/g, '').slice(-4)); return; }
+    if (k === 'paid') { renewSend('paid', String((f.querySelector('input') || {}).value || '').replace(/\D/g, '').slice(-4), rn.m || Number((W._mfRenew || {}).months) || 1); return; }
+    if (k === 'add') {                         // v1.2.0 — D7
+      var add = Math.floor(num(D.getElementById('s2-add-in').value));
+      if (!(add > 0)) { toast('Enter the rupees you’re adding, such as 50,000'); return; }
+      var nv = amount() + add, fee = /smallmicro/i.test(strat()) ? 999 : /largemidcap/i.test(strat()) ? 499 : 0;
+      call('setCapital', nv); W._capEntered = true; call('_capPush', strat(), nv);
+      render();
+      toast(fee ? inr(fee) + ' is now ' + (fee / nv * 100).toFixed(2) + '% of your ' + inr(nv) + ' a month.' : 'The buys are now sized to ' + inr(nv) + '.');
+      return;
+    }
     if (k === 'amount') {
       var v = Math.floor(num(D.getElementById('s2-amt-in').value));
       if (!(v > 0)) { toast('Enter an amount in rupees, such as 10,00,000'); return; }
@@ -914,7 +1059,12 @@
     }
     D.addEventListener('DOMContentLoaded', back);
     W.addEventListener('load', back);
-    W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent };
+    W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent,
+      // v1.2.0 — read by assets/mfc-ret.js and assets/mfc-quant.js
+      worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
+      fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, live: live, inr: inr, esc: esc, pct: pct,
+      wd: wd, dm: dm, pushEntry: pushEntry, lsGet: lsGet, lsSet: lsSet, stocks: stocks, track: track, toast: toast, ret: ret, tok: tok, fig: fig,
+      ledger: function () { try { return (JSON.parse(lsGet(LED_KEY) || '{}') || {})[bookKey()] || []; } catch (e) { return []; } } };
     startClock();
     var tries = 0;
     (function wait() {

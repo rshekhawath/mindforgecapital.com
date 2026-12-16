@@ -3360,6 +3360,34 @@ html[data-bps-text="off"] .sc-gap{ display:none !important; }
   var SIMPLE2 = true;
   document.documentElement.setAttribute('data-simple2', SIMPLE2 ? 'on' : 'off');
 })();</script>
+<script id="mf-ret-flags">(function(){
+  // v1.2.0 — markdowns/member-retention-plan-2026-12-16.md: the member's home (assets/mfc-ret.js), the renewal card
+  // rebuilt (assets/mfc-simple.js), the account page. One switch per part; all off = v1.1.2 plus the bug fixes.
+  window.MFC_RET = { RAIL:1, SINCE:1, VS_FUND:1, LETTER:1, RED:1, GOAL:1, ADD:1, KNOW:1, RECORD:1, INVITE:1, CUE:1, INSTALL:1,
+                     FIRST:1, EASE:1, RENEW:1, KEEP:1, EXPLORE:1, ACCOUNT:1, LEDGER:1 };
+  // B7: the advance-tax calendar events open dashboard.html#advance-tax; SIMPLE2 hid that card
+  if ((location.hash || '') === '#advance-tax') document.documentElement.setAttribute('data-atx', 'on');
+})();</script>
+<script id="mf-quant-flags">(function(){
+  // v1.2.0 — markdowns/quant-view-plan-2026-12-16.md: the Quant view switch (mf-quant-switch, at the end of the body).
+  // VIEW for members, DEMO for the sample. Off = no switch, no #q-root, the page as before.
+  window.MFC_QUANT = { VIEW: 1, DEMO: 1 };
+})();</script>
+<style id="mf-quant-pill">
+/* v1.2.0 — the switch only; the view's own styles (assets/mfc-quant.css) load on the first flip */
+.q-pill{ display:inline-flex; align-items:center; gap:10px; min-height:40px; padding:6px 8px 6px 14px; border-radius:999px; cursor:pointer; font:inherit; font-size:14px; font-weight:700;
+  border:1px solid var(--border2,rgba(37,99,235,.3)); background:var(--ink2,#fff); color:var(--text,#0c1831); view-transition-name:q-pill; }
+.q-pill .q-knob{ position:relative; width:40px; height:22px; border-radius:999px; background:var(--border2,#c7d2e8); transition:background .2s; flex:0 0 auto; }
+.q-pill .q-knob::after{ content:""; position:absolute; left:2px; top:2px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .2s; }
+.q-pill[aria-checked="true"] .q-knob{ background:var(--accent,#1a50d8); }
+.q-pill[aria-checked="true"] .q-knob::after{ transform:translateX(18px); }
+.q-pill:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; }
+#q-sbar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin:12px 0; }
+.q-hint{ font-size:13.5px; font-weight:650; color:var(--accent,#1a50d8); }
+html[data-theme="dark"] .q-hint{ color:#9dbcff; }
+html.q-on #s2-root{ display:none !important; }
+@media (prefers-reduced-motion:reduce){ .q-pill .q-knob, .q-pill .q-knob::after{ transition:none; } }
+</style>
 <style id="mf-v110-sample">
 /* v1.1.0 — the sample: one slim bar, three tabs, no greeting (there is no member to greet) */
 html:not([data-nav="member"]) #state-dashboard .dash-hero{ display:none !important; }
@@ -3403,7 +3431,7 @@ html:not([data-nav="member"]) .mf-fab-top{ display:none !important; }
    fold, switch and bar is hidden here, in the head, so none of them flashes before the scripts run. */
 /* kept: the SEBI disclaimer and the sample's end banner (both inside .table-section), the sample banner, the
    saved-copy notice and a split notice; v1.1.0: the sample's tabs and five names, and the signed-out line */
-html[data-simple2="on"] #state-dashboard .container > :not(.dash-hero):not(#s2-root):not(#demo-banner):not(#mf-saved-note):not(#split-notice):not(.table-section):not(#smp-out):not(#smp-tabs):not(#smp-five),
+html[data-simple2="on"] #state-dashboard .container > :not(.dash-hero):not(#s2-root):not(#q-root):not(#q-sbar):not(#demo-banner):not(#mf-saved-note):not(#split-notice):not(.table-section):not(#smp-out):not(#smp-tabs):not(#smp-five),
 html[data-simple2="on"] #state-dashboard .container > .table-section > :not(.disclaimer):not(#demo-end),
 html[data-simple2="on"] #mf-abar, html[data-simple2="on"] .mf-abar,
 html[data-simple2="on"] #dash-sub-calm, html[data-simple2="on"] #dash-subtitle{ display:none !important; }
@@ -3413,6 +3441,8 @@ html[data-simple2="on"][data-simple2][data-simple2][data-simple2] #state-dashboa
 html[data-simple2="on"][data-simple2][data-simple2][data-simple2] #state-dashboard .container > .table-section > .disclaimer{ display:block !important; }
 html[data-simple2="on"] #state-dashboard .container > .table-section{ background:none !important; border:0 !important; box-shadow:none !important;
   padding:0 !important; margin:0 !important; min-height:0 !important; }
+/* v1.2.0 — B7: the advance-tax card, for the link in its own calendar events */
+html[data-simple2="on"][data-atx="on"] #state-dashboard .container > .table-section > #atx-card:not([hidden]){ display:block !important; margin:0 0 18px; }
 </style>
 <style id="mf-v121-dash">
 /* v1.2.1 — PART_MONTH_QUIET: a few days of a monthly book, said once and quietly. The sign carries the direction. */
@@ -3524,10 +3554,10 @@ html[data-calm-pill="on"] .pc-bench .pcb-bench.down{ color:var(--text2,#1e3a5f) 
       <a href="performance/">Performance</a>
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="start/">Start here</a><a href="learn/">Learn hub</a><a href="faq/">FAQ &amp; team</a><a href="methodology/">How a portfolio is built</a><a href="risk/">Risks</a><a href="compare/">Compare</a><a href="fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group"><summary>Tools</summary><div class="nav-group-menu"><a href="factor-report/">Factor Report</a><a href="fii-dii/">FII/DII activity</a><a href="screener/">Stock Scanner</a><a href="scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
-      <a href="login.html" style="color:var(--text2);" data-nav-for="member">My Account</a>
+      <a href="/account/" style="color:var(--text2);" data-nav-for="member">My Account</a>
       <a href="login.html" id="nav-signout" style="color:var(--text2);" data-nav-for="member">Sign out</a>
       <a href="login.html" style="color:var(--text2);" data-nav-for="out">Sign In</a>
-      <span class="nav-badge" data-nav-for="member">Member Dashboard</span>
+      <span class="nav-badge" data-nav-for="member">My dashboard</span>
       <a href="/signup.html" class="nav-cta" data-nav-for="demo" data-mp-start>Start month one free</a>
     </div>
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
@@ -3662,7 +3692,7 @@ html[data-calm-pill="on"] .pc-bench .pcb-bench.down{ color:var(--text2,#1e3a5f) 
     <div class="smp-tabs" id="smp-tabs" role="navigation" hidden aria-label="Three days of the sample’s month"><a href="?demo=day" data-day="day">A normal day</a><a href="?demo=first" data-day="first">The 1st</a><a href="?demo=bad" data-day="bad">A bad month</a></div>
     <!-- HERO -->
     <div class="dash-hero fade-up">
-      <div class="section-label">Member Dashboard</div>
+      <div class="section-label">My dashboard</div>
       <h1><span id="hero-greet">Welcome back</span>, <span class="accent welcome-name" id="hero-name">Investor</span>.</h1>
       <p class="sub" id="dash-subtitle">Here are this cycle's picks for your strategy. Place them in your broker and you're done for the month.</p>
       <!-- V45.0 — GLANCE (mfc-insight.js): in "How it's going" the greeting is a status line written here -->
@@ -8544,7 +8574,7 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
   else document.addEventListener('DOMContentLoaded', boot);
 })();
 </script>
-<script defer src="assets/mfc-chrome.js?v=4495"></script>
+<script defer src="assets/mfc-chrome.js?v=4496"></script>
 <!-- V42.3 — the two modes and the insight cards (markdowns/dashboard_updates.md). A separate file,
      so this page only gains the hook calls above. -->
 <script defer src="assets/mfc-insight.js?v=20"></script>
@@ -8554,7 +8584,79 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <script defer src="assets/mfc-gloss.js?v=2"></script>
 <!-- v1.2.2 — SIMPLE2: the rebalance and the holdings (mfc-simple.js). After mfc-orders.js. -->
 <script defer src="assets/mfc-plan.js?v=3"></script>
-<script defer src="assets/mfc-simple.js?v=9"></script>
+<script defer src="assets/mfc-simple.js?v=10"></script>
+<!-- v1.2.0 — the member's home: the month, since you started, the goal, the letter, the record (mfc-ret.js). After mfc-simple.js. -->
+<script defer src="assets/mfc-ret.js?v=1"></script>
+<!-- v1.2.0 — the Quant view's switch. The view itself (assets/mfc-quant.js and .css) loads on the first flip. -->
+<script id="mf-quant-switch">(function () {
+  var F = window.MFC_QUANT || {}, D = document, W = window, KEY = 'mfc_view_v1', HINT = 'mfc_qhint';
+  function demo() { try { return typeof isDemo !== 'undefined' && !!isDemo; } catch (e) { return false; } }
+  function member() { return D.documentElement.getAttribute('data-nav') === 'member' && !demo(); }
+  function allowed() { return D.documentElement.getAttribute('data-simple2') === 'on' && (demo() ? !!F.DEMO : !!F.VIEW); }
+  function reduced() { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } }
+  function track(e, l) { try { if (W.mfcTrack) W.mfcTrack(e, l); } catch (x) {} }
+  var loading = null, on = false;
+  function load() {
+    if (loading) return loading;
+    loading = new Promise(function (res) {
+      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=1'; D.head.appendChild(l);
+      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=1'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
+    });
+    return loading;
+  }
+  function root() {
+    var r = D.getElementById('q-root'); if (r) return r;
+    var s2 = D.getElementById('s2-root'); if (!s2) return null;
+    r = D.createElement('div'); r.id = 'q-root'; r.hidden = true; s2.parentNode.insertBefore(r, s2.nextSibling); return r;
+  }
+  function pills() { return D.querySelectorAll('.q-pill'); }
+  function set(want, how) {
+    var r = root(); if (!r) return;
+    on = !!want;
+    Array.prototype.forEach.call(pills(), function (p) { p.setAttribute('aria-checked', on ? 'true' : 'false'); });
+    if (!demo()) { try { localStorage.setItem(KEY, on ? 'quant' : 'simple'); } catch (e) {} }
+    try { history.replaceState(history.state, '', location.pathname + location.search + (on ? '#quant' : '')); } catch (e) {}
+    if (how === 'user') { track(on ? 'quant_on' : 'quant_off', demo() ? 'sample' : 'member'); try { sessionStorage.setItem(HINT, '1'); } catch (e) {} var h = D.querySelector('.q-hint'); if (h) h.hidden = true; }
+    (on ? load() : Promise.resolve(true)).then(function (okd) {
+      if (on && (!okd || !W.mfcQuant)) { set(false); return; }
+      function swap() {
+        D.documentElement.classList.toggle('q-on', on); r.hidden = !on;
+        if (!on) return null;
+        var p = W.mfcQuant.show();
+        return Promise.race([p, new Promise(function (z) { setTimeout(z, 300); })]);
+      }
+      if (how !== 'user' || reduced()) { swap(); return; }
+      if (D.startViewTransition) { D.startViewTransition(swap); return; }
+      D.documentElement.classList.add('q-fading');
+      setTimeout(function () { swap(); D.documentElement.classList.remove('q-fading'); r.classList.remove('q-rise'); void r.offsetWidth; if (on) r.classList.add('q-rise'); }, 120);
+    });
+  }
+  function pill() {
+    var b = D.createElement('button'); b.type = 'button'; b.className = 'q-pill'; b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', on ? 'true' : 'false');
+    b.innerHTML = 'Quant view <span class="q-knob" aria-hidden="true"></span>';
+    b.addEventListener('click', function () { set(!on, 'user'); });
+    var pre = function () { load().then(function () { if (W.mfcQuant && W.mfcQuant.prefetch) W.mfcQuant.prefetch(); }); };
+    b.addEventListener('pointerenter', pre, { once: true }); b.addEventListener('focus', pre, { once: true });
+    return b;
+  }
+  W.mfcQuantSwitch = function (v) { set(v, 'user'); if (!v) { var s = D.getElementById('s2-root'); if (s) s.scrollIntoView({ block: 'start' }); } };
+  var tries = 0;
+  (function wait() {
+    if (!allowed()) { if (++tries < 160) setTimeout(wait, 250); return; }
+    var s2 = D.getElementById('s2-root'), mr = D.querySelector('.dash-hero .meta-row');
+    if (!s2 || !s2.firstChild) { if (++tries < 160) setTimeout(wait, 250); return; }
+    if (D.querySelector('.q-pill')) return;
+    if (member() && mr) mr.appendChild(pill());
+    else if (demo()) {
+      var bar = D.createElement('div'); bar.id = 'q-sbar'; bar.appendChild(pill());
+      var seen = false; try { seen = sessionStorage.getItem(HINT) === '1'; } catch (e) {}
+      if (!seen) { var h = D.createElement('span'); h.className = 'q-hint'; h.textContent = 'See what a fund manager sees'; bar.appendChild(h); }
+      var tabs = D.getElementById('smp-tabs'); if (tabs && !tabs.hidden) tabs.parentNode.insertBefore(bar, tabs.nextSibling); else s2.parentNode.insertBefore(bar, s2);
+    } else return;
+    var want = location.hash === '#quant'; if (!want && !demo()) { try { want = localStorage.getItem(KEY) === 'quant'; } catch (e) {} }
+    if (want) set(true);
+  })();
+})();</script>
 
 <!-- ═══ V27.6 · MOBILE DENSITY — PHONES ONLY (max-width:600px) ════════════════
      Mobile users reported too much scrolling. Every rule below is scoped to
@@ -8577,6 +8679,7 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <link rel="stylesheet" href="assets/mfc-insight.css?v=10">
 <link rel="stylesheet" href="assets/mfc-orders.css?v=2">
 <link rel="stylesheet" href="assets/mfc-simple.css?v=6">
+<link rel="stylesheet" href="assets/mfc-ret.css?v=1">
 <link rel="stylesheet" href="assets/mfc-plan.css?v=1">
 
 <!-- ============================================================================
@@ -10972,9 +11075,9 @@ button.dks-go{ border:0; cursor:pointer; font-family:inherit; }
     row.hidden = !show;
     if (show && !lsGet(HS_OFFERED)){ lsSet(HS_OFFERED, '1'); track('home_screen', 'offered'); }
   }
-  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; hsRefresh(); });
+  window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); deferred = e; window._mfcBip = e; hsRefresh(); });   // v1.2.0 — D11/S5 (mfc-ret.js)
   window.addEventListener('appinstalled', function(){
-    deferred = null; lsSet(HS_HIDE, 'installed'); hsRefresh();
+    deferred = null; window._mfcBip = null; lsSet(HS_HIDE, 'installed'); hsRefresh();
     try { showToast('Added — it opens straight to your dashboard'); } catch(e){}
   });
   function closeSheet(){

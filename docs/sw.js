@@ -982,7 +982,11 @@
 // mfc-simple.js "Septt"): mfc-dash.js's token, mfc-insight.js 20, mfc-simple.js 8, mfc-plan.js 2, mfc-deep.js 4, screener-data.js 156.
 // v1.1.0 device QA, second pass (mfc-v184): the precached index.html's plan bar keeps its spaces on touch screens.
 // v1.1.0 device QA, third pass (mfc-v186): mfc-simple.js?v=9, the dashboard's paper and holdings lines count from one base.
-const CACHE = 'mfc-v187';
+// v1.1.2 (mfc-v187): wider calculator ranges.
+// v1.2.0 (mfc-v188): the Quant view (mfc-quant.js/.css 1), member cards (mfc-ret.js/.css 1, mfc-simple.js 10),
+// My Account (mfc-account.js 1), the members' guide, Scanner "Your companies" (mfc-mine.js 1), member mode in
+// mfc-offer.js 4432 and mfc-track.js 19 behind mfc-chrome.js 4496 on every page.
+const CACHE = 'mfc-v188';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
