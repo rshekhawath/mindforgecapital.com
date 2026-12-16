@@ -914,8 +914,20 @@
 
   /* ── the view ──────────────────────────────────────────────────────────────────────────────────────── */
   var lens = 'today', root = null;
+  // v1.2.0 phone pass: tables of 4+ columns get each cell's header as data-l, so a phone shows them as labelled rows
+  function stackTables(r) {
+    [].forEach.call(r.querySelectorAll('table.q-t:not(.q-sheet):not(.q-ctab):not(.q-stack)'), function (tb) {
+      var hs = [].map.call(tb.querySelectorAll('thead th'), function (h) { return h.textContent.replace(/\s+/g, ' ').trim(); });
+      if (hs.length < 4) return;
+      [].forEach.call(tb.querySelectorAll('tbody tr, tfoot tr'), function (tr) {
+        [].forEach.call(tr.children, function (c, i) { if (i && hs[i] && !c.hasAttribute('data-l')) c.setAttribute('data-l', hs[i]); });
+      });
+      tb.classList.add('q-stack');
+    });
+  }
   function render(m) {
     root = D.getElementById('q-root'); if (!root) return;
+    if (!root._qStack && W.MutationObserver) { root._qStack = 1; var qT = 0; new MutationObserver(function () { clearTimeout(qT); qT = setTimeout(function () { stackTables(root); }, 30); }).observe(root, { childList: true, subtree: true }); }
     if (m.fail) { root.innerHTML = '<section class="q-card"><p class="q-p">' + esc(m.fail) + '</p></section>'; return; }
     if (!m.demo) m.realised = lots(m);
     var secs = m.b === 'ma' ? MA_SECS : SECS, s = S();

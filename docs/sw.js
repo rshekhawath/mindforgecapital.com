@@ -986,7 +986,9 @@
 // v1.2.0 (mfc-v188): the Quant view (mfc-quant.js/.css 1), member cards (mfc-ret.js/.css 1, mfc-simple.js 10),
 // My Account (mfc-account.js 1), the members' guide, Scanner "Your companies" (mfc-mine.js 1), member mode in
 // mfc-offer.js 4432 and mfc-track.js 19 behind mfc-chrome.js 4496 on every page.
-const CACHE = 'mfc-v188';
+// v1.2.0 phone pass (mfc-v189): mfc-quant.js/.css 2 (wide tables stack on phones, the tear sheet's × top-right), mfc-ret.css 2
+// (the month rail as a timeline, card × beside its title), mfc-ret.js 2; My Account's sections as cards.
+const CACHE = 'mfc-v189';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
