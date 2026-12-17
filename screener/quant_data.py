@@ -21,8 +21,7 @@ fetches each name's weekly adjusted closes from Yahoo once (about 15 minutes) in
 the daily build only reads that file. A name with no history there is replayed from its beta, and the page says so.
 
 IP: nothing here is a model factor. The characteristics are textbook ones on public data, and where a model input
-uses a window (the 252-day volatility, the 6-month and 12-1 month returns, the 20/60-day volume ratio, the 63-day
-slope) the statistic here uses a different standard window (120 sessions; the 12-month total return).
+uses a window, the statistic here uses a different standard one (checked against IP/).
 
     python3 screener/quant_data.py            # build and write
     python3 screener/quant_data.py --dry      # build, print a summary, write nothing
@@ -615,3 +614,11 @@ def main():
 
 if __name__ == '__main__':
     main()
+    # v1.3.0 — Quant view 2's whole-market files (qx-extra, events, rm, macro) are built from what main() just wrote, so
+    # the daily refresh that runs this script runs that one too. A failure there never fails this script.
+    if '--no-extra' not in sys.argv:
+        try:
+            import subprocess
+            subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'quant_extra.py')], check=False, timeout=1800)
+        except Exception as e:
+            log('quant_extra skipped:', e)

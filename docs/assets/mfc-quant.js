@@ -50,6 +50,7 @@
     es: 'The average of the days worse than the VaR: what a bad day looks like when it comes.',
     mdd: 'The biggest fall from a high to a later low in the window.',
     bets: 'Stocks that move together count as one bet. This counts how many separate bets your stocks really make.',
+    spec: 'The share of the portfolio’s daily swings that comes from the companies themselves, not the market or styles. “Rests on about N names” counts how many holdings that part really depends on.',
     exit: 'Days to sell the whole position without being more than 20% of each day’s trading.',
     active: 'How different the holdings are from the index’s: 0% is the index, 100% is nothing in common.',
     sharpe: 'Return above the T-bill rate per unit of volatility, a year.',
@@ -93,6 +94,7 @@
     if (!cache[u]) cache[u] = fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     return cache[u];
   }
+  function fname(t) { return String(t).replace(/[^A-Za-z0-9._-]/g, '_'); }   // v1.3.0: the safe name qx/, co/ and fin/ use (M&M -> M_M)
   function tip(k, label) { return '<button type="button" class="q-i" data-tip="' + k + '" aria-label="What is ' + esc(label || k) + '?" aria-expanded="false">?</button>'; }
 
   /* ── statistics ────────────────────────────────────────────────────────────────────────────────────── */
@@ -104,6 +106,16 @@
     a.forEach(function (x) { if (!ok(x)) return; var d = x - m; n++; m2 += d * d; m3 += d * d * d; m4 += d * d * d * d; });
     m2 /= n; m3 /= n; m4 /= n;
     return { skew: m3 / Math.pow(m2, 1.5), kurt: m4 / (m2 * m2) - 3 };
+  }
+  function pairCorr(a, b) {                 // correlation over the days both have a real close
+    if (!a || !b) return NaN; var x = [], y = []; for (var i = 0; i < a.length; i++) if (ok(a[i]) && ok(b[i])) { x.push(a[i]); y.push(b[i]); }
+    return x.length > 30 ? corr(x, y) : NaN;
+  }
+  function wmed(pairs) {                    // weighted median and quartiles of [value, weight]
+    var p = pairs.filter(function (q) { return ok(q[0]) && q[1] > 0; }).sort(function (a, z) { return a[0] - z[0]; }), tw = p.reduce(function (a, q) { return a + q[1]; }, 0);
+    if (!p.length) return { v: NaN, lo: NaN, hi: NaN };
+    function at(f) { var c = 0; for (var i = 0; i < p.length; i++) { c += p[i][1]; if (c >= f * tw) return p[i][0]; } return p[p.length - 1][0]; }
+    return { v: at(0.5), lo: at(0.25), hi: at(0.75) };
   }
   function covar(a, b) { var ma = mean(a), mb = mean(b), s = 0, n = 0; for (var i = 0; i < a.length; i++) if (ok(a[i]) && ok(b[i])) { s += (a[i] - ma) * (b[i] - mb); n++; } return n > 1 ? s / (n - 1) : NaN; }
   function corr(a, b) { return covar(a, b) / (sd(a) * sd(b)); }
@@ -221,19 +233,20 @@
     });
     return { list: out, src: src, demo: demo };
   }
-  var M = null, busy = null;
+  var M = null, busy = null, lastFetch = null;
   function build() {
     if (busy) return busy;
     var s = S(), b = bookOf(), hn = holdingsNow();
     var urls = { base: '/screener/quant-base.json', sig: '/screener/signals.json', beta: '/screener/beta.json', mkt: '/screener/market.json',
                  fii: '/fii-dii/fii-dii.json', ba: '/screener/bench-attr.json', btm: '/screener/backtest-months.json' };
     var keys = Object.keys(urls);
-    busy = Promise.all(keys.map(function (k) { return J(urls[k]); }).concat(hn.list.map(function (h) { return J('/screener/qx/' + encodeURIComponent(h.t) + '.json'); }))
-      .concat(hn.list.map(function (h) { return b === 'ma' ? Promise.resolve(null) : J('/screener/co/' + encodeURIComponent(h.t) + '.json'); })))
+    busy = Promise.all(keys.map(function (k) { return J(urls[k]); }).concat(hn.list.map(function (h) { return J('/screener/qx/' + fname(h.t) + '.json'); }))
+      .concat(hn.list.map(function (h) { return b === 'ma' ? Promise.resolve(null) : J('/screener/co/' + fname(h.t) + '.json'); })))
       .then(function (all) {
         var d = {}; keys.forEach(function (k, i) { d[k] = all[i]; });
         var n = hn.list.length, qx = all.slice(keys.length, keys.length + n), co = all.slice(keys.length + n);
         M = compute(b, hn, d, qx, co);
+        lastFetch = { b: b, d: d, qx: qx, co: co, hn: hn };
         busy = null;
         return M;
       });
@@ -252,6 +265,7 @@
       var q = qx[i] || null, c = q && q.c ? q.c : null, last = null;
       if (c) for (var k = c.length - 1; k >= 0; k--) if (ok(c[k])) { last = c[k]; break; }
       var live = s.demo() ? 0 : (h.y ? s.live(h.y) : 0), px = live || last || h.px || h.p;
+      if (live) m.liveN = (m.liveN || 0) + 1; else if (h.y && !s.demo()) m.waitN = (m.waitN || 0) + 1;
       var x = { t: h.t, n: h.n, ind: h.ind, q: h.q, p: h.p, px: px, last: last, val: h.q * px, c: c, s: q && q.s, f: q && q.f, co: co[i] || null, listPx: h.listPx };
       x.r = c && c.length === N ? rets(c) : null;
       x.have = x.r ? x.r.filter(ok).length : 0;
@@ -294,14 +308,19 @@
     // VaR and ES
     var mu = mean(rp), sg1 = sd(rp), sk = m.skew, ku = m.kurt;
     function cf(z) { return z + (z * z - 1) * sk / 6 + (z * z * z - 3 * z) * ku / 24 - (2 * z * z * z - 5 * z) * sk * sk / 36; }
-    var mo21 = mo, mu21 = mean(mo21), sd21 = sd(mo21);
+    /* v1.3.0 F1: today's names were chosen after the year they are replayed over, and rose in it, so the replay's
+       average return is hindsight. Every risk figure here takes that drift out: history VaR and shortfall on the
+       de-meaned returns, the normal and Cornish-Fisher figures at zero drift, the month on de-meaned 21-session runs. */
+    var rd = rp.map(function (r) { return r - mu; }), mo21 = [];
+    for (t = 0; t + 21 <= T; t++) mo21.push(compound(rd, t, t + 21));
+    m.drift = mu * 252;
     m.vars = [[0.95, -1.6449], [0.99, -2.3263]].map(function (p) {
-      var hd = -quant(rp, 1 - p[0]), hm = -quant(mo21, 1 - p[0]);
-      var es = -mean(rp.filter(function (r) { return r <= -hd; }));
-      return { p: p[0], hist: hd, norm: -(mu + p[1] * sg1), cf: -(mu + cf(p[1]) * sg1), histM: hm, normM: -(mu21 + p[1] * sd21), es: es };
+      var hd = -quant(rd, 1 - p[0]), hm = -quant(mo21, 1 - p[0]);
+      var es = -mean(rd.filter(function (r) { return r <= -hd; }));
+      return { p: p[0], hist: hd, norm: -(p[1] * sg1), cf: -(cf(p[1]) * sg1), histM: hm, normM: -(p[1] * sg1 * Math.sqrt(21)), es: es };
     });
     m.var95 = m.vars[0].hist;
-    m.breaches = rp.filter(function (r) { return r < -m.var95; }).length;
+    m.breaches = rd.filter(function (r) { return r < -m.var95; }).length;
     // market sensitivity
     var up = [], upb = [], dw = [], dwb = [];
     rp.forEach(function (r, i) { if (!ok(rb[i])) return; if (rb[i] > 0) { up.push(r); upb.push(rb[i]); } else if (rb[i] < 0) { dw.push(r); dwb.push(rb[i]); } });
@@ -329,9 +348,16 @@
       var rest = m.X.map(function (r, t2) { var s2 = 0, ws = 0; r.forEach(function (v, k) { if (k !== i2) { s2 += w[k] * v; ws += w[k]; } }); return ws ? s2 / ws : 0; });
       x.rhoRest = corr(m.X.map(function (r) { return r[i2]; }), rest);
     });
-    m.cl = cluster(m.R);
-    // market vs stock-specific
+    // v1.3.0 F4: the heat map and the "most alike" lists show the sample correlations (pairwise, real closes only);
+    // the shrunk matrix stays for the risk sums
+    m.Rs = m.names.map(function (a) { return m.names.map(function (z) { return a === z ? 1 : pairCorr(a.r, z.r); }); });
+    m.sig = 2 / Math.sqrt(T);
+    m.cl = cluster(m.Rs.map(function (row) { return row.map(function (v) { return ok(v) ? v : 0; }); }));
+    m.pc1 = Math.max.apply(null, pk) / (pks || 1);
+    // market vs stock-specific (v1.3.0 F3: replaces the participation-ratio "bets" headline)
     m.mktShare = m.r2; m.spec = 1 - m.r2;
+    var sv0 = m.names.map(function (x) { var rb2 = ok(x.rhoB) ? x.rhoB * x.rhoB : 0; return x.w * x.w * x.vol * x.vol * (1 - rb2); }), svT = sv0.reduce(function (a, v) { return a + v; }, 0);
+    m.specN = svT > 0 ? Math.exp(-sv0.reduce(function (a, v) { var q = v / svT; return a + (q > 0 ? q * Math.log(q) : 0); }, 0)) : NaN;
     // active share against the benchmark's constituents
     var cons = base.cons && base.cons[b];
     if (cons && b !== 'ma') {
@@ -399,11 +425,22 @@
       var s2 = 0, ws = 0, c2 = 0; m.names.forEach(function (x) { var v = x.co && x.co[key]; if (!ok(v)) return; c2++; if (inv) { if (v > 0) { s2 += x.w / v; ws += x.w; } else ws += x.w; } else { s2 += x.w * v; ws += x.w; } });
       if (ws < 0.4) return { v: NaN, n: c2 }; return { v: inv ? (s2 > 0 ? ws / s2 : NaN) : s2 / ws, n: c2 };
     }
+    /* v1.3.0 F2: an arithmetic average lets one company with near-zero equity (ROE 1,000%+) or a tiny base (growth
+       1,000%+) carry the book. ROE is now look-through (P/B over P/E, both harmonic); earnings growth is the book's
+       earnings per rupee held against a year ago; the other ratios are weighted medians. */
+    function wm(key) { var c2 = 0, pr = m.names.map(function (x) { var v = x.co && x.co[key]; if (ok(v)) c2++; return [v, x.w]; }), q = wmed(pr); return { v: c2 ? q.v : NaN, n: c2, lo: q.lo, hi: q.hi, med: 1 }; }
     m.fund = {
       pe: hmean('pe_ratio', 1), pef: hmean('pe_forward', 1), pb: hmean('pb_ratio', 1), eveb: hmean('ev_ebitda', 1), ey: hmean('earnings_yield'), fcf: hmean('fcf_yield'),
-      dy: hmean('dividend_yield'), peg: hmean('peg_ratio'), roe: hmean('roe'), roce: hmean('roce'), nm: hmean('net_margin'), de: hmean('debt_to_equity'), ic: hmean('interest_coverage'),
-      rg: hmean('revenue_growth'), eg: hmean('earnings_growth')
+      dy: hmean('dividend_yield'), peg: wm('peg_ratio'), roce: wm('roce'), nm: wm('net_margin'), de: wm('debt_to_equity'), ic: wm('interest_coverage'),
+      rg: wm('revenue_growth'), egm: wm('earnings_growth')
     };
+    m.fund.roe = { v: ok(m.fund.pb.v) && ok(m.fund.pe.v) && m.fund.pe.v > 0 ? m.fund.pb.v / m.fund.pe.v * 100 : NaN, n: Math.min(m.fund.pb.n, m.fund.pe.n), look: 1 };
+    (function () {                              // aggregate earnings growth: Σ w·EY now over Σ w·EY a year ago
+      var now = 0, then = 0, c2 = 0;
+      m.names.forEach(function (x) { var co = x.co || {}, ey = ok(co.earnings_yield) ? co.earnings_yield : (co.pe_ratio > 0 ? 100 / co.pe_ratio : NaN), g = co.earnings_growth;
+        if (!(ey > 0) || !ok(g)) return; g = Math.max(-90, Math.min(300, g)); now += x.w * ey; then += x.w * ey / (1 + g / 100); c2++; });
+      m.fund.eg = { v: then > 0 ? (now / then - 1) * 100 : NaN, n: c2, agg: 1 };
+    })();
     if (d.sig && d.sig.rows) {
       var uni = { pe: [], pb: [], roe: [] }; Object.keys(SIG).forEach(function (k) { var g = SIG[k]; if (ok(g[ix('pe')]) && g[ix('pe')] > 0) uni.pe.push(g[ix('pe')]); if (ok(g[ix('pb')]) && g[ix('pb')] > 0) uni.pb.push(g[ix('pb')]); if (ok(g[ix('roe')])) uni.roe.push(g[ix('roe')]); });
       m.uni = { pe: quant(uni.pe, 0.5), pb: quant(uni.pb, 0.5), roe: quant(uni.roe, 0.5) };
@@ -491,7 +528,7 @@
     var amt = m.amount || m.value, v = m.vars[0];
     var T = [['Volatility', pc(m.vol), 'Index ' + pc(m.bvol), 'vol'], ['Beta', f1(m.beta, 2), 'to the ' + shortB(m), 'beta'], ['Tracking error', pc(m.te), 'a year', 'te'],
              ['How much is the market', pc(m.r2, 0), 'R²', 'r2'], ['1-day VaR (95%)', inr(v.hist * amt), pc(v.hist) + ' of ' + lakh(amt), 'var'], ['Max drawdown', pc(m.mdd), 'Index ' + pc(m.bmdd), 'mdd'],
-             ['Independent bets', f1(m.pr, 1), 'of ' + m.names.length + ' ' + (m.b === 'ma' ? 'funds' : 'stocks'), 'bets'], ['Days to exit', exitTile(m), 'at 20% of daily volume', 'exit']];
+             ['Stock-specific risk', pc(m.split ? m.split.spec : m.spec, 0), 'market and styles ' + pc(m.split ? 1 - m.split.spec : m.r2, 0) + (ok(m.specN) ? ' · rests on about ' + f1(m.specN, 1) + ' names' : ''), 'spec'], ['Days to exit', exitTile(m), 'at 20% of daily volume', 'exit']];
     return '<div class="q-tiles">' + T.map(function (t) { return '<div class="q-tile"><div class="q-tk">' + t[0] + ' ' + tip(t[3], t[0]) + '</div><div class="q-tv" data-cnt>' + t[1] + '</div><div class="q-ts">' + esc(t[2]) + '</div></div>'; }).join('') + '</div>';
   }
   function exitTile(m) { var mx = 0, any = false; m.names.forEach(function (x) { if (ok(x.exit20)) { any = true; mx = Math.max(mx, x.exit20); } }); return any ? (mx < 0.1 ? 'under 0.1' : f1(mx, mx < 10 ? 1 : 0)) : '—'; }
@@ -502,6 +539,7 @@
   function q1(m) {
     var amt = m.amount || m.value;
     return card('q-risk', 'Risk at a glance', tiles(m) +
+      '<p class="q-note q-replay">Today’s names, replayed over the past year (' + spc(m.ret, 0) + ' against the index’s ' + spc(m.bret, 0) + '): chosen after that year, so it is a picture of how they move, not of what they will make. Every risk figure here takes that year’s own drift out.</p>' +
       (m.short ? '<p class="q-note">' + m.short + ' name' + (m.short === 1 ? ' has' : 's have') + ' less than a year of closes; on the missing days they move with the index.</p>' : '') + q2(m),
       { stamp: stamp(m), reading: 'Moves about <b>' + f1(m.beta, 2) + '×</b> the ' + esc(shortB(m)) + '. On a bad day (1 in 20) it has lost about <b>' + pc(m.vars[0].hist) + '</b>: ' + inr(m.vars[0].hist * amt) + ' on ' + lakh(amt) + '.' });
   }
@@ -520,10 +558,11 @@
       '<div class="q-sub"><h3>Drawdowns ' + tip('mdd', 'drawdown') + '</h3>' + spark(U, 600, 80, { fill: 1, hi: 0, cls: 'q-line q-neg', label: 'The portfolio below its previous high, each session of the year' }) +
       (dd ? '<div class="q-tw"><table class="q-t"><thead><tr><th>Peak</th><th>Low</th><th>Back</th><th class="q-n">Depth</th><th class="q-n">Sessions</th></tr></thead><tbody>' + dd + '</tbody></table></div>' : '') + '</div>' +
       '<div class="q-sub"><h3>Value at risk and expected shortfall ' + tip('var', 'VaR') + '</h3><div class="q-tw"><table class="q-t"><thead><tr><th>Level</th><th class="q-n">1 day, history</th><th class="q-n">Normal</th><th class="q-n">Cornish–Fisher</th><th class="q-n">1 month</th><th class="q-n">Shortfall ' + tip('es', 'expected shortfall') + '</th></tr></thead><tbody>' + vr + '</tbody></table></div>' +
+      '<p class="q-note">De-meaned: the replay’s own drift (' + spc(m.drift, 0) + ' a year) is taken out, so a hindsight gain cannot shrink the loss.</p>' +
       '<p class="q-note"><b>' + m.breaches + '</b> day' + (m.breaches === 1 ? '' : 's') + ' in the window were worse than the 95% VaR, against about ' + Math.round((m.ses.length - 1) * 0.05) + ' expected.</p></div>' +
       '<div class="q-sub"><h3>Market sensitivity</h3><ul class="q-facts"><li>Beta, daily over the year <b>' + f1(m.beta, 2) + '</b>' + (ok(m.beta60) ? ' · 60-month <b>' + f1(m.beta60, 2) + '</b>' : '') + '</li>' +
-      '<li>Up-market beta <b>' + f1(m.upBeta, 2) + '</b> · down-market <b>' + f1(m.dnBeta, 2) + '</b></li><li>Upside capture <b>' + pc(m.upCap, 0) + '</b> · downside capture <b>' + pc(m.dnCap, 0) + '</b> ' + tip('capture', 'capture') + '</li>' +
-      '<li>Sharpe <b>' + f1(m.sharpe, 2) + '</b> ' + tip('sharpe', 'Sharpe') + ' · Sortino <b>' + f1(m.sortino, 2) + '</b> ' + tip('sortino', 'Sortino') + ' · Calmar <b>' + f1(m.calmar, 2) + '</b> ' + tip('calmar', 'Calmar') + '</li>' +
+      '<li>Up-market beta <b>' + f1(m.upBeta, 2) + '</b> · down-market <b>' + f1(m.dnBeta, 2) + '</b></li>' +
+      '<li>Return ratios (Sharpe, Sortino, Calmar, capture) are in <b>Since you started</b>, on your real path, and in <b>The strategy</b>, on the backtest: on this replay they would only measure hindsight.</li>' +
       (ok(m.active) ? '<li>Active share <b>' + pc(m.active, 0) + '</b> ' + tip('active', 'active share') + '</li>' : '') + '</ul>' +
       '<p class="q-note">Rolling 60-session beta</p>' + spark(m.roll, 600, 60, { label: 'Beta over rolling 60-session windows' }) + '</div>' +
       '<div class="q-sub"><h3>Who carries the risk ' + tip('rshare', 'risk share') + '</h3><div class="q-two"><ul class="q-bars">' +
@@ -571,13 +610,15 @@
     Risk: [['b60', 'Beta (60 m)', 'f2'], ['v120', 'Volatility (120 s)', 'pc'], ['mdd', 'Max drawdown', 'pc'], ['rhoRest', 'Corr. to the rest', 'f2'], ['rs', 'Risk share', 'pc'], ['fh6', 'From 6-month high', 'spc']],
     Trend: [['r1', '1 month', 'spc'], ['r3', '3 months', 'spc'], ['r12', '12 months', 'spc'], ['v50', 'vs 50-day avg', 'spc'], ['v100', 'vs 100-day avg', 'spc'], ['r3b', '3 m vs index', 'spc']],
     Valuation: [['pe_ratio', 'P/E', 'f1'], ['pe_forward', 'Forward P/E', 'f1'], ['pb_ratio', 'P/B', 'f2'], ['ev_ebitda', 'EV/EBITDA', 'f1'], ['fcf_yield', 'FCF yield', 'pp'], ['earnings_yield', 'Earnings yield', 'pp'], ['peg_ratio', 'PEG', 'f2']],
-    Quality: [['roe', 'ROE', 'pp'], ['roce', 'ROCE', 'pp'], ['net_margin', 'Net margin', 'pp'], ['debt_to_equity', 'D/E', 'f2'], ['interest_coverage', 'Interest cover', 'f1'], ['cash_conv_cycle', 'Cash cycle (days)', 'f0']],
+    Quality: [['roe', 'ROE', 'pp'], ['roce', 'ROCE', 'pp'], ['net_margin', 'Net margin', 'pp'], ['debt_to_equity', 'Debt to equity', 'pp'], ['interest_coverage', 'Interest cover', 'f1'], ['cash_conv_cycle', 'Cash cycle (days)', 'f0']],
     Growth: [['revenue_growth', 'Revenue growth', 'pp'], ['earnings_growth', 'Earnings growth', 'pp'], ['earnings_q_growth', 'Last quarter', 'pp']],
     Ownership: [['promoter_holding', 'Promoters', 'pp'], ['institutional_holding', 'Institutions', 'pp'], ['float_pct', 'Free float', 'pp']],
     Liquidity: [['adv', 'Daily traded (₹ cr)', 'f1'], ['posAdv', '% of a day', 'pc2'], ['exit20', 'Days to exit', 'f1'], ['impact', 'Impact (est.)', 'pc2'], ['series', 'Series', 'txt'], ['size', 'Size', 'txt']],
     Scores: [['_overall', 'Integrity Score', 'f0'], ['_q', 'Quality', 'f0'], ['_v', 'Value', 'f0'], ['_g', 'Growth', 'f0'], ['_m', 'Momentum', 'f0'], ['_e', 'Efficiency', 'f0'], ['peerPct', 'ROE in its industry', 'pctile']],
     Analysts: [['tlo', 'Target low', 'px'], ['tmean', 'Mean target', 'px'], ['thi', 'Target high', 'px'], ['tdist', 'To the mean', 'spc'], ['tn', 'Analysts', 'int']],
-    Tax: [['held', 'Days held', 'int'], ['term', 'Term', 'txt'], ['toLt', 'Days to long-term', 'int'], ['taxNow', 'Tax if sold today', 'inr']]
+    Tax: [['held', 'Days held', 'int'], ['term', 'Term', 'txt'], ['toLt', 'Days to long-term', 'int'], ['taxNow', 'Tax if sold today', 'inr']],
+    // v1.3.0 — filled by assets/mfc-quant2.js from qx-extra.json and events.json
+    Monitor: [['_flag', 'Flags', 'txt'], ['_next', 'Next event', 'txt'], ['_dlv', 'Delivery (20 days)', 'pp'], ['_plp', 'Promoter shares pledged', 'pp'], ['_promq', 'Promoters, a quarter', 'txt']]
   };
   var MA_PRESETS = { Position: [['cls', 'Class', 'txt'], ['w', 'Weight', 'pc'], ['val', 'Value', 'inr'], ['q', 'Units', 'int'], ['rs', 'Risk share', 'pc'], ['v120', 'Volatility', 'pc'], ['r12', '12 months', 'spc'], ['mdd', 'Max drawdown', 'pc']] };
   var sheet = { preset: 'Position', sort: 'w', dir: -1, q: '' };
@@ -653,19 +694,19 @@
       '<p class="q-note"><a href="/screener/company.html?symbol=' + encodeURIComponent(x.t) + '" target="_blank" rel="noopener">Open in the Scanner →</a> · Business facts and prices only; nothing about why a name is on the list.</p></div>';
   }
   function q6(m) {
-    var n = m.names.length, o = m.cl.order, R = m.R, pairs = [];
-    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) pairs.push([i, j, R[i][j]]);
+    var n = m.names.length, o = m.cl.order, R = m.Rs, pairs = [];
+    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) if (ok(R[i][j])) pairs.push([i, j, R[i][j]]);
     pairs.sort(function (a, z) { return z[2] - a[2]; });
     var P = function (p) { return '<li>' + esc(m.names[p[0]].n) + ' · ' + esc(m.names[p[1]].n) + ' <b>' + f1(p[2], 2) + '</b></li>'; };
     var top5w = m.names.slice(0, 5).reduce(function (a, x) { return a + x.w; }, 0);
     var tbl = '<div class="s2-sr"><table class="q-t q-ctab"><caption>Correlations, clustered order</caption><thead><tr><th></th>' + o.map(function (i2) { return '<th scope="col">' + esc(m.names[i2].t) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-      o.map(function (i2) { return '<tr><th scope="row">' + esc(m.names[i2].t) + '</th>' + o.map(function (j2) { return '<td>' + R[i2][j2].toFixed(2) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+      o.map(function (i2) { return '<tr><th scope="row">' + esc(m.names[i2].t) + '</th>' + o.map(function (j2) { return '<td>' + (ok(R[i2][j2]) ? R[i2][j2].toFixed(2) : '—') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>';
     return card('q-corr', 'Correlation', '<div class="q-heat"><canvas id="q-heat" width="10" height="10" aria-hidden="true"></canvas>' + tbl + '</div>' +
-      '<p class="q-note">Ordered so names that move together sit together (average linkage on 1 − correlation). Darker blue: move together; orange: move apart.</p>' +
+      '<p class="q-note">Each pair’s own correlation over the days both traded, ordered so names that move together sit together (average linkage on 1 − correlation). Darker blue: move together; orange: move apart; grey: within ±' + f1(m.sig, 2) + ', too small to tell from noise. The risk sums use the same matrix shrunk ' + Math.round(m.shrink * 100) + '% toward one correlation.' + (m.short ? ' Names marked * have less than a year of closes.' : '') + '</p>' +
       '<div class="q-two"><div><h3>Most alike</h3><ul class="q-facts">' + pairs.slice(0, 5).map(P).join('') + '</ul></div><div><h3>Most different: the diversifiers</h3><ul class="q-facts">' + pairs.slice(-5).reverse().map(P).join('') + '</ul></div></div>' +
-      '<ul class="q-facts"><li>Average pairwise correlation <b>' + f1(m.avgCorr, 2) + '</b></li><li>Independent bets <b>' + f1(m.pr, 1) + '</b> of ' + n + ' ' + tip('bets', 'independent bets') + ' · on the principal components (Meucci) <b>' + f1(m.enb, 1) + '</b></li>' +
+      '<ul class="q-facts"><li>Average pairwise correlation <b>' + f1(m.avgCorr, 2) + '</b></li><li>On the principal components (Meucci) <b>' + f1(m.enb, 1) + '</b>: the first component, the market, carries <b>' + pc(m.pc1, 0) + '</b> of this book’s variance</li>' +
       '<li>Diversification ratio <b>' + f1(m.dr, 2) + '</b> · effective number by weight <b>' + f1(m.effN, 1) + '</b></li><li>Top 5 weight <b>' + pc(top5w, 0) + '</b></li></ul>',
-      { stamp: (m.ses.length - 1) + ' sessions · covariance shrunk ' + Math.round(m.shrink * 100) + '% toward constant correlation', reading: 'Your ' + n + ' ' + (m.b === 'ma' ? 'funds' : 'stocks') + ' behave like about <b>' + f1(m.pr, 1) + '</b> independent bets.' });
+      { stamp: (m.ses.length - 1) + ' sessions · raw correlations', reading: 'Average correlation <b>' + f1(m.avgCorr, 2) + '</b>; the market component carries <b>' + pc(m.pc1, 0) + '</b> of the variance, so the rest is spread thin.' });
   }
   function drawHeat(m) {
     var cv = D.getElementById('q-heat'); if (!cv) return;
@@ -675,11 +716,11 @@
     var dark = D.documentElement.getAttribute('data-theme') === 'dark', ink = dark ? '#cbd5e1' : '#334155';
     g.font = '10px system-ui, sans-serif'; g.fillStyle = ink; g.textBaseline = 'middle';
     o.forEach(function (i, a) {
-      g.save(); g.fillStyle = ink; g.textAlign = 'right'; g.fillText(m.names[i].t.slice(0, 11), lab - 4, lab + a * cell2 + cell2 / 2); g.restore();
+      g.save(); g.fillStyle = ink; g.textAlign = 'right'; g.fillText(m.names[i].t.slice(0, 11) + (m.names[i].shortHist ? '*' : ''), lab - 4, lab + a * cell2 + cell2 / 2); g.restore();
       g.save(); g.fillStyle = ink; g.translate(lab + a * cell2 + cell2 / 2, lab - 4); g.rotate(-Math.PI / 2); g.textAlign = 'left'; g.fillText(m.names[i].t.slice(0, 11), 0, 0); g.restore();
       o.forEach(function (j, b) {
-        var r = m.R[i][j], t = Math.min(1, Math.abs(r));
-        g.fillStyle = r >= 0 ? 'rgba(26,80,216,' + (0.08 + 0.85 * t) + ')' : 'rgba(217,119,6,' + (0.15 + 0.8 * t) + ')';
+        var r = m.Rs[i][j], t = Math.min(1, Math.abs(r));
+        g.fillStyle = !ok(r) || (i !== j && Math.abs(r) < m.sig) ? (dark ? 'rgba(148,163,184,.18)' : 'rgba(100,116,139,.12)') : r >= 0 ? 'rgba(26,80,216,' + (0.08 + 0.85 * t) + ')' : 'rgba(217,119,6,' + (0.15 + 0.8 * t) + ')';
         g.fillRect(lab + b * cell2, lab + a * cell2, cell2 - 1, cell2 - 1);
       });
     });
@@ -736,14 +777,15 @@
     return card('q-fund', 'Fundamentals', '<div class="q-tw"><table class="q-t"><thead><tr><th>Measure</th><th class="q-n">Yours</th><th class="q-n">Index</th><th class="q-n">Market median</th><th class="q-n">Coverage</th></tr></thead><tbody>' +
       row('P/E ' + tip('pe', 'P/E'), F.pe, 'pe', B.pe, U.pe, 'f1') + row('Forward P/E', F.pef, '', NaN, NaN, 'f1') + row('P/B', F.pb, 'pb', B.pb, U.pb, 'f2') + row('EV/EBITDA', F.eveb, '', NaN, NaN, 'f1') +
       row('Earnings yield', F.ey, '', NaN, NaN, 'pp') + row('FCF yield', F.fcf, '', NaN, NaN, 'pp') + row('Dividend yield', F.dy, '', NaN, NaN, 'pp') + row('PEG', F.peg, '', NaN, NaN, 'f2') +
-      row('ROE', F.roe, 'roe', B.roe, U.roe, 'pp') + row('ROCE', F.roce, '', NaN, NaN, 'pp') + row('Net margin', F.nm, '', NaN, NaN, 'pp') + row('Debt to equity', F.de, '', NaN, NaN, 'f2') +
-      row('Interest cover', F.ic, '', NaN, NaN, 'f1') + row('Revenue growth', F.rg, '', NaN, NaN, 'pp') + row('Earnings growth', F.eg, '', NaN, NaN, 'pp') + '</tbody></table></div>' + sc +
+      row('ROE, look-through (P/B ÷ P/E)', F.roe, 'roe', B.roe, U.roe, 'pp') + row('ROCE <small>median</small>', F.roce, '', NaN, NaN, 'pp') + row('Net margin <small>median</small>', F.nm, '', NaN, NaN, 'pp') + row('Debt to equity <small>median</small>', F.de, '', NaN, NaN, 'pp') +
+      row('Interest cover <small>median</small>', F.ic, '', NaN, NaN, 'f1') + row('Revenue growth <small>median</small>', F.rg, '', NaN, NaN, 'pp') + row('Earnings growth <small>the book’s</small>', F.eg, '', NaN, NaN, 'pp') + '</tbody></table></div>' +
+      '<p class="q-note">Earnings growth is the book’s earnings per rupee held against a year ago (each company’s growth capped at −90% and +300%). The median holding grew earnings <b>' + fmt(F.egm.v, 'pp') + '</b> (middle half ' + fmt(F.egm.lo, 'pp') + ' to ' + fmt(F.egm.hi, 'pp') + '). Medians are weighted by holding, so one company with near-zero equity or a tiny base cannot carry the book.</p>' + sc +
       '<div class="q-sub" id="q-flags"><h3>Red flags</h3><p class="q-note">Reading four years of filings…</p></div>',
-      { stamp: 'Latest filings · ratios combined by weight (P/E and P/B harmonically)' });
+      { stamp: 'Latest filings · P/E and P/B harmonic · ROE look-through · the rest weighted medians' });
   }
   function flags(m) {
     var box = D.getElementById('q-flags'); if (!box || m.b === 'ma') return;
-    Promise.all(m.names.map(function (x) { return J('/screener/fin/' + encodeURIComponent(x.t) + '.json'); })).then(function (fins) {
+    Promise.all(m.names.map(function (x) { return J('/screener/fin/' + fname(x.t) + '.json'); })).then(function (fins) {
       var F = [['Negative free cash flow in 3 of 4 years', []], ['Cash from operations below profit two years running', []], ['Interest cover under 2', []], ['Debt over twice equity (not banks or NBFCs)', []], ['Shares up more than 5% a year', []], ['Promoters under 30%', []]], cov = 0;
       m.names.forEach(function (x, i) {
         var an = fins[i] && fins[i].analyst;
@@ -796,7 +838,8 @@
       (br.hist && br.hist.length ? '<p class="q-note">Breadth, above the 200-day average</p>' + spark(br.hist.map(function (h) { return Array.isArray(h) ? h[1] : h; }), 600, 50, { label: 'Share of stocks above their 200-day average over time' }) : '') +
       '<div class="q-sub"><h3>Industries since the rebalance</h3><div class="q-heatg">' + heat.map(function (h) { var v = h[1].cyc, t = Math.min(1, Math.abs(v) / 6); return '<div class="q-hc" style="background:' + (v >= 0 ? 'rgba(11,107,53,' : 'rgba(180,35,24,') + (0.1 + t * 0.55).toFixed(2) + ')"><span>' + esc(h[0]) + '</span><b>' + spc(v / 100) + '</b><small>a month ' + spc(h[1].m1 / 100) + '</small></div>'; }).join('') + '</div></div>' +
       (ok(B.pe) ? '<p class="q-note">The ' + esc(shortB(m)) + ': P/E ' + f1(B.pe, 1) + ' · P/B ' + f1(B.pb, 2) + ' · ROE ' + f1(B.roe, 1) + '%' + (B.mixed ? ' (Nifty 100 and Midcap 150, averaged)' : '') + '</p>' : ''),
-      { stamp: 'Official closes to ' + day(k.as_of, 1) + ' · each figure carries its own date', reading: big && rk >= 0 ? 'Your largest industry, <b>' + esc(big) + '</b>, is the ' + ord(rk + 1) + '-best of ' + heat.length + ' since the rebalance.' : '' });
+      { stamp: (function () { var ix = k.indices || {}, ds = Object.keys(ix).map(function (z) { return ix[z] && ix[z].as_of; }).filter(Boolean).sort(), o2 = ds[0];
+          return o2 && o2 < k.as_of ? 'Index closes to ' + day(o2, 1) + ' · breadth and flows to ' + day(k.as_of, 1) : 'Official closes to ' + day(k.as_of, 1) + ' · each figure carries its own date'; })(), reading: big && rk >= 0 ? 'Your largest industry, <b>' + esc(big) + '</b>, is the ' + ord(rk + 1) + '-best of ' + heat.length + ' since the rebalance.' : '' });
   }
   function q11(m) {
     if (m.b === 'ma' && m.demo) return '';
@@ -816,7 +859,22 @@
       '<li>Implementation shortfall ' + tip('shortfall', 'shortfall') + ': ' + (nF ? '<b class="' + sg(sf) + '">' + spc(base2 ? sf / base2 : NaN, 2) + '</b> (' + inr(sf) + ') over ' + nF + ' recorded fill' + (nF === 1 ? '' : 's') : 'shows once you record what went through') + '</li></ul>',
       { stamp: 'This month’s list against ' + (held ? 'your holdings' : 'an empty book') });
   }
-  function lots(m) {                         // FIFO lots from the ledger; holdings it can't explain become one lot, date unknown
+  /* v1.3.0 F7: the ledger began with v1.2.0 (16 Dec 2026), so older holdings had no date. The page knows when this
+     list was placed (the "Rebalance done" tick) and the previous set (mfc_book_hist_v1 keeps the current and the
+     previous one): a name new in this list was bought on its placed date; a name also in the previous set is dated at
+     that list's day and marked "or earlier". */
+  function runDay(k) { var a = /^(\d{4})(\d{2})(\d{2})/.exec(String(k || '')), b2 = /^d(\d{4}-\d{2}-\d{2})/.exec(String(k || '')); return a ? a[1] + '-' + a[2] + '-' + a[3] : b2 ? b2[1] : null; }
+  function listDates() {
+    var s = S(), sub = W._currentSub || {}, out = { placed: null, prevDay: null, prev: {}, cur: {} };
+    try { var e = s.doneAll()[s.bookKey()]; if (e && e.on && e.c === s.cycleId() && e.t) out.placed = String(e.t).slice(0, 10); } catch (x) {}
+    try { var o = JSON.parse(localStorage.getItem('mfc_book_hist_v1') || '{}') || {}, sl = o[String(sub.strategy || '')] || o[String(s.strat() || '')];
+      if (sl && sl.prev) { (sl.prev.tickers || []).forEach(function (t) { out.prev[t] = 1; }); out.prevDay = runDay(sl.prev.key) || String(sl.prev.when || '').slice(0, 10) || null; }
+      if (sl && sl.cur) (sl.cur.tickers || []).forEach(function (t) { out.cur[t] = 1; });
+    } catch (x) {}
+    return out;
+  }
+  function lots(m) {                         // FIFO lots from the ledger; holdings it can't explain are dated from the lists (F7)
+    var LD = listDates();
     var s = S(), L = s.ledger().slice().sort(function (a, z) { return String(a[0]).localeCompare(String(z[0])); }), book = {}, realised = [], fyStart = fy();
     L.forEach(function (r) {
       var t = r[1], q = Number(r[3]), p = Number(r[4]); if (!(q > 0)) return; var b = book[t] = book[t] || [];
@@ -825,9 +883,9 @@
     });
     m.names.forEach(function (x) {
       var b = book[x.t] || [], inL = b.reduce(function (a, l) { return a + l.q; }, 0);
-      if (x.q > inL) b.unshift({ d: null, q: x.q - inL, p: x.p });
+      if (x.q > inL) { var d0 = null, est = ''; if (LD.prev[x.t] && LD.prevDay) { d0 = LD.prevDay; est = 'or earlier'; } else if (LD.placed) { d0 = LD.placed; est = 'list'; } b.unshift({ d: d0, q: x.q - inL, p: x.p, est: est }); }
       x.lots = b;
-      var first = b.filter(function (l) { return l.d; })[0]; x.held = first ? daysBetween(first.d, today()) : NaN;
+      var first = b.filter(function (l) { return l.d; })[0]; x.held = first ? daysBetween(first.d, today()) : NaN; x.heldEst = first ? first.est || '' : '';
       var lt = b.every(function (l) { return l.d && daysBetween(l.d, today()) >= TAX.ltDays; });
       x.term = !b.length ? '' : lt ? 'Long-term' : 'Short-term'; x.toLt = ok(x.held) && !lt ? Math.max(0, TAX.ltDays - x.held) : NaN;
       var g = b.reduce(function (a, l) { return a + l.q * (x.px - l.p); }, 0), stG = b.reduce(function (a, l) { return a + (l.d && daysBetween(l.d, today()) >= TAX.ltDays ? 0 : l.q * (x.px - l.p)); }, 0);
@@ -843,11 +901,12 @@
     var R = m.realised || [], st = 0, lt = 0; R.forEach(function (r) { if (r.lt) lt += r.g; else st += r.g; });
     var ltT = Math.max(0, lt - TAX.exempt) * TAX.lt, stT = Math.max(0, st) * TAX.st, unk = m.names.filter(function (x) { return x.lots && x.lots.some(function (l) { return !l.d; }); }).length;
     return card('q-tax', 'Tax', '<div class="q-tw"><table class="q-t"><thead><tr><th>Name</th><th class="q-n">Days held</th><th>Term</th><th class="q-n">Days to long-term</th><th class="q-n">Gain</th><th class="q-n">Tax if sold today</th></tr></thead><tbody>' +
-      m.names.map(function (x) { return '<tr><td>' + esc(x.n) + '</td><td class="q-n">' + fmt(x.held, 'int') + '</td><td>' + esc(x.term || '—') + '</td><td class="q-n">' + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      m.names.map(function (x) { return '<tr><td>' + esc(x.n) + '</td><td class="q-n">' + (x.heldEst === 'or earlier' && ok(x.held) ? 'at least ' : '') + fmt(x.held, 'int') + (x.heldEst ? '<small>from your lists</small>' : '') + '</td><td>' + esc(x.term || '—') + '</td><td class="q-n">' + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<ul class="q-facts"><li>Realised this financial year (from ' + day(fy()) + '): short-term <b class="' + sg(st) + '">' + inr(st) + '</b>, long-term <b class="' + sg(lt) + '">' + inr(lt) + '</b></li>' +
       '<li>Long-term exemption: <b>' + inr(Math.min(TAX.exempt, Math.max(0, lt))) + '</b> used of ' + inr(TAX.exempt) + ' · estimated tax so far <b>' + inr(ltT + stT) + '</b></li>' +
       '<li>Advance tax: <a href="dashboard.html#advance-tax">the dates and the calculator →</a></li></ul>' +
       (unk ? '<p class="q-note">' + unk + ' name' + (unk === 1 ? '' : 's') + ' were bought before this page kept a record, so ' + (unk === 1 ? 'its' : 'their') + ' dates are unknown and counted as short-term at the average price.</p>' : '') +
+      (m.names.some(function (x) { return x.heldEst; }) ? '<p class="q-note">“From your lists”: dated from when you placed this list, or, for a name also in your previous list, from that list’s day (“at least”: you may have bought it earlier). Each order you record here replaces the estimate.</p>' : '') +
       '<p class="q-note">Information only, at 20% short-term and 12.5% long-term above ₹1.25 lakh a year, before surcharge and cess. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.</p>',
       { stamp: 'From the orders this page recorded' });
   }
@@ -862,7 +921,10 @@
     var years = {}; bm.months.forEach(function (x) { var y = x[0].slice(0, 4), mo = +x[0].slice(5) - 1; (years[y] = years[y] || [])[mo] = x[1]; });
     var minM = Math.min.apply(null, v);
     return card('q-model', 'The strategy, by the numbers', '<p class="q-p"><b>Backtest.</b> ' + esc(bm.range) + '. Monthly returns before tax, as printed on the strategy page. Not this portfolio’s record.</p>' +
-      '<ul class="q-facts"><li>Positive months <b>' + pos.length + ' of ' + v.length + '</b> (' + pc(pos.length / v.length, 0) + ')</li><li>Average up month <b class="q-pos">' + spc(mean(pos) / 100) + '</b> · average down month <b class="q-neg">' + spc(mean(neg) / 100) + '</b></li><li>Worst month <b class="q-neg">' + spc(minM / 100) + '</b> · longest losing run <b>' + best + ' months</b></li></ul>' +
+      '<ul class="q-facts"><li>Positive months <b>' + pos.length + ' of ' + v.length + '</b> (' + pc(pos.length / v.length, 0) + ')</li><li>Average up month <b class="q-pos">' + spc(mean(pos) / 100) + '</b> · average down month <b class="q-neg">' + spc(mean(neg) / 100) + '</b></li><li>Worst month <b class="q-neg">' + spc(minM / 100) + '</b> · longest losing run <b>' + best + ' months</b></li>' + (function () {
+        var rf = ((m.base.rf && m.base.rf.pct) || 6) / 100, g = 1, pk = 1, mdd = 0; v.forEach(function (x) { g *= 1 + x / 100; pk = Math.max(pk, g); mdd = Math.min(mdd, g / pk - 1); });
+        var annB = Math.pow(g, 12 / v.length) - 1, sdB = sd(v.map(function (x) { return x / 100; })) * Math.sqrt(12), ddB = Math.sqrt(mean(v.map(function (x) { var q = Math.min(x / 100 - rf / 12, 0); return q * q; }))) * Math.sqrt(12);
+        return '<li>Sharpe <b>' + f1((annB - rf) / sdB, 2) + '</b> · Sortino <b>' + f1((annB - rf) / ddB, 2) + '</b> · Calmar <b>' + f1(mdd ? annB / Math.abs(mdd) : NaN, 2) + '</b> · max drawdown <b class="q-neg">' + pc(mdd) + '</b> <small>(backtest, monthly, before tax)</small></li>'; })() + '</ul>' +
       '<div class="q-sub"><h3>Monthly returns</h3><div class="q-hist" role="img" aria-label="Histogram of the backtest’s monthly returns">' + bins.map(function (x) { return '<div class="q-hb ' + (x[0] < 0 ? 'q-hbn' : '') + '" style="height:' + (x[1] / mx * 100).toFixed(0) + '%" title="' + x[0] + '% to ' + (x[0] + 5) + '%: ' + x[1] + ' months"><span>' + (x[1] || '') + '</span></div>'; }).join('') + '</div><p class="q-note">Buckets of 5 points, from ' + lo + '% to ' + hi + '%.</p></div>' +
       '<div class="q-sub"><h3>Rolling 12 months</h3>' + spark(roll, 600, 70, { fill: 1, label: 'Backtest return over each rolling 12 months' }) + '</div>' +
       '<div class="q-sub"><h3>Calendar</h3><div class="q-tw"><table class="q-t q-cal"><thead><tr><th>Year</th>' + MON.map(function (x) { return '<th class="q-n">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -881,7 +943,7 @@
     var i0 = m.ses.findIndex ? m.ses.findIndex(function (s2) { return s2 >= d0; }) : -1; if (i0 < 1) return { wait: 'Your first recorded order is older than the year of closes this view holds.' };
     var closes = {}; m.names.forEach(function (x) { closes[x.t] = x.c; });
     var need = {}; L.forEach(function (r) { if (!closes[r[1]]) need[r[1]] = 1; });
-    return Promise.all(Object.keys(need).map(function (t) { return J('/screener/qx/' + encodeURIComponent(t) + '.json').then(function (q) { closes[t] = q && q.c; }); })).then(function () {
+    return Promise.all(Object.keys(need).map(function (t) { return J('/screener/qx/' + fname(t) + '.json').then(function (q) { closes[t] = q && q.c; }); })).then(function () {
       var pos = {}, li = 0, V = [], R = [], prev = null;
       for (var i = i0; i < m.ses.length; i++) {
         var flow = 0;
@@ -892,8 +954,18 @@
       if (R.length < 15) return { wait: 'Not enough sessions yet.' };
       var rb = m.rb.slice(i0, i0 + R.length), act = R.map(function (x, k) { return x - rb[k]; });
       var tot = path(R), btot = path(rb), n = R.length, ann = function (g) { return Math.pow(g, 252 / n) - 1; };
-      return { n: n, from: m.ses[i0], ret: tot[tot.length - 1] - 1, bret: btot[btot.length - 1] - 1, vol: sd(R) * Math.sqrt(252), beta: beta(R, rb), te: sd(act) * Math.sqrt(252),
-               ir: (ann(tot[tot.length - 1]) - ann(btot[btot.length - 1])) / (sd(act) * Math.sqrt(252)), mdd: (drawdowns(tot)[0] || { d: 0 }).d, U: under(tot) };
+      var rf = ((m.base.rf && m.base.rf.pct) || 6) / 100, aR = ann(tot[tot.length - 1]), vR = sd(R) * Math.sqrt(252), dd2 = Math.sqrt(mean(R.map(function (x) { var v = Math.min(x - rf / 252, 0); return v * v; }))) * Math.sqrt(252);
+      var up = [], upb = [], dw = [], dwb = []; R.forEach(function (x, k) { if (!ok(rb[k])) return; if (rb[k] > 0) { up.push(x); upb.push(rb[k]); } else if (rb[k] < 0) { dw.push(x); dwb.push(rb[k]); } });
+      var mddR = (drawdowns(tot)[0] || { d: 0 }).d;
+      // hit rate: each name bought, from its first recorded buy, against the index over the same days
+      var first = {}; L.forEach(function (r) { if (r[2] === 'B' && !first[r[1]]) first[r[1]] = { d: String(r[0]).slice(0, 10), p: Number(r[4]) }; });
+      var ex = []; Object.keys(first).forEach(function (t) { var f = first[t], c = closes[t], j = m.ses.findIndex ? m.ses.findIndex(function (s2) { return s2 >= f.d; }) : -1; if (!c || j < 1 || !(f.p > 0)) return;
+        var lastC = null; for (var k = c.length - 1; k >= 0; k--) if (ok(c[k])) { lastC = c[k]; break; } var bc0 = m.base.bench[m.b].c, b0 = bc0[j - 1], b1 = bc0[bc0.length - 1]; if (!lastC || !b0 || !b1) return; ex.push(lastC / f.p - 1 - (b1 / b0 - 1)); });
+      var win = ex.filter(function (v) { return v > 0; }), los = ex.filter(function (v) { return v <= 0; });
+      return { n: n, from: m.ses[i0], ret: tot[tot.length - 1] - 1, bret: btot[btot.length - 1] - 1, vol: vR, beta: beta(R, rb), te: sd(act) * Math.sqrt(252),
+               ir: (ann(tot[tot.length - 1]) - ann(btot[btot.length - 1])) / (sd(act) * Math.sqrt(252)), mdd: mddR, U: under(tot), R: R, i0: i0,
+               sharpe: (aR - rf) / vR, sortino: (aR - rf) / dd2, calmar: mddR ? aR / Math.abs(mddR) : NaN, upCap: mean(up) / mean(upb), dnCap: mean(dw) / mean(dwb),
+               hit: ex.length ? win.length / ex.length : NaN, hitN: ex.length, wl: win.length && los.length ? mean(win) / Math.abs(mean(los)) : NaN };
     });
   }
   function lensCard(m) {
@@ -906,7 +978,13 @@
         el.innerHTML = '<div class="q-tiles q-tiles4"><div class="q-tile"><div class="q-tk">Your return</div><div class="q-tv ' + sg(s2.ret) + '">' + spc(s2.ret) + '</div><div class="q-ts">Index ' + spc(s2.bret) + '</div></div>' +
           '<div class="q-tile"><div class="q-tk">Volatility</div><div class="q-tv">' + pc(s2.vol) + '</div><div class="q-ts">a year</div></div><div class="q-tile"><div class="q-tk">Beta · tracking error</div><div class="q-tv q-tvs">' + f1(s2.beta, 2) + ' · ' + pc(s2.te) + '</div><div class="q-ts">to the ' + esc(shortB(m)) + '</div></div>' +
           '<div class="q-tile"><div class="q-tk">Information ratio</div><div class="q-tv">' + f1(s2.ir, 2) + '</div><div class="q-ts">max drawdown ' + pc(s2.mdd) + '</div></div></div>' +
-          spark(s2.U, 600, 60, { fill: 1, hi: 0, cls: 'q-line q-neg', label: 'Your path below its previous high' }) + '<p class="q-note">' + s2.n + ' sessions from ' + dayY(s2.from) + ', from the orders you recorded; deposits and sales are flows, not returns.</p>';
+          spark(s2.U, 600, 60, { fill: 1, hi: 0, cls: 'q-line q-neg', label: 'Your path below its previous high' }) +
+          '<ul class="q-facts">' + (s2.n < 120 ? '<li><b>' + s2.n + ' sessions</b>: too short to judge the ratios below; they settle after about six months.</li>' : '') +
+          '<li>Sharpe <b>' + f1(s2.sharpe, 2) + '</b> ' + tip('sharpe', 'Sharpe') + ' · Sortino <b>' + f1(s2.sortino, 2) + '</b> ' + tip('sortino', 'Sortino') + ' · Calmar <b>' + f1(s2.calmar, 2) + '</b> ' + tip('calmar', 'Calmar') + '</li>' +
+          '<li>Upside capture <b>' + pc(s2.upCap, 0) + '</b> · downside capture <b>' + pc(s2.dnCap, 0) + '</b> ' + tip('capture', 'capture') + '</li>' +
+          (ok(s2.hit) ? '<li>Hit rate <b>' + pc(s2.hit, 0) + '</b> of ' + s2.hitN + ' names beat the index from the day you bought them · win/loss <b>' + f1(s2.wl, 2) + '</b></li>' : '') + '</ul>' +
+          (W.mfcQuant2 ? W.mfcQuant2.since(m, s2) : '') +
+          '<p class="q-note">' + s2.n + ' sessions from ' + dayY(s2.from) + ', from the orders you recorded; deposits and sales are flows, not returns.</p>';
       });
     }, 0);
     return box;
@@ -932,7 +1010,7 @@
     if (!m.demo) m.realised = lots(m);
     var secs = m.b === 'ma' ? MA_SECS : SECS, s = S();
     var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amount || m.value) + '</h1>' +
-      '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : '') + 'Official NSE closes to ' + day(m.asof, 1) + '. Updated once a day after the close.</p></div>' +
+      '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : '') + (m.liveN ? 'Values at today’s prices · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated once a day after the close.') + '</p></div>' +
       '<div class="q-act"><button type="button" class="s2-btn" data-q="print">Quant report (PDF)</button></div></div>';
     var out = '';
     if (!m.demo && !s.isDone() && !s.isPaper() && s.listMonth()) out = '<p class="q-out">' + esc(s.listMonth()) + '’s list is out. <button type="button" class="s2-in-l" data-q="back">Back to the orders</button></p>';
@@ -942,7 +1020,22 @@
       : (out ? q11(m) : '') + q1(m) + q3(m) + q4(m) + q5(m) + q6(m) + q7(m) + q8(m) + q9(m) + q10(m) + (out ? '' : q11(m)) + q12(m) + q13(m);
     if (lens === 'start') body = lensCard(m) + body;
     root.innerHTML = head + out + (m.b === 'ma' ? '' : lensBar) + chips + body + '<p class="q-foot">Quant report · ' + esc(m.demo ? 'Sample' : (W._currentSub && W._currentSub.name) || '') + ' · ' + esc((s.strat() || '').replace(/ /g, ' ')) + ' · official closes to ' + dayY(m.asof) + ' · Made with MindForge · mindforgecapital.com</p>';
-    drawHeat(m); flags(m); countUp(); watch();
+    drawHeat(m); flags(m); countUp(); watch(); waitLive(m);
+    if (W.mfcQuant2) W.mfcQuant2.after(m, root);
+  }
+  /* v1.3.0 F5: opened straight into this view, the header's live quotes may not have arrived yet. Check every 3 s for
+     a minute and a half; when they come, redo the values once so the sheet's total matches the header. */
+  var liveT = 0;
+  function waitLive(m) {
+    if (m.demo || !m.waitN || liveT || !lastFetch) return;
+    var n = 0;
+    liveT = setInterval(function () {
+      var s = S(), got = lastFetch.hn.list.some(function (h) { return h.y && s.live(h.y) > 0; });
+      if (got || ++n > 30) {
+        clearInterval(liveT); liveT = 0;
+        if (got) { var y = W.scrollY; M = compute(lastFetch.b, lastFetch.hn, lastFetch.d, lastFetch.qx, lastFetch.co); render(M); W.scrollTo(0, y); }
+      }
+    }, 3000);
   }
   function countUp() {
     if (W.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -980,9 +1073,10 @@
     else if (q === 'print') { track('quant_export', 'pdf'); D.documentElement.classList.add('q-print'); setTimeout(function () { W.print(); setTimeout(function () { D.documentElement.classList.remove('q-print'); }, 500); }, 50); }
     else if (q === 'tear') {
       var t = b.getAttribute('data-t'), row = D.getElementById('q-tear-' + t), x = M.names.filter(function (y) { return y.t === t; })[0]; if (!row || !x) return;
+      if (W.mfcQuant2 && W.mfcQuant2.open(M, t, b)) return;              // v1.3.0: the stock dossier
       if (!row.hidden) { row.hidden = true; var nm = D.querySelector('#q-sheet .q-nm[data-t="' + t + '"]'); if (nm) nm.focus(); return; }
       row.hidden = false; row.firstChild.innerHTML = '<p class="q-note">Loading…</p>'; track('quant_tear', t);
-      (M.b === 'ma' ? Promise.resolve(null) : J('/screener/fin/' + encodeURIComponent(t) + '.json')).then(function (fin) { row.firstChild.innerHTML = tear(M, x, fin); });
+      (M.b === 'ma' ? Promise.resolve(null) : J('/screener/fin/' + fname(t) + '.json')).then(function (fin) { row.firstChild.innerHTML = tear(M, x, fin); });
     }
     else if (q === 'lens') { lens = b.getAttribute('data-k'); var y = W.scrollY; render(M); W.scrollTo(0, y); var lb = root.querySelector('[data-q="lens"][data-k="' + lens + '"]'); if (lb) lb.focus(); if (lens === 'start') { var sc2 = D.getElementById('q-since'); if (sc2) sc2.scrollIntoView({ block: 'nearest' }); } }
     else if (q === 'ask') track('quant_ask', b.getAttribute('data-l'));
@@ -1012,6 +1106,10 @@
     },
     reset: function () { M = null; },
     _m: function () { return M; },
-    _stats: { lw: lw, jacobi: jacobi, ols: ols, cluster: cluster, quant: quant, drawdowns: drawdowns }
+    _stats: { lw: lw, jacobi: jacobi, ols: ols, cluster: cluster, quant: quant, drawdowns: drawdowns },
+    // v1.3.0 — shared with assets/mfc-quant2.js (the dossier, the monitor and the risk model)
+    _h: { S: S, J: J, esc: esc, ok: ok, f1: f1, pc: pc, spc: spc, inr: inr, cr: cr, lakh: lakh, day: day, dayY: dayY, fmt: fmt, bar: bar, spark: spark, card: card, tip: tip,
+          track: track, tear: tear, fname: fname, mean: mean, sd: sd, quant: quant, corr: corr, beta: beta, compound: compound, drawdowns: drawdowns, under: under, dx: dx,
+          render: function () { if (M) { var y = W.scrollY; render(M); W.scrollTo(0, y); } } }
   };
 })();

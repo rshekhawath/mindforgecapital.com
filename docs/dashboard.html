@@ -8599,8 +8599,10 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
   function load() {
     if (loading) return loading;
     loading = new Promise(function (res) {
-      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=2'; D.head.appendChild(l);
-      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=2'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
+      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=3'; D.head.appendChild(l);
+      // v1.3.0 — Quant view 2 (the dossier, monitor and risk model) rides with the view; the view works without it
+      var s2 = D.createElement('script'); s2.src = 'assets/mfc-quant2.js?v=3'; D.body.appendChild(s2);
+      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=3'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
     });
     return loading;
   }
@@ -8615,7 +8617,7 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
     on = !!want;
     Array.prototype.forEach.call(pills(), function (p) { p.setAttribute('aria-checked', on ? 'true' : 'false'); });
     if (!demo()) { try { localStorage.setItem(KEY, on ? 'quant' : 'simple'); } catch (e) {} }
-    try { history.replaceState(history.state, '', location.pathname + location.search + (on ? '#quant' : '')); } catch (e) {}
+    try { history.replaceState(history.state, '', location.pathname + location.search + (on ? (/^#quant\//.test(location.hash) ? location.hash : '#quant') : '')); } catch (e) {}
     if (how === 'user') { track(on ? 'quant_on' : 'quant_off', demo() ? 'sample' : 'member'); try { sessionStorage.setItem(HINT, '1'); } catch (e) {} var h = D.querySelector('.q-hint'); if (h) h.hidden = true; }
     (on ? load() : Promise.resolve(true)).then(function (okd) {
       if (on && (!okd || !W.mfcQuant)) { set(false); return; }
@@ -8639,6 +8641,12 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
     b.addEventListener('pointerenter', pre, { once: true }); b.addEventListener('focus', pre, { once: true });
     return b;
   }
+  // v1.3.0 — "q" flips the view from the keyboard (not while typing, not with a modifier)
+  D.addEventListener('keydown', function (e) {
+    if (e.key !== 'q' || e.metaKey || e.ctrlKey || e.altKey || !D.querySelector('.q-pill')) return;
+    var t = e.target, tg = t && t.tagName; if (/INPUT|TEXTAREA|SELECT/.test(tg || '') || (t && t.isContentEditable) || D.documentElement.classList.contains('q2-open')) return;
+    set(!on, 'user');
+  });
   W.mfcQuantSwitch = function (v) { set(v, 'user'); if (!v) { var s = D.getElementById('s2-root'); if (s) s.scrollIntoView({ block: 'start' }); } };
   var tries = 0;
   (function wait() {
@@ -8653,7 +8661,7 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
       if (!seen) { var h = D.createElement('span'); h.className = 'q-hint'; h.textContent = 'See what a fund manager sees'; bar.appendChild(h); }
       var tabs = D.getElementById('smp-tabs'); if (tabs && !tabs.hidden) tabs.parentNode.insertBefore(bar, tabs.nextSibling); else s2.parentNode.insertBefore(bar, s2);
     } else return;
-    var want = location.hash === '#quant'; if (!want && !demo()) { try { want = localStorage.getItem(KEY) === 'quant'; } catch (e) {} }
+    var want = /^#quant(\/|$)/.test(location.hash); if (!want && !demo()) { try { want = localStorage.getItem(KEY) === 'quant'; } catch (e) {} }
     if (want) set(true);
   })();
 })();</script>
