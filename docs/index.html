@@ -5319,7 +5319,7 @@ html[data-cv2-demo="on"] .cv-shot-row > .cv-shot{ display:none; }
 .cv2-demo h3{ margin:0 0 4px; font-size:19px; color:var(--text); }
 .cv2-steps{ display:grid; gap:8px; margin:6px 0 4px; }
 .cv2-steps button{ display:flex; align-items:center; gap:10px; min-height:48px; padding:8px 14px; border-radius:12px; border:0.5px solid var(--border2);
-  background:var(--ink2); font:inherit; font-size:14.5px; font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
+  background:var(--ink2); font:inherit; font-size:14.5px; font-weight:600; color:var(--text); text-align:left; justify-content:flex-start; cursor:pointer; }
 .cv2-steps button b{ display:inline-grid; place-items:center; width:26px; height:26px; flex:none; border-radius:50%; background:rgba(26,80,216,.10); color:var(--accent); font-size:13px; }
 .cv2-steps button[aria-pressed="true"]{ background:var(--accent); color:#fff; border-color:transparent; }
 .cv2-steps button[aria-pressed="true"] b{ background:#fff; color:var(--accent); }
@@ -5364,10 +5364,10 @@ html[data-theme="dark"] .cv2-fg b::after{ border-color:rgba(255,255,255,.75); }
 .cv2-fg.is-tap b::after{ animation:cv2-rip .5s ease-out; }
 @keyframes cv2-rip{ from{ opacity:.95; transform:scale(1); } to{ opacity:0; transform:scale(2.1); } }
 .cv2-nt, .cv2-nt *{ transition:none !important; }
-.cv2-pp{ position:absolute; z-index:2; right:16px; bottom:16px; display:flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0;
+.cv2-pp{ position:absolute; z-index:2; right:16px; bottom:16px; display:flex; align-items:center; justify-content:center; width:36px; height:36px; min-width:0; min-height:0; flex:none; aspect-ratio:1; padding:0;
   border:0; border-radius:50%; background:rgba(12,24,49,.8); color:#fff; box-shadow:0 0 0 1.5px rgba(255,255,255,.85); cursor:pointer; }
 .cv2-pp::before{ content:""; position:absolute; inset:-4px; border-radius:50%; }
-.cv2-pp svg{ width:14px; height:14px; fill:currentColor; }
+.cv2-pp svg{ flex:none; width:14px; height:14px; fill:currentColor; }
 .cv2-pp .i-play, .cv2-pp.is-paused .i-pause{ display:none; }
 .cv2-pp.is-paused .i-play{ display:block; }
 .cv2-pp:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:3px; }
@@ -5382,6 +5382,11 @@ html[data-theme="dark"] .cv2-pp{ background:rgba(226,232,240,.94); color:#0c1831
 html[data-theme="dark"] .cv2-brks button[aria-pressed="true"]{ background:rgba(131,170,255,.14); border-color:#9dbcff; color:#cfe0ff; }
 .cv2-brks button:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; }
 @media (pointer:coarse){ .cv2-brks button{ min-height:44px; } }
+/* v1.3.2: the six chips wrapped 2 + 3 + 1, 4 + 2 or 5 + 1 depending on the width. Now the label sits on its own line
+   and the chips fill equal columns: six in a row where a row is at least 520px wide, else two rows of three. */
+.cv2-brks{ display:grid; gap:6px; grid-template-columns:repeat(auto-fill, minmax(clamp((100% - 31px) / 6, (520px - 100%) * 999, (100% - 13px) / 3), 1fr)); }
+.cv2-brks-l{ grid-column:1 / -1; margin:0; }
+.cv2-brks button{ min-width:0; padding:0 4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .cv2-brk{ position:absolute; z-index:4; inset:0; background:#fff; color:#0c1831; font-size:11px; line-height:1.3; opacity:0; transform:translateY(6%); pointer-events:none;
   transition:opacity .3s ease, transform .45s cubic-bezier(.22,.61,.36,1); }
 html[data-theme="dark"] .cv2-brk{ background:#0f172a; color:#e2e8f0; }
@@ -5437,9 +5442,9 @@ html[data-theme="dark"] .cv2-from em{ color:#9dbcff; border-color:rgba(157,188,2
 .cv2-ss{ display:none; }
 @media (max-width:600px){
   .cv2-steps{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-  .cv2-steps button{ justify-content:center; gap:6px; padding:8px 6px; font-size:14px; }
-  .cv2-steps button b{ width:22px; height:22px; font-size:12px; }
-  .cv2-sl{ display:none; } .cv2-ss{ display:inline; }
+  .cv2-steps button{ flex-direction:column; justify-content:center; gap:5px; min-height:64px; padding:9px 4px 8px; font-size:13px; line-height:1.15; text-align:center; }
+  .cv2-steps button b{ width:24px; height:24px; font-size:12.5px; }
+  .cv2-sl{ display:none; } .cv2-ss{ display:block; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   /* the three step cards say what the demo's taps show */
   html[data-cv2-demo="on"] #routine > .container > .why-grid{ display:none; }
 }

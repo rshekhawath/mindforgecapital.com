@@ -997,7 +997,11 @@
 // My Account's Sign in button, dark-mode links and the hero card's touch pads in the pages.
 // v1.3.1 follow-up (mfc-v193): promoter holding from the last NSE shareholding filing on the Scanner and the company
 // pages (stocks.json, stocks-lite.json, co/), the company page's shareholding note and labels, the Scanner's glossary line.
-const CACHE = 'mfc-v193';
+// v1.3.2 visual pass (mfc-v194): the Quant view restyled (mfc-quant.css 5, mfc-quant.js and mfc-quant2.js 6: a segmented
+// lens switch, a section bar that sticks under the nav and follows the scroll, tiles, the calendar as a timeline, the monthly
+// returns as a heat grid and joined fact lists on phones); the homepage routine's round pause button, even step pills and
+// broker chips (index.html); the members' guide jump links as pills (learn/members/).
+const CACHE = 'mfc-v194';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

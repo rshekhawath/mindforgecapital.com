@@ -669,7 +669,8 @@
     var P = m.b === 'ma' ? MA_PRESETS : PRESETS, keys = Object.keys(P).filter(function (k) { return k !== 'Tax' || !m.demo; });
     if (!P[sheet.preset]) sheet.preset = 'Position';
     return card('q-hold', m.b === 'ma' ? 'Asset classes and funds' : 'Holdings sheet', (m.b === 'ma' ? maClasses(m) : '') +
-      '<div class="q-tools"><div class="q-chips" role="group" aria-label="Columns">' + keys.map(function (k) { return '<button type="button" class="q-chip" data-q="preset" data-k="' + k + '" aria-pressed="' + (sheet.preset === k) + '">' + k + '</button>'; }).join('') + '</div>' +
+      // v1.3.2: one column set (MultiAsset) is not a choice, so no lone pressed chip
+      '<div class="q-tools">' + (keys.length > 1 ? '<div class="q-chips" role="group" aria-label="Columns">' + keys.map(function (k) { return '<button type="button" class="q-chip" data-q="preset" data-k="' + k + '" aria-pressed="' + (sheet.preset === k) + '">' + k + '</button>'; }).join('') + '</div>' : '') +
       '<label class="q-search"><span class="s2-sr">Find a holding</span><input type="search" placeholder="Find a name" data-q="find" value="' + esc(sheet.q) + '"></label>' +
       '<button type="button" class="s2-btn q-csv" data-q="csv">CSV</button></div>' +
       '<div class="q-tw q-sheetw" id="q-sheet">' + sheetRows(m) + '</div><p class="q-note">Tap a name for its tear sheet. Company figures are the latest filings in the Scanner (promoters: the last NSE shareholding filing); prices are official closes to ' + day(m.asof) + '.</p>',
@@ -1013,10 +1014,11 @@
   // v1.2.0 phone pass: tables of 4+ columns get each cell's header as data-l, so a phone shows them as labelled rows
   function stackTables(r) {
     [].forEach.call(r.querySelectorAll('table.q-t:not(.q-sheet):not(.q-ctab):not(.q-stack)'), function (tb) {
-      var hs = [].map.call(tb.querySelectorAll('thead th'), function (h) { return h.textContent.replace(/\s+/g, ' ').trim(); });
+      var hs = [].map.call(tb.querySelectorAll('thead th'), function (h) { return h.textContent.replace(/\s+/g, ' ').replace(/\s*\?$/, '').trim(); });   // v1.3.2: not the "?" of a header's help button
       if (hs.length < 4) return;
       [].forEach.call(tb.querySelectorAll('tbody tr, tfoot tr'), function (tr) {
-        [].forEach.call(tr.children, function (c, i) { if (i && hs[i] && !c.hasAttribute('data-l')) c.setAttribute('data-l', hs[i]); });
+        // v1.3.2: a first column that holds a date or a level (not a name) keeps its label too
+        [].forEach.call(tr.children, function (c, i) { if ((i || /^(Peak|Level)$/.test(hs[0])) && hs[i] && !c.hasAttribute('data-l')) c.setAttribute('data-l', hs[i]); });
       });
       tb.classList.add('q-stack');
     });
@@ -1039,8 +1041,41 @@
     if (lens === 'start') body = lensCard(m) + body;
     root.innerHTML = head + out + (m.b === 'ma' ? '' : lensBar) + chips + body + '<p class="q-foot">Quant report · ' + esc(m.demo ? 'Sample' : (W._currentSub && W._currentSub.name) || '') + ' · ' + esc((s.strat() || '').replace(/ /g, ' ')) + ' · official closes to ' + dayY(m.asof) + ' · Made with MindForge · mindforgecapital.com</p>';
     if (m.b !== 'ma') nseProm(m);
-    drawHeat(m); flags(m); countUp(); watch(); waitLive(m);
+    drawHeat(m); flags(m); countUp(); watch(); waitLive(m); spy();
     if (W.mfcQuant2) W.mfcQuant2.after(m, root);
+  }
+  /* v1.3.2 — the section bar sticks right under the nav (its height measured, so no gap to paint over), shows when it
+     is stuck, and marks the section on screen, scrolling that chip into view. One rAF per scroll, nothing when hidden. */
+  var spyF = 0;
+  function spyRun() {
+    spyF = 0;
+    if (!root || !root.isConnected || !root.offsetParent) return;
+    var bar = root.querySelector('.q-secs'); if (!bar) return;
+    var nv = D.querySelector('nav'), nh = 0;
+    if (nv) { var ps = getComputedStyle(nv).position; if (ps === 'sticky' || ps === 'fixed') nh = Math.max(0, Math.round(nv.getBoundingClientRect().bottom)); }
+    if (root._nh !== nh) { root._nh = nh; root.style.setProperty('--q-navh', nh + 'px'); }
+    bar.classList.add('q-spy');
+    var br = bar.getBoundingClientRect(), stuck = W.scrollY > 0 && br.top <= nh + 1;
+    if (bar.classList.contains('is-stuck') !== stuck) bar.classList.toggle('is-stuck', stuck);
+    var links = bar.querySelectorAll('a[href^="#"]'), line = br.bottom + 28, cur = null, i, c;
+    for (i = 0; i < links.length; i++) { c = D.getElementById(links[i].getAttribute('href').slice(1)); if (c && c.getBoundingClientRect().top <= line) cur = links[i]; }
+    if (!stuck) cur = null;
+    if (cur && (W.innerHeight + W.scrollY >= D.documentElement.scrollHeight - 4)) {   // at the very end, the last section on screen
+      for (i = links.length - 1; i >= 0; i--) { c = D.getElementById(links[i].getAttribute('href').slice(1)); if (c && c.getBoundingClientRect().top < W.innerHeight) { cur = links[i]; break; } }
+    }
+    for (i = 0; i < links.length; i++) { if (links[i] === cur) { if (!links[i].hasAttribute('aria-current')) links[i].setAttribute('aria-current', 'true'); } else if (links[i].hasAttribute('aria-current')) links[i].removeAttribute('aria-current'); }
+    if (cur !== bar._cur) {
+      bar._cur = cur;
+      if (cur && bar.scrollWidth > bar.clientWidth) {
+        var x = Math.max(0, Math.min(bar.scrollWidth - bar.clientWidth, cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2));
+        try { bar.scrollTo({ left: x, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (e) { bar.scrollLeft = x; }
+      }
+    }
+  }
+  function spyReq() { if (!spyF) spyF = W.requestAnimationFrame ? W.requestAnimationFrame(spyRun) : setTimeout(spyRun, 16); }
+  function spy() {
+    if (!W._qSpy) { W._qSpy = 1; W.addEventListener('scroll', spyReq, { passive: true }); W.addEventListener('resize', spyReq); }
+    spyReq(); setTimeout(spyReq, 400);
   }
   /* v1.3.0 F5: opened straight into this view, the header's live quotes may not have arrived yet. Check every 3 s for
      a minute and a half; when they come, redo the values once so the sheet's total matches the header. */

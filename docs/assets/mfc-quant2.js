@@ -114,7 +114,7 @@
     var h = H(), rows = m.names.filter(function (x) { return x._flags && x._flags.length; }).sort(function (a, z) { return z._flags[0][0] - a._flags[0][0] || z.w - a.w; });
     var red = rows.filter(function (x) { return x._flags[0][0] >= 3; }).length, amb = rows.filter(function (x) { return x._flags[0][0] === 2; }).length;
     var body = rows.length ? '<div class="q-tw"><table class="q-t q2-mon"><thead><tr><th>Holding</th><th class="q-n">Weight</th><th>What to know</th></tr></thead><tbody>' +
-      rows.map(function (x) { return '<tr><th scope="row"><button type="button" class="q-nm" data-q2="open" data-t="' + h.esc(x.t) + '">' + h.esc(x.n) + '</button></th><td class="q-n">' + h.pc(x.w) + '</td><td>' +
+      rows.map(function (x) { return '<tr><th scope="row"><button type="button" class="q-nm" data-q2="open" data-t="' + h.esc(x.t) + '">' + h.esc(x.n) + '</button></th><td class="q-n" data-l="Weight">' + h.pc(x.w) + '</td><td>' +
         x._flags.map(function (f) { return '<span class="q2-flag q2-s' + f[0] + '">' + h.esc(f[1]) + '</span>'; }).join('') + '</td></tr>'; }).join('') + '</tbody></table></div>'
       : '<p class="q-p">Nothing to flag on any holding today.</p>';
     return h.card('q2-mon', 'Monitor', body +
@@ -145,7 +145,8 @@
   function calCard(m) {
     var h = H(), E = events(m).filter(function (e) { return daysTo(e.d) <= 120; });
     var body = '<ul class="q-facts q2-cal">' + E.slice(0, 24).map(function (e) {
-      return '<li><b>' + h.day(e.d, 1) + '</b> · ' + (e.t ? '<button type="button" class="q2-lnk" data-q2="open" data-t="' + h.esc(e.t) + '">' + h.esc(e.s) + '</button>' : h.esc(e.s)) + (e.k === 'guess' ? ' <small>(from its past dates)</small>' : '') + '</li>'; }).join('') + '</ul>' +
+      // v1.3.2: the date and the event in their own columns, a dot for the kind (hollow: worked out from past dates)
+      return '<li class="q2-k-' + h.esc(e.k || 'ev') + '"><b class="q2-evd">' + h.day(e.d, 1) + '</b><span class="q2-evt">' + (e.t ? '<button type="button" class="q2-lnk" data-q2="open" data-t="' + h.esc(e.t) + '">' + h.esc(e.s) + '</button>' : h.esc(e.s)) + (e.k === 'guess' ? ' <small>(from its past dates)</small>' : '') + '</span></li>'; }).join('') + '</ul>' +
       '<div class="q-act"><button type="button" class="s2-btn" data-q2="ics">Add to my calendar (.ics)</button></div>' +
       '<p class="q-note">Dates the company has filed with NSE, and, where it hasn’t yet, the day its results usually fall (three months after the last). The file is made on this page; nothing is sent anywhere.</p>';
     return h.card('q2-cal', 'Calendar', body, { stamp: 'Next 120 days' });
