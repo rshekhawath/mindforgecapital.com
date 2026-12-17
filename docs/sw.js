@@ -991,7 +991,11 @@
 // v1.3.0 (mfc-v190): Quant view 2 — mfc-quant.js/.css 3 and mfc-quant2.js 3 (the stock dossier, monitor, calendar, risk
 // model, market temperature); the homepage's routine shows the broker step (Zerodha's Kite basket or another broker's ticket).
 // v1.3.0 follow-up (mfc-v191): the risk model's tilt labels fit on one line (mfc-quant.js/.css and mfc-quant2.js 4).
-const CACHE = 'mfc-v191';
+// v1.3.1 device QA (mfc-v192): mfc-quant.js and mfc-quant2.js 5 (prices to two decimals, NSE dates, the promoter figure
+// from the last NSE filing); mfc-deep.css 9 on 21 pages (links in a lede and in the e-mail box's fine print look like links,
+// the e-mail box's field lines up with its text); mfc-gloss.js 3 (a term's link on its own line, not a 44px-tall line inside the text);
+// My Account's Sign in button, dark-mode links and the hero card's touch pads in the pages.
+const CACHE = 'mfc-v192';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

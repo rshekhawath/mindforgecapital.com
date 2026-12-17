@@ -310,7 +310,10 @@
   function ownersTab(m, x) {
     var h = H(), r = xr(x.t) || {}, co = x.co || {}, sh = r.shp || [];
     var mx = Math.max.apply(null, sh.map(function (q) { return q[1] || 0; }).concat([1]));
-    return '<ul class="q-facts"><li>Promoters <b>' + h.fmt(co.promoter_holding, 'pp') + '</b> · institutions <b>' + h.fmt(co.institutional_holding, 'pp') + '</b> · free float <b>' + h.fmt(co.float_pct, 'pp') + '</b></li>' +
+    // v1.3.1: the headline promoter figure is the last NSE filing, the same as the bars below it (the stock file's figure only without one)
+    var lq = sh.length ? sh[sh.length - 1] : null, pv = lq && h.ok(lq[1]) ? lq[1] : co.promoter_holding, iv = co.institutional_holding;
+    if (h.ok(pv) && h.ok(iv) && pv + iv > 101) iv = NaN;
+    return '<ul class="q-facts"><li>Promoters <b>' + h.fmt(pv, 'pp') + '</b> · institutions <b>' + h.fmt(iv, 'pp') + '</b> · free float <b>' + h.fmt(co.float_pct, 'pp') + '</b></li>' +
       '<li>Promoter shares pledged <b>' + (h.ok(r.plp) ? h.f1(r.plp, 2) + '%' : '—') + '</b>' + (h.ok(r.plt) ? ' (' + h.f1(r.plt, 2) + '% of all shares)' : '') + (r.pld ? ' · filed ' + h.day(r.pld) : '') + '</li>' +
       '<li>Exchange surveillance <b>' + (r.surv ? h.esc(r.surv) : 'none') + '</b> · F&amp;O ' + (r.fo ? '<b>yes</b>, lot ' + r.fo : '<b>no</b>') + '</li></ul>' +
       (sh.length ? '<div class="q-sub"><h3>Promoter holding by quarter</h3><ul class="q-bars">' + sh.map(function (q) { return '<li><span class="q-bl">' + h.dayY(q[0]) + '</span>' + h.bar(q[1] || 0, mx, '') + '<span class="q-bv">' + h.f1(q[1], 2) + '%</span></li>'; }).join('') + '</ul></div>'
