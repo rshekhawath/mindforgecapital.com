@@ -990,7 +990,8 @@
 // (the month rail as a timeline, card × beside its title), mfc-ret.js 2; My Account's sections as cards.
 // v1.3.0 (mfc-v190): Quant view 2 — mfc-quant.js/.css 3 and mfc-quant2.js 3 (the stock dossier, monitor, calendar, risk
 // model, market temperature); the homepage's routine shows the broker step (Zerodha's Kite basket or another broker's ticket).
-const CACHE = 'mfc-v190';
+// v1.3.0 follow-up (mfc-v191): the risk model's tilt labels fit on one line (mfc-quant.js/.css and mfc-quant2.js 4).
+const CACHE = 'mfc-v191';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
