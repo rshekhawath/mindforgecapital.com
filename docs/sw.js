@@ -995,7 +995,9 @@
 // from the last NSE filing); mfc-deep.css 9 on 21 pages (links in a lede and in the e-mail box's fine print look like links,
 // the e-mail box's field lines up with its text); mfc-gloss.js 3 (a term's link on its own line, not a 44px-tall line inside the text);
 // My Account's Sign in button, dark-mode links and the hero card's touch pads in the pages.
-const CACHE = 'mfc-v192';
+// v1.3.1 follow-up (mfc-v193): promoter holding from the last NSE shareholding filing on the Scanner and the company
+// pages (stocks.json, stocks-lite.json, co/), the company page's shareholding note and labels, the Scanner's glossary line.
+const CACHE = 'mfc-v193';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

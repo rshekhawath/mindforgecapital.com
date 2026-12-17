@@ -1078,6 +1078,7 @@ def main() -> int:
         d.pop("beta_on", None)
         _b = betas.get(d["symbol"]) or [None, None]
         d["beta"], d["beta_months"] = (_b[0], _b[1]) if _b[0] is not None else (None, None)
+        _nse_shareholding(d)
         stocks.append(sanitize(d))
         sec = d.get("sector")
         if sec and sec not in ("N/A", ""):
@@ -1246,6 +1247,35 @@ def main() -> int:
     print(f"  Directory: {len(dir_urls)} pages under {os.path.join(OUT_DIR, 'stocks')}")
     print(f"  Sitemap: {smap_path}  ({n_urls} URLs — directory + screener + scores)")
     return 0
+
+
+def _nse_promoter(sym):
+    """Promoter % in the company's last NSE shareholding filing, or None. quant_extra.py caches the
+    filings under screener/data/shp/ (one file a company: [[date, promoter %, ...], ...], oldest first);
+    the Quant view reads the same rows from qx-extra.json."""
+    base = os.environ.get("MFC_CACHE") or os.path.join(HERE, "data")
+    try:
+        with open(os.path.join(base, "shp", _safe_name(sym) + ".json"), encoding="utf-8") as f:
+            rows = json.load(f)
+        v = rows[-1][1] if rows and isinstance(rows[-1], list) and len(rows[-1]) > 1 else None
+    except Exception:
+        return None
+    return float(v) if isinstance(v, (int, float)) and math.isfinite(v) else None
+
+
+def _nse_shareholding(d):
+    """v1.3.1 — promoter holding from the last NSE shareholding filing, as in the Quant view. Yahoo's
+    heldPercentInsiders, which server.py stores, is not the promoter group for most Indian listings
+    (CESC 6.4% against NSE's 52.1%; 3i Infotech 23.5% against none): it was more than 2 points off on
+    1,367 of 2,120 stocks. Yahoo's figure stays only where NSE has no filing. An institutions figure
+    that would take the two past the whole company is left out rather than shown."""
+    pn = _nse_promoter(d.get("symbol"))
+    if pn is not None:
+        d["promoter_holding"] = round(pn, 2)
+    p, i = d.get("promoter_holding"), d.get("institutional_holding")
+    if (isinstance(p, (int, float)) and isinstance(i, (int, float)) and math.isfinite(p) and math.isfinite(i)
+            and p + i > 101):
+        d["institutional_holding"] = None
 
 
 def _official_closes():
