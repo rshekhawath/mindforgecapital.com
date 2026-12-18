@@ -260,12 +260,16 @@
     return h.card('q2-cap', 'If the book were bigger', '<label class="q2-rng"><span>Amount <b id="q2-capv">' + h.lakh(base) + '</b></span><input type="range" id="q2-capr" min="0" max="100" value="' + Math.round(Math.log(base / 1e5) / Math.log(1e4) * 100) + '" aria-label="Amount to test"></label>' +
       '<div id="q2-capo"></div><p class="q-note">Each holding at its weight, sold at no more than 20% of its average daily trading; the impact is the square-root estimate traders use. An estimate, not a quote.</p>', { stamp: 'Average daily trading, 20 sessions' });
   }
+  function capAt(m, amt) {                     // v1.3.4: one sum for the slider and the PDF's table
+    var h = H(), worst = 0, wn = '', slow = 0, imp = 0;
+    m.names.forEach(function (x) { if (!h.ok(x.adv) || !(x.adv > 0)) return; var pos = amt * x.w / 1e7, days = pos / (0.2 * x.adv); if (days > worst) { worst = days; wn = x.n; } if (days > 1) slow += x.w;
+      var vol = h.ok(x.v120) ? x.v120 / Math.sqrt(252) : 0.02; imp += x.w * vol * Math.sqrt(pos / x.adv); });
+    return { worst: worst, wn: wn, slow: slow, imp: imp };
+  }
   function capFill(m) {
     var h = H(), el = D.getElementById('q2-capr'); if (!el) return;
     function draw() {
-      var amt = 1e5 * Math.pow(1e4, el.value / 100), worst = 0, wn = '', slow = 0, imp = 0;
-      m.names.forEach(function (x) { if (!h.ok(x.adv) || !(x.adv > 0)) return; var pos = amt * x.w / 1e7, days = pos / (0.2 * x.adv); if (days > worst) { worst = days; wn = x.n; } if (days > 1) slow += x.w;
-        var vol = h.ok(x.v120) ? x.v120 / Math.sqrt(252) : 0.02; imp += x.w * vol * Math.sqrt(pos / x.adv); });
+      var amt = 1e5 * Math.pow(1e4, el.value / 100), z = capAt(m, amt), worst = z.worst, wn = z.wn, slow = z.slow, imp = z.imp;
       D.getElementById('q2-capv').textContent = h.lakh(amt);
       D.getElementById('q2-capo').innerHTML = '<ul class="q-facts"><li>Slowest exit <b>' + h.dx(worst) + ' days</b> (' + h.esc(wn) + ')</li><li><b>' + h.pc(slow, 0) + '</b> of the book needs more than a day</li><li>Estimated cost of moving the whole book <b>' + h.pc(imp, 2) + '</b> (' + h.inr(imp * amt) + ')</li></ul>';
     }
@@ -287,19 +291,24 @@
       '<p class="q-note">From the index’s monthly total returns since ' + h.ym(L.m0 || '2007') + ' (' + fwdTop.length + ' stretched months in the record, overlapping). A reading of where the market has been, not a forecast; the strategy does not time the market.</p>';
     return h.card('q2-gauge', 'Market temperature', body, { stamp: h.esc(m.bname) + ' · monthly' });
   }
-  function macroStrip(m) {
-    var h = H(), mac = data.mac; if (!mac || !mac.series) return '';
+  function macroRows(m) {                      // v1.3.4: shared with the PDF
+    var h = H(), mac = data && data.mac; if (!mac || !mac.series) return [];
     var rp = m.rp || [], n = rp.length;
-    return '<div class="q-sub"><h3>Rupee, oil and gold</h3><div class="q-two q2-mac">' + Object.keys(mac.series).map(function (k) {
+    return Object.keys(mac.series).map(function (k) {
       var s = mac.series[k], c = s.c, last = null, m1 = null, y1 = null, i;
       for (i = c.length - 1; i >= 0; i--) if (c[i] != null) { last = c[i]; break; }
       for (i = Math.max(0, c.length - 22); i >= 0; i--) if (c[i] != null) { m1 = c[i]; break; }   // the last close on or before a month ago, so a holiday never leaves it blank
       y1 = c.filter(function (v) { return v != null; })[0];
       var mr = []; for (i = 1; i < c.length; i++) mr.push(c[i] != null && c[i - 1] != null ? c[i] / c[i - 1] - 1 : NaN);
       var off = mr.length - n, xs = [], ys = []; for (i = 0; i < n; i++) { var a = mr[i + off], b = rp[i]; if (h.ok(a) && h.ok(b) && a !== 0) { xs.push(a); ys.push(b); } }
-      var rho = xs.length > 60 ? h.corr(xs, ys) : NaN;
-      return '<div><b>' + h.esc(s.name) + '</b> ' + (k === 'usdinr' ? h.f1(last, 2) : h.ok(last) ? Math.round(last).toLocaleString('en-IN') : '—') + ' <small>1 month ' + h.spc(last / m1 - 1, 1) + ' · a year ' + h.spc(last / y1 - 1, 1) + ' · your book’s daily correlation ' + h.f1(rho, 2) + '</small>' +
-        h.spark(c, 300, 44, { label: s.name + ', a year' }) + '</div>'; }).join('') + '</div></div>';
+      return { name: s.name, c: c, last: k === 'usdinr' ? h.f1(last, 2) : h.ok(last) ? Math.round(last).toLocaleString('en-IN') : '—', m1: last / m1 - 1, y1: last / y1 - 1, rho: xs.length > 60 ? h.corr(xs, ys) : NaN };
+    });
+  }
+  function macroStrip(m) {
+    var h = H(), R = macroRows(m); if (!R.length) return '';
+    return '<div class="q-sub"><h3>Rupee, oil and gold</h3><div class="q-two q2-mac">' + R.map(function (r) {
+      return '<div><b>' + h.esc(r.name) + '</b> ' + r.last + ' <small>1 month ' + h.spc(r.m1, 1) + ' · a year ' + h.spc(r.y1, 1) + ' · your book’s daily correlation ' + h.f1(r.rho, 2) + '</small>' +
+        h.spark(r.c, 300, 44, { label: r.name + ', a year' }) + '</div>'; }).join('') + '</div></div>';
   }
 
   /* ── "since you started": factor attribution ──────────────────────────────────────────────────── */
@@ -512,5 +521,7 @@
       var mm = /^#quant\/(.+)$/.exec(location.hash); if (mm) { var t = decodeURIComponent(mm[1]); setTimeout(function () { var el = root.querySelector('.q-nm[data-t="' + t.replace(/"/g, '') + '"]'); open(m, t, el); }, 60); }
     });
   }
-  W.mfcQuant2 = { after: after, open: open, since: function (m, s2) { return since(m, s2); }, close: close, _book: function () { return M && data ? book(M) : null; } };
+  W.mfcQuant2 = { after: after, open: open, since: function (m, s2) { return since(m, s2); }, close: close, _book: function () { return M && data ? book(M) : null; },
+    // v1.3.4 — read by assets/mfc-quant-report.js (the PDF)
+    _r: { need: need, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd } };
 })();

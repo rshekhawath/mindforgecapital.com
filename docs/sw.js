@@ -1010,7 +1010,10 @@
 // v1.3.3 (layout pass, mfc-v197): tile rows line up whatever a label's length, the quality chart's words sit outside its
 // frame with the red flags beside the table, no line ends on a dot or splits "small-cap", signed tiles are green or red,
 // and 320-360 px phones keep two industries to a line (mfc-quant.css 8, mfc-quant.js 9, mfc-quant2.js 8).
-const CACHE = 'mfc-v197';
+// v1.3.4 (mfc-v198): the Quant report (PDF) is its own A4 report (new assets/mfc-quant-report.js 1): a cover with the key
+// figures and contents, numbered sections, vector charts with axes, page numbers, notes and disclosures; 6 to 14 pages
+// against 10 to 26. Cmd/Ctrl+P in the Quant view gives the same (mfc-quant.css 9, mfc-quant.js 10, mfc-quant2.js 9).
+const CACHE = 'mfc-v198';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

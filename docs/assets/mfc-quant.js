@@ -863,8 +863,8 @@
     });
   }
   function took(v) { if (!ok(v)) return 'not back yet'; var n = Math.round(v); return v < 0.75 ? 'under a month' : n + (n === 1 ? ' month' : ' months'); }
-  function q9(m) {
-    var amt = m.amount || m.value, L = m.base.long && m.base.long[m.b], bn = shortB(m);
+  function stressData(m) {                    // v1.3.4: the figures apart from the drawing, so the PDF shows the same ones
+    var L = m.base.long && m.base.long[m.b];
     var bm = m.d.btm && m.d.btm.books && m.d.btm.books[m.b], worst = null; if (bm) bm.months.forEach(function (x) { if (!worst || x[1] < worst[1]) worst = x; });
     /* v1.3.3: the strategy's worst backtest month gets its index figures too: the index's total return in that calendar
        month and the time it took to get back (quant_data.py month_backs(), or counted here in whole months from the
@@ -880,6 +880,15 @@
     }
     var all = m.stress.map(function (s2) { return { t: s2.label, sub: dayY(s2.from) + ' – ' + dayY(s2.to), r: s2.r, b: s2.b, back: s2.back, fell: ok(s2.b) ? s2.b < 0 : null, tag: s2.est > 0.001 ? pc(s2.est, 0) + ' estimated' : 'own history', you: 'Your portfolio' }; });
     if (worst) all.push({ t: 'The strategy’s worst backtest month', sub: ym(worst[0]), r: worst[1] / 100, b: wIdx, back: wBack, fell: wFell, tag: 'backtest', you: 'The strategy', bt: 1 });
+    var sh = [], rs = m.resid ? m.resid * Math.sqrt(21) : NaN;
+    if (ok(m.b50)) sh.push(['The Nifty 50 down 10%', m.b50 * -0.10]);
+    if (m.szReg) sh.push(['Small caps down 20%, large caps down 10%', m.szReg.bm * -0.10 + m.szReg.bs * -0.10]);
+    if (ok(m.momB)) sh.push(['Momentum reverses 8% in a month', m.momB * -0.08]);
+    var top = m.names.slice().sort(function (a, z) { return z.rs - a.rs; })[0]; if (top) sh.push([esc(top.n) + ', the largest risk, down 30%', top.w * -0.30]);
+    return { all: all, sh: sh, rs: rs };
+  }
+  function q9(m) {
+    var amt = m.amount || m.value, bn = shortB(m), SD = stressData(m), all = SD.all, sh = SD.sh, rs = SD.rs;
     var mx = Math.max.apply(null, all.map(function (x) { return Math.max(ok(x.r) ? Math.abs(x.r) : 0, ok(x.b) ? Math.abs(x.b) : 0); }).concat([0.01]));
     var pbar = function (lab, v, cls) { return '<div class="q-pb"><span class="q-pbl">' + lab + '</span><span class="q-pbt"><span class="q-pbf ' + cls + (ok(v) && v > 0 ? ' q-pbf-up' : '') + '" style="width:' + (ok(v) ? Math.max(1.5, Math.min(100, Math.abs(v) / mx * 100)) : 0).toFixed(1) + '%"></span></span><span class="q-pbv ' + sg(v) + '">' + (ok(v) ? spc(v) : '—') + '</span></div>'; };
     var cards = all.map(function (x) {
@@ -888,11 +897,6 @@
         pbar(x.you, x.r, 'q-pbf-you') + pbar('The ' + esc(bn), x.b, 'q-pbf-idx') +
         '<p class="q-scn-f"><span>' + (back ? 'The ' + esc(bn) + ' ' + back : '') + '</span><span class="q-scn-tag">' + x.tag + '</span></p></div>';
     }).join('');
-    var sh = [], rs = m.resid ? m.resid * Math.sqrt(21) : NaN;
-    if (ok(m.b50)) sh.push(['The Nifty 50 down 10%', m.b50 * -0.10]);
-    if (m.szReg) sh.push(['Small caps down 20%, large caps down 10%', m.szReg.bm * -0.10 + m.szReg.bs * -0.10]);
-    if (ok(m.momB)) sh.push(['Momentum reverses 8% in a month', m.momB * -0.08]);
-    var top = m.names.slice().sort(function (a, z) { return z.rs - a.rs; })[0]; if (top) sh.push([esc(top.n) + ', the largest risk, down 30%', top.w * -0.30]);
     var smx = Math.max.apply(null, sh.map(function (r) { return Math.abs(r[1]) || 0; }).concat([0.01]));
     var big = m.stress.slice().sort(function (a, z) { return a.r - z.r; })[0];
     return card('q-stress', 'Stress tests', '<div class="q-scns">' + cards + '</div>' +
@@ -1001,8 +1005,8 @@
       '<p class="q-note">Information only, at 20% short-term and 12.5% long-term above ₹1.25 lakh a year, before surcharge and cess. The column is each name sold on its own; the total above sets this year’s losses against its gains (a short-term loss against either kind) and takes the exemption first. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.</p>',
       { stamp: 'From the orders this page recorded' });
   }
-  function q13(m) {
-    var bm = m.d.btm && m.d.btm.books && m.d.btm.books[m.b]; if (!bm) return '';
+  function btData(m) {                        // v1.3.4: shared with the PDF
+    var bm = m.d.btm && m.d.btm.books && m.d.btm.books[m.b]; if (!bm) return null;
     var v = bm.months.map(function (x) { return x[1]; }), pos = v.filter(function (x) { return x > 0; }), neg = v.filter(function (x) { return x <= 0; });
     var run = 0, best = 0; v.forEach(function (x) { run = x < 0 ? run + 1 : 0; best = Math.max(best, run); });
     var lo = Math.floor(Math.min.apply(null, v) / 5) * 5, hi = Math.ceil(Math.max.apply(null, v) / 5) * 5, bins = []; for (var b = lo; b < hi; b += 5) bins.push([b, 0]);
@@ -1010,12 +1014,17 @@
     var mx = Math.max.apply(null, bins.map(function (x) { return x[1]; }));
     var roll = []; for (var i = 11; i < v.length; i++) { var g = 1; for (var j = i - 11; j <= i; j++) g *= 1 + v[j] / 100; roll.push(g - 1); }
     var years = {}; bm.months.forEach(function (x) { var y = x[0].slice(0, 4), mo = +x[0].slice(5) - 1; (years[y] = years[y] || [])[mo] = x[1]; });
-    var minM = Math.min.apply(null, v);
+    var rf = ((m.base.rf && m.base.rf.pct) || 6) / 100, g1 = 1, pk = 1, mdd = 0; v.forEach(function (x) { g1 *= 1 + x / 100; pk = Math.max(pk, g1); mdd = Math.min(mdd, g1 / pk - 1); });
+    var annB = Math.pow(g1, 12 / v.length) - 1, sdB = sd(v.map(function (x) { return x / 100; })) * Math.sqrt(12), ddB = Math.sqrt(mean(v.map(function (x) { var q = Math.min(x / 100 - rf / 12, 0); return q * q; }))) * Math.sqrt(12);
+    return { bm: bm, v: v, pos: pos, neg: neg, best: best, lo: lo, hi: hi, bins: bins, mx: mx, roll: roll, years: years, minM: Math.min.apply(null, v),
+             sharpe: (annB - rf) / sdB, sortino: (annB - rf) / ddB, calmar: mdd ? annB / Math.abs(mdd) : NaN, mdd: mdd };
+  }
+  function q13(m) {
+    var B = btData(m); if (!B) return '';
+    var bm = B.bm, v = B.v, pos = B.pos, neg = B.neg, best = B.best, lo = B.lo, hi = B.hi, bins = B.bins, mx = B.mx, roll = B.roll, years = B.years, minM = B.minM;
     return card('q-model', 'The strategy, by the numbers', '<p class="q-p"><b>Backtest.</b> ' + esc(bm.range) + '. Monthly returns before tax, as printed on the strategy page. Not this portfolio’s record.</p>' +
-      '<ul class="q-facts"><li>Positive months <b>' + pos.length + ' of ' + v.length + '</b> (' + pc(pos.length / v.length, 0) + ')</li><li>Average up month <b class="q-pos">' + spc(mean(pos) / 100) + '</b> · average down month <b class="q-neg">' + spc(mean(neg) / 100) + '</b></li><li>Worst month <b class="q-neg">' + spc(minM / 100) + '</b> · longest losing run <b>' + best + ' months</b></li>' + (function () {
-        var rf = ((m.base.rf && m.base.rf.pct) || 6) / 100, g = 1, pk = 1, mdd = 0; v.forEach(function (x) { g *= 1 + x / 100; pk = Math.max(pk, g); mdd = Math.min(mdd, g / pk - 1); });
-        var annB = Math.pow(g, 12 / v.length) - 1, sdB = sd(v.map(function (x) { return x / 100; })) * Math.sqrt(12), ddB = Math.sqrt(mean(v.map(function (x) { var q = Math.min(x / 100 - rf / 12, 0); return q * q; }))) * Math.sqrt(12);
-        return '<li>' + seps('Sharpe <b>' + f1((annB - rf) / sdB, 2) + '</b> · Sortino <b>' + f1((annB - rf) / ddB, 2) + '</b> · Calmar <b>' + f1(mdd ? annB / Math.abs(mdd) : NaN, 2) + '</b> · max drawdown <b class="q-neg">' + pc(mdd) + '</b> <small>(backtest, monthly, before tax)</small>') + '</li>'; })() + '</ul>' +
+      '<ul class="q-facts"><li>Positive months <b>' + pos.length + ' of ' + v.length + '</b> (' + pc(pos.length / v.length, 0) + ')</li><li>Average up month <b class="q-pos">' + spc(mean(pos) / 100) + '</b> · average down month <b class="q-neg">' + spc(mean(neg) / 100) + '</b></li><li>Worst month <b class="q-neg">' + spc(minM / 100) + '</b> · longest losing run <b>' + best + ' months</b></li>' +
+        '<li>' + seps('Sharpe <b>' + f1(B.sharpe, 2) + '</b> · Sortino <b>' + f1(B.sortino, 2) + '</b> · Calmar <b>' + f1(B.calmar, 2) + '</b> · max drawdown <b class="q-neg">' + pc(B.mdd) + '</b> <small>(backtest, monthly, before tax)</small>') + '</li></ul>' +
       '<div class="q-sub"><h3>Monthly returns</h3><div class="q-hist" role="img" aria-label="Histogram of the backtest’s monthly returns">' + bins.map(function (x) { return '<div class="q-hb ' + (x[0] < 0 ? 'q-hbn' : '') + '" style="height:' + (x[1] / mx * 100).toFixed(0) + '%" title="' + x[0] + '% to ' + (x[0] + 5) + '%: ' + x[1] + ' months"><span>' + (x[1] || '') + '</span></div>'; }).join('') + '</div><p class="q-note">Buckets of 5 points, from ' + lo + '% to ' + hi + '%.</p></div>' +
       '<div class="q-sub"><h3>Rolling 12 months</h3>' + spark(roll, 600, 70, { fill: 1, label: 'Backtest return over each rolling 12 months' }) + '</div>' +
       '<div class="q-sub"><h3>Calendar</h3><div class="q-tw"><table class="q-t q-cal"><thead><tr><th>Year</th>' + MON.map(function (x) { return '<th class="q-n">' + x + '</th>'; }).join('') + '</tr></thead><tbody>' +
@@ -1115,6 +1124,7 @@
     if (m.b !== 'ma') nseProm(m);
     drawHeat(m); flags(m); countUp(); watch(); waitLive(m); spy();
     if (W.mfcQuant2) W.mfcQuant2.after(m, root);
+    setTimeout(report, 1500);
   }
   /* v1.3.2 — the section bar sticks right under the nav (its height measured, so no gap to paint over), shows when it
      is stuck, and marks the section on screen, scrolling that chip into view. One rAF per scroll, nothing when hidden. */
@@ -1178,6 +1188,14 @@
       })(t0);
     });
   }
+  /* v1.3.4: the PDF is its own file (assets/mfc-quant-report.js), fetched once the view has been drawn, so the button
+     and Cmd/Ctrl+P are ready without the view waiting for it */
+  var rep = null;
+  function report() {
+    if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=1'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    return rep;
+  }
   var io = null, seen = {};
   function watch() {
     if (!('IntersectionObserver' in W)) return;
@@ -1199,7 +1217,7 @@
     if (q === 'preset') { sheet.preset = b.getAttribute('data-k'); var c = D.getElementById('q-hold'); if (c) { c.outerHTML = q5(M); } }
     else if (q === 'sort') { var k = b.getAttribute('data-k'); if (sheet.sort === k) sheet.dir = -sheet.dir; else { sheet.sort = k; sheet.dir = k === 'n' ? 1 : -1; } D.getElementById('q-sheet').innerHTML = sheetRows(M); var nb = D.querySelector('#q-sheet [data-k="' + k + '"]'); if (nb) nb.focus(); }
     else if (q === 'csv') { csv(M); track('quant_export', 'csv'); }
-    else if (q === 'print') { track('quant_export', 'pdf'); D.documentElement.classList.add('q-print'); setTimeout(function () { W.print(); setTimeout(function () { D.documentElement.classList.remove('q-print'); }, 500); }, 50); }
+    else if (q === 'print') { track('quant_export', 'pdf'); report().then(function (r) { if (r) return r.open(b); W.print(); }).catch(function () { W.print(); }); }   // v1.3.4: the report; the page itself only if its file can't load
     else if (q === 'tear') {
       var t = b.getAttribute('data-t'), row = D.getElementById('q-tear-' + t), x = M.names.filter(function (y) { return y.t === t; })[0]; if (!row || !x) return;
       if (W.mfcQuant2 && W.mfcQuant2.open(M, t, b)) return;              // v1.3.0: the stock dossier
@@ -1239,6 +1257,8 @@
     // v1.3.0 — shared with assets/mfc-quant2.js (the dossier, the monitor and the risk model)
     _h: { S: S, J: J, esc: esc, ok: ok, f1: f1, pc: pc, spc: spc, inr: inr, cr: cr, lakh: lakh, day: day, dayY: dayY, fmt: fmt, bar: bar, spark: spark, card: card, tip: tip,
           track: track, tear: tear, fname: fname, mean: mean, sd: sd, quant: quant, corr: corr, beta: beta, compound: compound, drawdowns: drawdowns, under: under, dx: dx, seps: seps, ym: ym,
+          // v1.3.4 — and with assets/mfc-quant-report.js (the PDF)
+          TIP: TIP, LENS: LENS, shortB: shortB, indKey: indKey, word: word, cell: cell, pcTiny: pcTiny, took: took, exitTile: exitTile, stressData: stressData, btData: btData, sinceStart: sinceStart,
           render: function () { if (M) { var y = W.scrollY; render(M); W.scrollTo(0, y); } } }
   };
 })();
