@@ -1013,7 +1013,8 @@
 // v1.3.4 (mfc-v198): the Quant report (PDF) is its own A4 report (new assets/mfc-quant-report.js 1): a cover with the key
 // figures and contents, numbered sections, vector charts with axes, page numbers, notes and disclosures; 6 to 14 pages
 // against 10 to 26. Cmd/Ctrl+P in the Quant view gives the same (mfc-quant.css 9, mfc-quant.js 10, mfc-quant2.js 9).
-const CACHE = 'mfc-v198';
+// v1.3.4 (follow-up, mfc-v199): the report's tax table fits its page (mfc-quant-report.js 2, mfc-quant.js 11).
+const CACHE = 'mfc-v199';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

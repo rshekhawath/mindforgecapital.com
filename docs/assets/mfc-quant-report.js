@@ -63,7 +63,7 @@
     'tr.tot>*{border-top:1px solid #8ea6d6;border-bottom:0;font-weight:700;color:#0c1831;background:#f8fafe}' +
     'tr.grp>*{padding-top:9px;font-size:8.5px;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#1a50d8;border-bottom-color:#b9c9ea}' +
     '.you{font-weight:700;color:#0c1831;background:#f1f5fe}td small,th small{font-size:9px;font-weight:400;color:#64748b}td small.l,th small.l{display:block}' +
-    '.dense th,.dense td{padding-top:3.4px;padding-bottom:3.4px;font-size:10px}.dense thead th{font-size:8.2px}' +
+    '.dense th,.dense td{padding-top:3.4px;padding-bottom:3.4px;font-size:10px}.dense thead th{font-size:8.2px}.dense td .pill{margin-top:0;margin-bottom:0;line-height:1.3}' +
     /* facts */
     '.f{list-style:none}.f li{display:flex;justify-content:space-between;gap:14px;padding:4.3px 0;border-bottom:.75px solid #e4eaf5}.f li:last-child{border-bottom:0}.f li>:last-child{text-align:right}.f.p li{display:block}' +
     /* bars */
