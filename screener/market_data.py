@@ -10,7 +10,9 @@ publishes elsewhere. None carries a pick, a book's weights, or anything from IP/
                                        breadth, FII/DII flows, size and style
                                        leadership, industry moves, a regime label
     docs/screener/bench-attr.json      each benchmark leg's industry weights and
-                                       returns since the last rebalance
+                                       returns since the last rebalance; (v1.3.3) every
+                                       Fundamentals measure for each book's index and
+                                       the market's median company (build_fund)
     docs/screener/signals.json         per-symbol trend, valuation and liquidity
                                        fields, compacted from the public snapshot
     docs/screener/closes-lm.json       ~3 months of official NSE closes for the
@@ -48,7 +50,7 @@ from datetime import date, datetime, timedelta, timezone
 ROOT  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS  = os.path.join(ROOT, 'docs')
 SCR   = os.path.join(DOCS, 'screener')
-CACHE = os.path.join(ROOT, 'screener', 'data')
+CACHE = os.environ.get('MFC_CACHE') or os.path.join(ROOT, 'screener', 'data')
 DRY   = '--dry' in sys.argv
 
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
@@ -77,6 +79,7 @@ ETFS = ['NIFTYBEES', 'JUNIORBEES', 'MID150BEES', 'HDFCSML250', 'BANKBEES', 'ITBE
         'MAFANG', 'GOLDBEES', 'SILVERBEES', 'LIQUIDBEES', 'EBBETF0431', 'GILT5YBEES', 'CPSEETF',
         'MOM30IETF', 'QUAL30IETF', 'VAL30IETF', 'LOWVOLIETF']
 CONSTITUENTS = {
+    'nifty50':     'ind_nifty50list.csv',
     'nifty100':    'ind_nifty100list.csv',
     'midcap150':   'ind_niftymidcap150list.csv',
     'smallcap250': 'ind_niftysmallcap250list.csv',
@@ -274,6 +277,99 @@ def ff_weight(snap_row):
         return float(mc) * (float(ff) / 100.0 if isinstance(ff, (int, float)) and 0 < ff <= 100 else 1.0)
     except Exception:
         return 0.0
+
+
+# v1.3.3 — every row of the Quant view's Fundamentals card, for the index and for the market, so its "Index" and
+# "Market median" columns are never blank. Computed at each refresh from the same snapshot the card's "Yours" column
+# reads, by the same methods (mfc-quant.js compute()):
+#   h  harmonic, weighted (P/E, forward P/E, P/B, EV/EBITDA): a loss-maker counts as no earnings, not as a negative
+#   m  weighted mean (the yields)
+#   q  weighted median (the rest, so one company with near-zero equity or a tiny base cannot carry the figure)
+# ROE is look-through (P/B over P/E) and earnings growth is the book's: earnings per rupee held against a year ago,
+# each company's growth held to -90%..+300%. The market is the median listed company, multiples over positive values.
+FUND = (('pe', 'pe_ratio', 'h'), ('pef', 'pe_forward', 'h'), ('pb', 'pb_ratio', 'h'), ('eveb', 'ev_ebitda', 'h'),
+        ('ey', 'earnings_yield', 'm'), ('fcf', 'fcf_yield', 'm'), ('dy', 'dividend_yield', 'm'),
+        ('peg', 'peg_ratio', 'q'), ('roce', 'roce', 'q'), ('nm', 'net_margin', 'q'), ('de', 'debt_to_equity', 'q'),
+        ('ic', 'interest_coverage', 'q'), ('rg', 'revenue_growth', 'q'), ('egm', 'earnings_growth', 'q'))
+MULTIPLES = ('pe', 'pef', 'pb', 'eveb', 'peg')
+
+
+def _fnum(v):
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+
+
+def _wq(pairs, f):
+    p = sorted((v, w) for v, w in pairs if v is not None and w > 0)
+    if not p:
+        return None
+    tw, c = sum(w for _, w in p), 0.0
+    for v, w in p:
+        c += w
+        if c >= f * tw - 1e-12:
+            return v
+    return p[-1][0]
+
+
+def fund_stats(pairs):
+    """[(snapshot row, weight)] -> {pe, pef, pb, eveb, ey, fcf, dy, peg, roce, nm, de, ic, rg, egm, roe, eg, n}."""
+    pairs = [(r, w) for r, w in pairs if r and w > 0]
+    tw = sum(w for _, w in pairs)
+    if not tw:
+        return {}
+    pairs = [(r, w / tw) for r, w in pairs]
+    out = {'n': len(pairs)}
+    for k, f, how in FUND:
+        have = [(v, w) for v, w in ((_fnum(r.get(f)), w) for r, w in pairs) if v is not None]
+        ws = sum(w for _, w in have)
+        if how == 'q':
+            out[k] = r2(_wq(have, 0.5), 2)
+        elif ws < 0.4:                                  # under 40% of the index by weight: no figure, as on the card
+            out[k] = None
+        elif how == 'h':
+            inv = sum(w / v for v, w in have if v > 0)
+            out[k] = r2(ws / inv, 2) if inv > 0 else None
+        else:
+            out[k] = r2(sum(w * v for v, w in have) / ws, 2)
+    out['roe'] = r2(out['pb'] / out['pe'] * 100, 1) if out.get('pb') and out.get('pe') else None
+    now = then = 0.0
+    for r, w in pairs:
+        ey, pe, g = _fnum(r.get('earnings_yield')), _fnum(r.get('pe_ratio')), _fnum(r.get('earnings_growth'))
+        if ey is None and pe and pe > 0:
+            ey = 100.0 / pe
+        if not (ey and ey > 0) or g is None:
+            continue
+        g = max(-90.0, min(300.0, g))
+        now += w * ey
+        then += w * ey / (1 + g / 100.0)
+    out['eg'] = r2((now / then - 1) * 100, 1) if then > 0 else None
+    return out
+
+
+def market_medians(snap):
+    """The median listed company on each measure (valuation multiples over positive values only)."""
+    out = {'n': len(snap)}
+    for k, f, _ in FUND + (('roe', 'roe', 'q'),):
+        v = [x for x in (_fnum(r.get(f)) for r in snap.values()) if x is not None and (x > 0 or k not in MULTIPLES)]
+        v.sort()
+        out[k] = r2((v[len(v) // 2] + v[(len(v) - 1) // 2]) / 2, 2) if len(v) >= 50 else None
+    out['eg'] = out.get('egm')
+    return out
+
+
+def build_fund(snap):
+    """{'fund': {book: index measures}, 'market': medians}: SmallMicro against the Smallcap 250, LargeMidcap against
+    the Nifty 100 and Midcap 150 half and half (the LargeMidcap 250's own rule), MultiAsset against the Nifty 50."""
+    def leg(key, share=1.0):
+        rows = [(snap.get(c['sym']), ff_weight(snap.get(c['sym']))) for c in (fetch_constituents(key) or [])]
+        tw = sum(w for r, w in rows if r and w > 0)
+        return [(r, share * w / tw) for r, w in rows if r and w > 0] if tw else []
+    fund = {}
+    for book, legs in (('sm', (('smallcap250', 1.0),)), ('lm', (('nifty100', 0.5), ('midcap150', 0.5))),
+                       ('ma', (('nifty50', 1.0),))):
+        pairs = [p for k, sh in legs for p in leg(k, sh)]
+        if pairs:
+            fund[book] = fund_stats(pairs)
+    return {'fund': fund, 'market': market_medians(snap)}
 
 
 def build_market(ycl, sessions, snap, rebal, as_of, prev, cons500):
@@ -644,6 +740,12 @@ def main():
     try:
         if rebal:
             ba = build_bench_attr(sessions, snap, rebal, as_of, ycl)
+            try:
+                ba.update(build_fund(snap))
+                log('fundamentals: ' + ' · '.join(f"{b} P/E {v.get('pe')} ROE {v.get('roe')}" for b, v in ba['fund'].items())
+                    + f" · market median P/E {ba['market'].get('pe')}")
+            except Exception as e:
+                log(f'fundamentals failed: {e} — the card falls back to P/E, P/B and ROE')
             if ba['legs']:
                 write_json(os.path.join(SCR, 'bench-attr.json'), ba)
                 for t, l in ba['legs'].items():

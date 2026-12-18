@@ -82,6 +82,7 @@
     return (v < 0 ? '−' : '') + '₹' + s + u;
   }
   function cr(v) { if (!ok(v)) return '—'; var a = Math.abs(v); return (v < 0 ? '−' : '') + '₹' + (a >= 100 ? Math.round(a).toLocaleString('en-IN') : a.toFixed(a >= 10 ? 1 : 2)) + ' cr'; }
+  function pcTiny(v) { return ok(v) && v > 0 && v < 0.00005 ? 'under 0.01%' : pc(v, 2); }   // v1.3.3: a position too small to show, not "0.00%"
   function dx(v) { return ok(v) ? (v < 0.01 ? 'under 0.01' : f1(v, 2)) : '—'; }
   function sg(v) { return ok(v) ? (v < 0 ? 'q-neg' : 'q-pos') : ''; }
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -444,7 +445,8 @@
         if (!(ey > 0) || !ok(g)) return; g = Math.max(-90, Math.min(300, g)); now += x.w * ey; then += x.w * ey / (1 + g / 100); c2++; });
       m.fund.eg = { v: then > 0 ? (now / then - 1) * 100 : NaN, n: c2, agg: 1 };
     })();
-    if (d.sig && d.sig.rows) {
+    if (d.ba && d.ba.market) { m.uni = {}; Object.keys(d.ba.market).forEach(function (k) { var v = d.ba.market[k]; m.uni[k] = v == null ? NaN : v; }); }
+    else if (d.sig && d.sig.rows) {
       var uni = { pe: [], pb: [], roe: [] }; Object.keys(SIG).forEach(function (k) { var g = SIG[k]; if (ok(g[ix('pe')]) && g[ix('pe')] > 0) uni.pe.push(g[ix('pe')]); if (ok(g[ix('pb')]) && g[ix('pb')] > 0) uni.pb.push(g[ix('pb')]); if (ok(g[ix('roe')])) uni.roe.push(g[ix('roe')]); });
       m.uni = { pe: quant(uni.pe, 0.5), pb: quant(uni.pb, 0.5), roe: quant(uni.roe, 0.5) };
     }
@@ -461,6 +463,7 @@
   }
   function indKey(x) { var k = String(x.ind || (x.co && x.co.sector) || '').trim(); return NSE_IND[k.toLowerCase()] || k || 'Other'; }
   function benchStats(b, ba) {
+    if (ba && ba.fund && ba.fund[b]) { var o = { mixed: b === 'lm' ? 1 : 0 }; Object.keys(ba.fund[b]).forEach(function (k) { var v = ba.fund[b][k]; o[k] = v == null ? NaN : v; }); return o; }
     if (!ba || !ba.legs) return null;
     if (b === 'sm') return ba.legs['NIFTYSMLCAP250.NS'] ? ba.legs['NIFTYSMLCAP250.NS'].stats : null;
     if (b === 'lm') { var a = ba.legs['^CNX100'], z = ba.legs['NIFTYMIDCAP150.NS']; if (!a || !z) return null; return { pe: (a.stats.pe + z.stats.pe) / 2, pb: (a.stats.pb + z.stats.pb) / 2, roe: (a.stats.roe + z.stats.roe) / 2, mixed: 1 }; }
@@ -486,19 +489,19 @@
       var k = indKey(x); (groups[k] = groups[k] || { w: 0, rw: 0, names: [] }); groups[k].w += w0; groups[k].rw += w0 * x.rc; groups[k].names.push(x);
     });
     if (!(tw > 0)) return null;
-    var Rp = 0, rows = [], Rb = 0, bw = 0;
+    var Rp = 0, rows = [], Rb = 0, bw = 0, tot = { a: 0, s: 0, i: 0 };
     Object.keys(bi.ind).forEach(function (k) { bw += bi.ind[k].w; Rb += bi.ind[k].w * bi.ind[k].r; });
     Rb = bw > 0 ? Rb / bw / 100 : 0;
     var all = {}; Object.keys(groups).concat(Object.keys(bi.ind)).forEach(function (k) { all[k] = 1; });
     Object.keys(all).forEach(function (k) {
       var g = groups[k], wp = g ? g.w / tw : 0, rpj = g && g.w ? g.rw / g.w : 0, bj = bi.ind[k], wbj = bj ? bj.w / bw : 0, rbj = bj ? bj.r / 100 : Rb;
       var alloc = (wp - wbj) * (rbj - Rb), sel = wbj * (rpj - rbj), inter = (wp - wbj) * (rpj - rbj);
-      Rp += wp * rpj;
+      Rp += wp * rpj; tot.a += alloc; tot.s += sel; tot.i += inter;
       if (wp > 0 || wbj > 0.02) rows.push({ k: k, wp: wp, wb: wbj, rp: g ? rpj : NaN, rb: rbj, alloc: alloc, sel: sel, inter: inter });
     });
     rows.sort(function (a, z) { return Math.abs(z.alloc + z.sel + z.inter) - Math.abs(a.alloc + a.sel + a.inter); });
     m.names.forEach(function (x) { x.contrib = ok(x.rc) ? x.w0 / tw * x.rc : NaN; });
-    return { from: m.ses[i0], rows: rows, Rp: Rp, Rb: Rb };
+    return { from: m.ses[i0], rows: rows, Rp: Rp, Rb: Rb, tot: tot };
   }
 
   /* ── drawing ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -535,7 +538,7 @@
     return '<div class="q-tiles">' + T.map(function (t) { return '<div class="q-tile"><div class="q-tk">' + t[0] + ' ' + tip(t[3], t[0]) + '</div><div class="q-tv" data-cnt>' + t[1] + '</div><div class="q-ts">' + esc(t[2]) + '</div></div>'; }).join('') + '</div>';
   }
   function exitTile(m) { var mx = 0, any = false; m.names.forEach(function (x) { if (ok(x.exit20)) { any = true; mx = Math.max(mx, x.exit20); } }); return any ? (mx < 0.1 ? 'under 0.1' : f1(mx, mx < 10 ? 1 : 0)) : '—'; }
-  function shortB(m) { return String(m.bname || 'index').replace(/^Nifty /, '').replace(/ TRI$/, ''); }
+  function shortB(m) { var b = String(m.bname || 'index').replace(/ TRI$/, ''); return /^Nifty \d+$/.test(b) ? b : b.replace(/^Nifty /, ''); }   // v1.3.3: "Nifty 50", not "50"
   function stamp(m) { return (m.ses.length - 1) + ' sessions to ' + day(m.asof, 1) + ' · ' + esc(m.bname) + ' · ' + (lens === 'start' ? 'since you started' : 'as held today'); }
 
   /* ── the modules ───────────────────────────────────────────────────────────────────────────────────── */
@@ -582,28 +585,37 @@
     var body = '<div class="q-sub"><h3>Style tilts, from the holdings ' + tip('tilt', 'tilt') + '</h3><ul class="q-tilts">' + (m.tilts || []).map(function (t) {
       return '<li><span class="q-bl">' + esc(t.name) + '</span>' + dbar(t.z) + '<span class="q-bv">' + f1(t.z, 2) + ' <small>' + word(t.z) + '</small></span></li>'; }).join('') + '</ul>' +
       '<p class="q-note">0 is the ' + esc(shortB(m)) + '’s own companies, weighted by size. Bars run to ±3 standard deviations. Textbook measures on public data.</p></div>';
-    if (m.reg) body += '<div class="q-sub"><h3>Style, from the daily returns</h3><div class="q-tw"><table class="q-t"><thead><tr><th>Driver</th><th class="q-n">Loading</th><th class="q-n">± 95%</th></tr></thead><tbody>' +
+    if (m.reg) body += '<div class="q-sub"><h3>Style, from the daily returns</h3><div class="q-tw"><table class="q-t q-nostack"><thead><tr><th>Driver</th><th class="q-n">Loading</th><th class="q-n">± 95%</th></tr></thead><tbody>' +
       m.reg.names.map(function (nm, i) { return '<tr><td>' + esc(nm) + '</td><td class="q-n">' + f1(m.reg.b[i], 2) + '</td><td class="q-n">' + f1(1.96 * m.reg.se[i], 2) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       (m.split ? '<p class="q-note">What explained the moves: the market <b>' + pc(m.split.mkt, 0) + '</b>, styles and size <b>' + pc(m.split.styles, 0) + '</b>, the stocks themselves <b>' + pc(m.split.spec, 0) + '</b> (R² ' + pc(m.reg.r2, 0) + '). Styles are NSE’s four style indices, each less the Nifty 100.</p>' : '') + '</div>';
     body += '<div class="q-sub"><h3>Integrity Score lenses</h3><ul class="q-bars">' + lensRow.map(function (l) { return '<li><span class="q-bl">' + l[0] + '</span><span class="q-bar"><span style="width:' + (ok(l[1]) ? l[1] : 0) + '%;background:' + l[2] + '"></span></span><span class="q-bv">' + f1(l[1], 0) + '</span></li>'; }).join('') +
       '</ul><p class="q-note">Each holding’s lens score (0–100), averaged by weight. The same lenses as on each company’s Integrity Score page.</p></div>';
-    if (st.length) body += '<div class="q-sub"><h3>Style weather</h3><div class="q-tw"><table class="q-t"><thead><tr><th>Style index</th><th class="q-n">A month</th><th class="q-n">Since the rebalance</th></tr></thead><tbody>' +
+    if (st.length) body += '<div class="q-sub"><h3>Style weather</h3><div class="q-tw"><table class="q-t q-nostack"><thead><tr><th>Style index</th><th class="q-n">A month</th><th class="q-n">Since the rebalance</th></tr></thead><tbody>' +
       st.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="q-n ' + sg(x.m1) + '">' + spc(x.m1 / 100) + '</td><td class="q-n ' + sg(x.cyc) + '">' + spc(x.cyc / 100) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     return card('q-factors', 'Factors and style', body, { stamp: 'Holdings today · returns over ' + (m.ses.length - 1) + ' sessions',
       reading: big ? 'Your strongest tilt is <b>' + esc(big.name.toLowerCase()) + '</b> (' + f1(big.z, 2) + ')' + (sw ? ', and ' + esc(sw.name) + ' is ' + (sw.m1 < 0 ? 'down ' : 'up ') + Math.abs(sw.m1).toFixed(1) + '% this month.' : '.') : '' });
   }
+  function qtile(k, v, sub, cls) { return '<div class="q-tile"><div class="q-tk">' + k + '</div><div class="q-tv' + (cls ? ' ' + cls : '') + '">' + v + '</div><div class="q-ts">' + (sub || '') + '</div></div>'; }
   function q4(m) {
     if (m.b === 'ma') return '';
     if (m.demo) return lock('q-attr', 'Attribution', 'What added to the return since the rebalance and what took away: industry allocation against stock selection (Brinson), and each stock’s contribution.');
     var a = m.attr; if (!a) return card('q-attr', 'Attribution', '<p class="q-p">Attribution needs the index’s industry figures since the rebalance, which aren’t in yet. They arrive with the evening data.</p>');
-    var mx = Math.max.apply(null, a.rows.map(function (r) { return Math.abs(r.alloc + r.sel + r.inter); }).concat([0.0001]));
-    var tot = a.rows.reduce(function (s2, r) { s2.a += r.alloc; s2.s += r.sel; s2.i += r.inter; return s2; }, { a: 0, s: 0, i: 0 });
+    var tot = a.tot, shown = a.rows.reduce(function (s2, r) { return s2 + r.alloc + r.sel + r.inter; }, 0), small = tot.a + tot.s + tot.i - shown;
+    var rows = a.rows.map(function (r) { return { k: r.k, wp: r.wp, wb: r.wb, a: r.alloc, s: r.sel, i: r.inter, t: r.alloc + r.sel + r.inter }; });
+    var mx = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.t); }).concat([0.0001]));
+    var bigN = rows.slice().sort(function (p, z) { return Math.abs(z.t) - Math.abs(p.t); }).slice(0, 8), rest = rows.filter(function (r) { return bigN.indexOf(r) < 0; });
+    var byT = function (p, z) { return z.t - p.t; }, s2p = function (v) { return Math.abs(v) < 0.00005 ? '0.00%' : spc(v, 2); };   // no "−0.00%"
+    var li = function (r) { return '<li><span class="q-attn">' + esc(r.k) + '<small>weight ' + pc(r.wp) + ' · index ' + pc(r.wb) + '</small></span>' + dbar(r.t / mx * 3) +
+      '<span class="q-attv ' + sg(r.t) + '">' + s2p(r.t) + '</span><span class="q-attb">allocation ' + s2p(r.a) + ' · selection ' + s2p(r.s) + ' · interaction ' + s2p(r.i) + '</span></li>'; };
     var byStock = m.names.filter(function (x) { return ok(x.contrib); }).sort(function (p, z) { return z.contrib - p.contrib; });
     var cm = Math.max.apply(null, byStock.map(function (x) { return Math.abs(x.contrib); }).concat([0.0001]));
-    return card('q-attr', 'Attribution', '<div class="q-sub"><h3>By industry, against the index ' + tip('brinson', 'Brinson') + '</h3><div class="q-tw"><table class="q-t"><thead><tr><th>Industry</th><th class="q-n">Your weight</th><th class="q-n">Index</th><th class="q-n">Allocation</th><th class="q-n">Selection</th><th class="q-n">Interaction</th><th class="q-n">Total</th></tr></thead><tbody>' +
-      a.rows.map(function (r) { var t = r.alloc + r.sel + r.inter; return '<tr><td>' + esc(r.k) + '</td><td class="q-n">' + pc(r.wp) + '</td><td class="q-n">' + pc(r.wb) + '</td><td class="q-n ' + sg(r.alloc) + '">' + spc(r.alloc, 2) + '</td><td class="q-n ' + sg(r.sel) + '">' + spc(r.sel, 2) + '</td><td class="q-n ' + sg(r.inter) + '">' + spc(r.inter, 2) + '</td><td class="q-n ' + sg(t) + '">' + spc(t, 2) + ' ' + '<span class="q-mini">' + dbar(t / mx * 3) + '</span></td></tr>'; }).join('') +
-      '</tbody><tfoot><tr><th>All</th><td></td><td></td><td class="q-n ' + sg(tot.a) + '">' + spc(tot.a, 2) + '</td><td class="q-n ' + sg(tot.s) + '">' + spc(tot.s, 2) + '</td><td class="q-n ' + sg(tot.i) + '">' + spc(tot.i, 2) + '</td><td class="q-n ' + sg(a.Rp - a.Rb) + '">' + spc(a.Rp - a.Rb, 2) + '</td></tr></tfoot></table></div>' +
-      '<p class="q-note">Yours ' + spc(a.Rp) + ' against the index’s ' + spc(a.Rb) + ' (estimated from its industries), from the close of ' + day(a.from) + '.</p></div>' +
+    var gap = a.Rp - a.Rb;
+    return card('q-attr', 'Attribution', '<div class="q-tiles">' + qtile('Against the index', spc(gap, 2), 'yours ' + spc(a.Rp) + ' · index ' + spc(a.Rb), sg(gap)) +
+      qtile('Allocation', spc(tot.a, 2), 'which industries you held', sg(tot.a)) + qtile('Selection', spc(tot.s, 2), 'the companies within them', sg(tot.s)) + qtile('Interaction', spc(tot.i, 2), 'the two together', sg(tot.i)) + '</div>' +
+      '<div class="q-sub"><h3>By industry, against the index ' + tip('brinson', 'Brinson') + '</h3><ul class="q-attl">' + bigN.sort(byT).map(li).join('') + '</ul>' +
+      (rest.length ? '<details class="q-more"><summary>The other ' + rest.length + ' industr' + (rest.length === 1 ? 'y' : 'ies') + ', smaller effects</summary><ul class="q-attl">' + rest.sort(byT).map(li).join('') + '</ul></details>' : '') +
+      (Math.abs(small) >= 0.00005 ? '<p class="q-note">Industries under 2% of the index that you don’t hold: ' + spc(small, 2) + ' between them, in the totals above.</p>' : '') +
+      '<p class="q-note">Yours ' + spc(a.Rp) + ' against the index’s ' + spc(a.Rb) + ' (estimated from its industries), from the close of ' + day(a.from) + '. Each bar is the industry’s whole effect on the gap; the line under it splits it three ways.</p></div>' +
       '<div class="q-sub"><h3>By stock</h3><ul class="q-bars">' + byStock.map(function (x) { return '<li><span class="q-bl">' + esc(x.n) + '</span>' + dbar(x.contrib / cm * 3) + '<span class="q-bv ' + sg(x.contrib) + '">' + spc(x.contrib, 2) + '</span></li>'; }).join('') + '</ul></div>',
       { stamp: 'Since ' + day(a.from) + ' · ' + esc(m.bname) });
   }
@@ -658,6 +670,8 @@
   function pctIn(cuts, v) { if (!cuts || !ok(v)) return NaN; if (v <= cuts[0]) return 0; for (var i = 1; i < cuts.length; i++) if (v <= cuts[i]) return (i - 1 + (v - cuts[i - 1]) / ((cuts[i] - cuts[i - 1]) || 1)) * 10; return 100; }
   function sheetRows(m) {
     var P = ((m.b === 'ma' ? MA_PRESETS : PRESETS)[sheet.preset] || PRESETS.Position).filter(function (c) { return !m.demo || !/^(g|gp|held)$/.test(c[0]); }), q = sheet.q.toLowerCase();
+    var has = function (v) { return typeof v === 'number' ? isFinite(v) : v != null && v !== ''; };
+    var P2 = P.filter(function (c) { return m.names.some(function (x) { return has(cell(x, c[0])); }); }); if (P2.length) P = P2;   // v1.3.3: no all-blank column (all blank: still loading)
     var rows = m.names.filter(function (x) { return !q || (x.n + ' ' + x.t).toLowerCase().indexOf(q) >= 0; });
     rows.sort(function (a, z) { var p = cell(a, sheet.sort), r = cell(z, sheet.sort); if (typeof p === 'string' || typeof r === 'string') return sheet.dir * String(p || '').localeCompare(String(r || '')); p = ok(p) ? p : -Infinity; r = ok(r) ? r : -Infinity; return sheet.dir * (p - r); });
     return '<table class="q-t q-sheet"><thead><tr><th scope="col" class="q-name"><button type="button" data-q="sort" data-k="n">Name</button></th>' + P.map(function (c) {
@@ -707,7 +721,7 @@
     return '<div class="q-tearbox"><div class="q-ch"><h3>' + esc(x.n) + ' <span class="q-tk">' + esc(x.t) + '</span></h3><button type="button" class="ret-x" data-q="tear" data-t="' + esc(x.t) + '" aria-label="Close">×</button></div>' +
       chart + '<p class="q-note"><span class="q-key q-k1"></span>Close <span class="q-key q-k2"></span>50-day average <span class="q-key q-k3"></span>100-day average · official closes to ' + day(m.asof) + '</p>' +
       '<div class="q-two"><ul class="q-facts"><li>Beta (60 months) <b>' + f1(x.b60, 2) + '</b> · volatility (120 sessions) <b>' + pc(x.v120) + '</b></li><li>Correlation to the rest of the portfolio <b>' + f1(x.rhoRest, 2) + '</b> · share of its risk <b>' + pc(x.rs) + '</b></li>' +
-      '<li>Daily traded <b>' + (ok(x.adv) ? cr(x.adv) : '—') + '</b> · your position <b>' + pc(x.posAdv, 2) + '</b> of a day · <b>' + dx(x.exit20) + '</b> days to exit</li>' +
+      '<li>Daily traded <b>' + (ok(x.adv) ? cr(x.adv) : '—') + '</b> · your position <b>' + pcTiny(x.posAdv) + '</b> of a day · <b>' + dx(x.exit20) + '</b> days to exit</li>' +
       '<li>Promoters ' + fmt(prom(x), 'pp') + ' · institutions ' + fmt(inst(x), 'pp') + ' · free float ' + fmt(co.float_pct, 'pp') + '</li>' + anl + '</ul>' +
       '<ul class="q-facts">' + (pcs || '<li>No industry peers to compare.</li>') + '<li>P/E ' + fmt(co.pe_ratio, 'f1') + ' · P/B ' + fmt(co.pb_ratio, 'f2') + ' · ROE ' + fmt(co.roe, 'pp') + ' · ROCE ' + fmt(co.roce, 'pp') + '</li></ul></div>' + fins +
       '<p class="q-note"><a href="/screener/company.html?symbol=' + encodeURIComponent(x.t) + '" target="_blank" rel="noopener">Open in the Scanner →</a> · Business facts and prices only; nothing about why a name is on the list.</p></div>';
@@ -751,14 +765,19 @@
     var buckets = { Large: 0, Mid: 0, Small: 0 }, bb = { Large: 0, Mid: 0, Small: 0 }; m.names.forEach(function (x) { if (buckets[x.size] != null) buckets[x.size] += x.w; });
     var cons = m.base.cons && m.base.cons[m.b], sig = m.d.sig && m.d.sig.rows, mcI = m.d.sig ? m.d.sig.cols.indexOf('mc') : -1;
     if (cons && sig) { var mcs = Object.keys(sig).map(function (k) { return sig[k][mcI]; }).filter(ok).sort(function (a, z) { return z - a; }); Object.keys(cons).forEach(function (k) { var v = sig[k] && sig[k][mcI]; if (!ok(v)) return; var r = mcs.indexOf(v) + 1, b2 = r <= 100 ? 'Large' : r <= 250 ? 'Mid' : 'Small'; bb[b2] += cons[k]; }); }
-    var cost = costs(m);
-    return card('q-liq', 'Liquidity and costs', '<div class="q-tw"><table class="q-t"><thead><tr><th>Name</th><th class="q-n">Daily traded</th><th class="q-n">Your position</th><th class="q-n">Days to exit at 20%</th><th class="q-n">at 10%</th><th class="q-n">Impact ' + tip('impact', 'impact') + '</th><th>Series</th></tr></thead><tbody>' +
-      m.names.map(function (x) { return '<tr><td>' + esc(x.n) + '</td><td class="q-n">' + cr(x.adv) + '</td><td class="q-n">' + pc(x.posAdv, 2) + '</td><td class="q-n">' + dx(x.exit20) + '</td><td class="q-n">' + dx(x.exit10) + '</td><td class="q-n">' + pc(x.impact, 2) + '</td><td>' + esc(x.series) + (x.series === 'BE' || x.series === 'BZ' ? ' <small>trade-for-trade</small>' : x.series === 'SM' || x.series === 'ST' ? ' <small>SME lots</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<ul class="q-facts"><li>Sellable in one day at 20% of volume: <b>' + pc(in1, 0) + '</b> of the portfolio · weighted days to exit <b>' + dx(wExit) + '</b></li>' +
-      (cost ? '<li>This month’s orders, estimated: charges <b>' + inr(cost.ch) + '</b> and price impact <b>' + inr(cost.imp) + '</b>, about <b>' + f1(cost.bps, 0) + ' bp</b> of ' + lakh(amt) + ' (STT, stamp duty, exchange, SEBI, GST and DP charges; zero brokerage)</li>' : '') +
-      (flags.length ? '<li>' + flags.map(function (x) { return esc(x.n) + ' (' + esc(x.series) + ')'; }).join(', ') + ': ' + (flags.length === 1 ? 'trades' : 'trade') + ' outside the normal EQ series.</li>' : '') + '</ul>' +
-      '<div class="q-sub"><h3>Size buckets, by market value rank</h3><div class="q-tw"><table class="q-t"><thead><tr><th></th><th class="q-n">Large (top 100)</th><th class="q-n">Mid (101–250)</th><th class="q-n">Small (251+)</th></tr></thead><tbody><tr><th scope="row">Yours</th><td class="q-n">' + pc(buckets.Large, 0) + '</td><td class="q-n">' + pc(buckets.Mid, 0) + '</td><td class="q-n">' + pc(buckets.Small, 0) + '</td></tr>' +
-      (cons ? '<tr><th scope="row">Index</th><td class="q-n">' + pc(bb.Large, 0) + '</td><td class="q-n">' + pc(bb.Mid, 0) + '</td><td class="q-n">' + pc(bb.Small, 0) + '</td></tr>' : '') + '</tbody></table></div></div>',
+    var cost = costs(m), top = m.names.filter(function (x) { return ok(x.posAdv); }).sort(function (a, z) { return z.posAdv - a.posAdv; })[0];
+    var seg = function (o) { return ['Large', 'Mid', 'Small'].map(function (k, i) { var v = o[k] || 0; return v > 0.0005 ? '<span class="q-sz' + i + '" style="width:' + (v * 100).toFixed(1) + '%">' + (v >= 0.12 ? pc(v, 0) : '') + '</span>' : ''; }).join(''); };
+    var lg = function (k, i, lab) { return '<span><i class="q-sz' + i + '"></i>' + lab + ' <b>' + pc(buckets[k], 0) + '</b>' + (cons ? ' · index ' + pc(bb[k], 0) : '') + '</span>'; };
+    return card('q-liq', 'Liquidity and costs', '<div class="q-tiles">' + qtile('Sellable in a day', any ? pc(in1, 0) : '—', 'of the portfolio, at 20% of a day’s volume') +
+      qtile('Days to exit', any ? dx(wExit) : '—', 'weighted by holding, at 20%') +
+      qtile('Largest position', top ? pcTiny(top.posAdv) : '—', top ? 'of a day’s trading · ' + esc(top.n) : '') +
+      qtile('This month’s costs', cost ? inr(cost.ch + cost.imp) : '—', cost ? 'about ' + f1(cost.bps, 0) + ' bp · charges ' + inr(cost.ch) + ' + impact ' + inr(cost.imp) : 'no orders to place') + '</div>' +
+      '<div class="q-tw q-gap"><table class="q-t q-nostack q-liqt"><thead><tr><th scope="col">Name</th><th scope="col" class="q-n q-wo">Daily traded</th><th scope="col" class="q-n"><span class="q-wo">Your position of a day</span><span class="q-nar">Of a day’s trading</span></th><th scope="col" class="q-n">Days to exit<span class="q-wo"> at 20%</span></th><th scope="col" class="q-n q-wo">at 10%</th><th scope="col" class="q-n q-wo">Impact ' + tip('impact', 'impact') + '</th><th scope="col" class="q-wo">Series</th></tr></thead><tbody>' +
+      m.names.map(function (x) { var ns = x.series && x.series !== 'EQ'; return '<tr><th scope="row">' + esc(x.n) + (ns ? ' <span class="q-tag">' + esc(x.series) + '</span>' : '') + '<small class="q-nar">' + cr(x.adv) + ' traded a day</small></th><td class="q-n q-wo">' + cr(x.adv) + '</td><td class="q-n">' + pcTiny(x.posAdv) + '</td><td class="q-n">' + dx(x.exit20) + '</td><td class="q-n q-wo">' + dx(x.exit10) + '</td><td class="q-n q-wo">' + pc(x.impact, 2) + '</td><td class="q-wo">' + esc(x.series) + (x.series === 'BE' || x.series === 'BZ' ? ' <small>trade-for-trade</small>' : x.series === 'SM' || x.series === 'ST' ? ' <small>SME lots</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="q-note">Costs are this month’s orders: STT, stamp duty, exchange, SEBI, GST and DP charges at zero brokerage, plus an estimate of the price your own orders move (impact).' +
+      (flags.length ? ' ' + flags.map(function (x) { return esc(x.n) + ' (' + esc(x.series) + ')'; }).join(', ') + ' ' + (flags.length === 1 ? 'trades' : 'trade') + ' outside the normal EQ series.' : '') + '</p>' +
+      '<div class="q-sub"><h3>Size, by market value rank</h3><div class="q-szb"><span class="q-szl">Yours</span><span class="q-szt">' + seg(buckets) + '</span></div>' + (cons ? '<div class="q-szb"><span class="q-szl">Index</span><span class="q-szt">' + seg(bb) + '</span></div>' : '') +
+      '<p class="q-legend">' + lg('Large', 0, 'Large, top 100') + lg('Mid', 1, 'Mid, 101–250') + lg('Small', 2, 'Small, 251 on') + '</p></div>',
       { stamp: 'Average daily traded value over 20 sessions to ' + day(m.d.sig && m.d.sig.as_of || m.asof), reading: any ? (maxPos < 0.01 ? 'Your orders are under <b>1%</b> of a normal day’s trading in every name.' : 'Your largest position is <b>' + pc(maxPos, 1) + '</b> of a normal day’s trading.') : '' });
   }
   function costs(m) {
@@ -777,28 +796,39 @@
   }
   function q8(m) {
     if (m.b === 'ma') return '';
-    var F = m.fund, B = m.bstats || {}, U = m.uni || {};
-    var row = function (lab, v, k, b, u, kind) { return '<tr><td>' + lab + '</td><td class="q-n">' + fmt(v.v, kind) + '</td><td class="q-n">' + fmt(b, kind) + '</td><td class="q-n">' + fmt(u, kind) + '</td><td class="q-n q-cov">' + v.n + ' of ' + m.names.length + '</td></tr>'; };
+    var F = m.fund, B = m.bstats || {}, U = m.uni || {}, N = m.names.length;
+    /* v1.3.3: every row has its index and market figure (market_data.py build_fund, the same methods as "Yours"), the
+       rows sit in five groups, and the table keeps its four columns on a phone instead of stacking 15 two-line blocks */
+    var row = function (lab, v, k, kind, how) {
+      var b = B[k], u = U[k === 'eg' ? 'eg' : k];
+      var sm = [how, v.n < N ? v.n + ' of ' + N : ''].filter(Boolean).join(' · ');
+      return '<tr><th scope="row">' + lab + (sm ? ' <small class="q-how">' + sm + '</small>' : '') + '</th>' +
+        '<td class="q-n q-you">' + fmt(v.v, kind) + '</td><td class="q-n">' + fmt(b, kind) + '</td><td class="q-n">' + fmt(u, kind) + '</td></tr>'; };
+    var grp = function (t) { return '<tr class="q-grp"><th colspan="4" scope="rowgroup">' + t + '</th></tr>'; };
     var pts = m.names.filter(function (x) { return x.co && ok(x.co.roe) && ok(x.co.pe_ratio) && x.co.pe_ratio > 0 && x.co.pe_ratio < 150; });
     var sc = '';
     if (pts.length > 2) {
-      var pe = pts.map(function (x) { return x.co.pe_ratio; }), ro = pts.map(function (x) { return x.co.roe; }), W2 = 600, H2 = 260, pad = 30;
-      var pmx = Math.max.apply(null, pe.concat([B.pe || 0])) * 1.1, rmn = Math.min(0, Math.min.apply(null, ro)), rmx = Math.max.apply(null, ro.concat([B.roe || 0])) * 1.1;
-      var X = function (v) { return pad + v / pmx * (W2 - pad * 2); }, Y = function (v) { return H2 - pad - (v - rmn) / (rmx - rmn) * (H2 - pad * 2); };
+      var pe = pts.map(function (x) { return x.co.pe_ratio; }), ro = pts.map(function (x) { return x.co.roe; }), W2 = 420, H2 = 250, pl = 34, pr = 14, pt = 22, pb = 30;
+      var pmx = Math.max.apply(null, pe.concat([B.pe || 0])) * 1.12, rmn = Math.min(0, Math.min.apply(null, ro)), rmx = Math.max.apply(null, ro.concat([B.roe || 0])) * 1.12;
+      var X = function (v) { return pl + v / pmx * (W2 - pl - pr); }, Y = function (v) { return H2 - pb - (v - rmn) / (rmx - rmn) * (H2 - pt - pb); };
       var cx = ok(B.pe) ? X(B.pe) : X(pmx / 2), cy = ok(B.roe) ? Y(B.roe) : Y((rmn + rmx) / 2);
-      sc = '<div class="q-sub"><h3>Quality against price</h3><svg class="q-scatter" viewBox="0 0 ' + W2 + ' ' + H2 + '" role="img" aria-label="Return on equity against P/E for each holding, the index’s figures as the crosshair">' +
-        '<line x1="' + cx + '" x2="' + cx + '" y1="' + pad + '" y2="' + (H2 - pad) + '" class="q-cross"/><line y1="' + cy + '" y2="' + cy + '" x1="' + pad + '" x2="' + (W2 - pad) + '" class="q-cross"/>' +
-        '<text x="' + (W2 - pad) + '" y="' + (pad - 8) + '" text-anchor="end" class="q-ql">expensive quality</text><text x="' + pad + '" y="' + (pad - 8) + '" class="q-ql">quality at a fair price</text>' +
-        '<text x="' + pad + '" y="' + (H2 - 8) + '" class="q-ql">cheap, lower quality</text><text x="' + (W2 - pad) + '" y="' + (H2 - 8) + '" text-anchor="end" class="q-ql">neither</text>' +
-        pts.map(function (x) { return '<circle cx="' + X(x.co.pe_ratio).toFixed(1) + '" cy="' + Y(x.co.roe).toFixed(1) + '" r="' + (4 + Math.sqrt(x.w) * 22).toFixed(1) + '" class="q-dot"><title>' + esc(x.n) + ': P/E ' + x.co.pe_ratio.toFixed(1) + ', ROE ' + x.co.roe.toFixed(1) + '%</title></circle>'; }).join('') +
-        '<text x="' + (W2 / 2) + '" y="' + (H2 - 2) + '" text-anchor="middle" class="q-ax">P/E →</text></svg><p class="q-note">Each circle is a holding, sized by weight; the crosshair is the index’s P/E and ROE.</p></div>';
+      sc = '<div class="q-sub q-fsc"><h3>Quality against price</h3><svg class="q-scatter" viewBox="0 0 ' + W2 + ' ' + H2 + '" role="img" aria-label="Return on equity against P/E for each holding, the index’s figures as the crosshair">' +
+        '<rect x="' + pl + '" y="' + pt + '" width="' + (cx - pl).toFixed(1) + '" height="' + (cy - pt).toFixed(1) + '" class="q-qd q-qd1"/>' +
+        '<rect x="' + cx.toFixed(1) + '" y="' + cy.toFixed(1) + '" width="' + (W2 - pr - cx).toFixed(1) + '" height="' + (H2 - pb - cy).toFixed(1) + '" class="q-qd q-qd2"/>' +
+        '<line x1="' + cx.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y1="' + pt + '" y2="' + (H2 - pb) + '" class="q-cross"/><line y1="' + cy.toFixed(1) + '" y2="' + cy.toFixed(1) + '" x1="' + pl + '" x2="' + (W2 - pr) + '" class="q-cross"/>' +
+        '<text x="' + (pl + 6) + '" y="' + (pt + 14) + '" class="q-ql">quality at a fair price</text><text x="' + (W2 - pr - 6) + '" y="' + (pt + 14) + '" text-anchor="end" class="q-ql">expensive quality</text>' +
+        '<text x="' + (pl + 6) + '" y="' + (H2 - pb - 8) + '" class="q-ql">cheap, lower quality</text><text x="' + (W2 - pr - 6) + '" y="' + (H2 - pb - 8) + '" text-anchor="end" class="q-ql">dear, lower quality</text>' +
+        pts.map(function (x) { return '<circle cx="' + X(x.co.pe_ratio).toFixed(1) + '" cy="' + Y(x.co.roe).toFixed(1) + '" r="' + (4 + Math.sqrt(x.w) * 18).toFixed(1) + '" class="q-dot"><title>' + esc(x.n) + ': P/E ' + x.co.pe_ratio.toFixed(1) + ', ROE ' + x.co.roe.toFixed(1) + '%</title></circle>'; }).join('') +
+        '<text x="' + (W2 - pr) + '" y="' + (H2 - 8) + '" text-anchor="end" class="q-ax">P/E →</text><text x="' + (pl - 6) + '" y="' + (pt - 8) + '" class="q-ax">↑ ROE</text></svg>' +
+        '<p class="q-note">Each circle is a holding, sized by weight; the dashed lines are the index’s P/E and ROE.</p></div>';
     }
-    return card('q-fund', 'Fundamentals', '<div class="q-tw"><table class="q-t"><thead><tr><th>Measure</th><th class="q-n">Yours</th><th class="q-n">Index</th><th class="q-n">Market median</th><th class="q-n">Coverage</th></tr></thead><tbody>' +
-      row('P/E ' + tip('pe', 'P/E'), F.pe, 'pe', B.pe, U.pe, 'f1') + row('Forward P/E', F.pef, '', NaN, NaN, 'f1') + row('P/B', F.pb, 'pb', B.pb, U.pb, 'f2') + row('EV/EBITDA', F.eveb, '', NaN, NaN, 'f1') +
-      row('Earnings yield', F.ey, '', NaN, NaN, 'pp') + row('FCF yield', F.fcf, '', NaN, NaN, 'pp') + row('Dividend yield', F.dy, '', NaN, NaN, 'pp') + row('PEG', F.peg, '', NaN, NaN, 'f2') +
-      row('ROE, look-through (P/B ÷ P/E)', F.roe, 'roe', B.roe, U.roe, 'pp') + row('ROCE <small>median</small>', F.roce, '', NaN, NaN, 'pp') + row('Net margin <small>median</small>', F.nm, '', NaN, NaN, 'pp') + row('Debt to equity <small>median</small>', F.de, '', NaN, NaN, 'pp') +
-      row('Interest cover <small>median</small>', F.ic, '', NaN, NaN, 'f1') + row('Revenue growth <small>median</small>', F.rg, '', NaN, NaN, 'pp') + row('Earnings growth <small>the book’s</small>', F.eg, '', NaN, NaN, 'pp') + '</tbody></table></div>' +
-      '<p class="q-note">Earnings growth is the book’s earnings per rupee held against a year ago (each company’s growth capped at −90% and +300%). The median holding grew earnings <b>' + fmt(F.egm.v, 'pp') + '</b> (middle half ' + fmt(F.egm.lo, 'pp') + ' to ' + fmt(F.egm.hi, 'pp') + '). Medians are weighted by holding, so one company with near-zero equity or a tiny base cannot carry the book.</p>' + sc +
+    return card('q-fund', 'Fundamentals', '<div class="q-fgrid"><div class="q-tw"><table class="q-t q-nostack q-fundt"><thead><tr><th scope="col">Measure</th><th scope="col" class="q-n q-you">Yours</th><th scope="col" class="q-n">Index</th><th scope="col" class="q-n">Market <span class="q-wo">median</span></th></tr></thead><tbody>' +
+      grp('Valuation') + row('P/E ' + tip('pe', 'P/E'), F.pe, 'pe', 'f1') + row('Forward P/E', F.pef, 'pef', 'f1') + row('P/B', F.pb, 'pb', 'f2') + row('EV/EBITDA', F.eveb, 'eveb', 'f1') + row('PEG', F.peg, 'peg', 'f2', 'median') +
+      grp('Yield') + row('Earnings yield', F.ey, 'ey', 'pp') + row('FCF yield', F.fcf, 'fcf', 'pp') + row('Dividend yield', F.dy, 'dy', 'pp') +
+      grp('Quality') + row('ROE', F.roe, 'roe', 'pp', 'look-through') + row('ROCE', F.roce, 'roce', 'pp', 'median') + row('Net margin', F.nm, 'nm', 'pp', 'median') +
+      grp('Balance sheet') + row('Debt to equity', F.de, 'de', 'pp', 'median') + row('Interest cover', F.ic, 'ic', 'f1', 'median') +
+      grp('Growth') + row('Revenue growth', F.rg, 'rg', 'pp', 'median') + row('Earnings growth', F.eg, 'eg', 'pp', 'the book’s') + '</tbody></table></div>' + sc + '</div>' +
+      '<p class="q-note">Index: the ' + esc(shortB(m)) + (B.mixed ? ' (the Nifty 100 and Midcap 150, half each)' : '') + ', its companies weighted by free-float value and measured the same way as yours. Market: the median of ' + (ok(U.n) ? U.n.toLocaleString('en-IN') + ' ' : '') + 'listed companies (valuation multiples over companies with positive earnings). Earnings growth is the book’s earnings per rupee held against a year ago (each company’s growth capped at −90% and +300%); the median holding grew earnings <b>' + fmt(F.egm.v, 'pp') + '</b> (middle half ' + fmt(F.egm.lo, 'pp') + ' to ' + fmt(F.egm.hi, 'pp') + '). Medians are weighted by holding, so one company with near-zero equity or a tiny base cannot carry the book.</p>' +
       '<div class="q-sub" id="q-flags"><h3>Red flags</h3><p class="q-note">Reading four years of filings…</p></div>',
       { stamp: 'Latest filings · P/E and P/B harmonic · ROE look-through · the rest weighted medians' });
   }
@@ -820,28 +850,50 @@
         if (ok(co.debt_to_equity) && co.debt_to_equity > 200 && !fin2) F[3][1].push(x.n);
         if (ok(prom(x)) && prom(x) < 30) F[5][1].push(x.n);
       });
-      box.innerHTML = '<h3>Red flags</h3><ul class="q-facts">' + F.map(function (r) { return '<li><b>' + r[1].length + '</b> · ' + r[0] + (r[1].length ? ': <span class="q-sub2">' + r[1].map(esc).join(', ') + '</span>' : '') + '</li>'; }).join('') +
+      box.innerHTML = '<h3>Red flags</h3><ul class="q-flagl">' + F.map(function (r) { return '<li class="' + (r[1].length ? 'q-fl-on' : 'q-fl-off') + '"><span class="q-flc">' + r[1].length + '</span><span class="q-flt">' + r[0] + (r[1].length ? '<small>' + r[1].map(esc).join(', ') + '</small>' : '') + '</span></li>'; }).join('') +
         '</ul><p class="q-note">Four years of filings for ' + cov + ' of ' + m.names.length + ' names. Debt-to-equity is as reported (in %).</p>';
     });
   }
+  function took(v) { if (!ok(v)) return 'not back yet'; var n = Math.round(v); return v < 0.75 ? 'under a month' : n + (n === 1 ? ' month' : ' months'); }
   function q9(m) {
-    var amt = m.amount || m.value, rows = m.stress.map(function (s2) {
-      return '<tr><td>' + esc(s2.label) + '<small>' + dayY(s2.from) + ' – ' + dayY(s2.to) + '</small></td><td class="q-n q-neg">' + pc(s2.r) + '</td><td class="q-n q-neg">' + inr(s2.r * amt) + '</td><td class="q-n">' + pc(s2.b) + '</td><td class="q-n">' + (ok(s2.back) ? Math.round(s2.back) + ' months' : '—') + '</td><td class="q-n">' + (s2.est > 0.001 ? pc(s2.est, 0) + ' estimated' : 'own history') + '</td></tr>';
-    }).join('');
+    var amt = m.amount || m.value, L = m.base.long && m.base.long[m.b], bn = shortB(m);
     var bm = m.d.btm && m.d.btm.books && m.d.btm.books[m.b], worst = null; if (bm) bm.months.forEach(function (x) { if (!worst || x[1] < worst[1]) worst = x; });
+    /* v1.3.3: the strategy's worst backtest month gets its index figures too: the index's total return in that calendar
+       month and the time it took to get back (quant_data.py month_backs(), or counted here in whole months from the
+       monthly returns if an older quant-base.json has none), so the row is filled whichever month is the worst */
+    var wIdx = NaN, wBack = NaN, wFell = null;
+    if (worst && L && L.m0 && L.months) {
+      var wi = (+worst[0].slice(0, 4) - +L.m0.slice(0, 4)) * 12 + (+worst[0].slice(5, 7) - +L.m0.slice(5, 7)) - 1;
+      if (wi >= 0 && wi < L.months.length && ok(L.months[wi])) {
+        wIdx = L.months[wi]; wFell = wIdx < 0;
+        if (L.mback && wi < L.mback.length) wBack = L.mback[wi] == null ? NaN : L.mback[wi];
+        else if (wFell) { var lv = 1, need = 1 / (1 + wIdx); for (var j = wi + 1; j < L.months.length; j++) { lv *= 1 + L.months[j]; if (lv >= need - 1e-9) { wBack = j - wi; break; } } }
+      }
+    }
+    var all = m.stress.map(function (s2) { return { t: s2.label, sub: dayY(s2.from) + ' – ' + dayY(s2.to), r: s2.r, b: s2.b, back: s2.back, fell: ok(s2.b) ? s2.b < 0 : null, tag: s2.est > 0.001 ? pc(s2.est, 0) + ' estimated' : 'own history', you: 'Your portfolio' }; });
+    if (worst) all.push({ t: 'The strategy’s worst backtest month', sub: ym(worst[0]), r: worst[1] / 100, b: wIdx, back: wBack, fell: wFell, tag: 'backtest', you: 'The strategy', bt: 1 });
+    var mx = Math.max.apply(null, all.map(function (x) { return Math.max(ok(x.r) ? Math.abs(x.r) : 0, ok(x.b) ? Math.abs(x.b) : 0); }).concat([0.01]));
+    var pbar = function (lab, v, cls) { return '<div class="q-pb"><span class="q-pbl">' + lab + '</span><span class="q-pbt"><span class="q-pbf ' + cls + (ok(v) && v > 0 ? ' q-pbf-up' : '') + '" style="width:' + (ok(v) ? Math.max(1.5, Math.min(100, Math.abs(v) / mx * 100)) : 0).toFixed(1) + '%"></span></span><span class="q-pbv ' + sg(v) + '">' + (ok(v) ? spc(v) : '—') + '</span></div>'; };
+    var cards = all.map(function (x) {
+      var back = x.fell === false ? 'did not fall that month' : ok(x.back) ? 'took <b>' + took(x.back) + '</b> to get back' : x.fell ? 'is <b>not back yet</b>' : '';
+      return '<div class="q-scn' + (x.bt ? ' q-scn-bt' : '') + '"><div class="q-scn-h"><div class="q-scn-t"><b>' + esc(x.t) + '</b><small>' + x.sub + '</small></div><div class="q-scn-v ' + sg(x.r) + '">' + inr(x.r * amt) + '<small>on ' + lakh(amt) + '</small></div></div>' +
+        pbar(x.you, x.r, 'q-pbf-you') + pbar('The ' + esc(bn), x.b, 'q-pbf-idx') +
+        '<p class="q-scn-f"><span>' + (back ? 'The ' + esc(bn) + ' ' + back : '') + '</span><span class="q-scn-tag">' + x.tag + '</span></p></div>';
+    }).join('');
     var sh = [], rs = m.resid ? m.resid * Math.sqrt(21) : NaN;
     if (ok(m.b50)) sh.push(['The Nifty 50 down 10%', m.b50 * -0.10]);
     if (m.szReg) sh.push(['Small caps down 20%, large caps down 10%', m.szReg.bm * -0.10 + m.szReg.bs * -0.10]);
     if (ok(m.momB)) sh.push(['Momentum reverses 8% in a month', m.momB * -0.08]);
     var top = m.names.slice().sort(function (a, z) { return z.rs - a.rs; })[0]; if (top) sh.push([esc(top.n) + ', the largest risk, down 30%', top.w * -0.30]);
+    var smx = Math.max.apply(null, sh.map(function (r) { return Math.abs(r[1]) || 0; }).concat([0.01]));
     var big = m.stress.slice().sort(function (a, z) { return a.r - z.r; })[0];
-    return card('q-stress', 'Stress tests', '<div class="q-tw"><table class="q-t"><thead><tr><th>Replayed on today’s holdings</th><th class="q-n">Portfolio</th><th class="q-n">On ' + lakh(amt) + '</th><th class="q-n">Index</th><th class="q-n">Index took</th><th class="q-n">History</th></tr></thead><tbody>' + rows +
-      (worst ? '<tr><td>The strategy’s worst backtest month<small>' + ym(worst[0]) + ' · backtest</small></td><td class="q-n q-neg">' + pc(worst[1] / 100) + '</td><td class="q-n q-neg">' + inr(worst[1] / 100 * amt) + '</td><td class="q-n">—</td><td class="q-n">—</td><td class="q-n">backtest</td></tr>' : '') + '</tbody></table></div>' +
-      '<p class="q-note">Each name’s own fall where it was listed; otherwise its 60-month beta times the index’s fall, marked “estimated”.</p>' +
-      (sh.length ? '<div class="q-sub"><h3>Shocks</h3><div class="q-tw"><table class="q-t"><thead><tr><th>If</th><th class="q-n">Portfolio</th><th class="q-n">On ' + lakh(amt) + '</th><th class="q-n">Range</th></tr></thead><tbody>' +
-        sh.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="q-n ' + sg(r[1]) + '">' + spc(r[1]) + '</td><td class="q-n ' + sg(r[1]) + '">' + inr(r[1] * amt) + '</td><td class="q-n">' + (ok(rs) ? spc(r[1] - rs) + ' to ' + spc(r[1] + rs) : '—') + '</td></tr>'; }).join('') +
-        '</tbody></table></div><p class="q-note">Through the portfolio’s measured sensitivities; the range is one standard deviation of a month’s stock-specific moves.</p></div>' : ''),
-      { stamp: 'Long histories from 2007 · in rupees on ' + lakh(amt), reading: big ? 'A repeat of ' + esc(big.label.replace(/^The /, 'the ')) + ' would cost about <b>' + inr(Math.abs(big.r * amt)) + '</b> (' + pc(big.r) + '). The ' + esc(shortB(m)) + ' took ' + (ok(big.back) ? Math.round(big.back) + ' months' : 'a while') + ' to recover.' : '' });
+    return card('q-stress', 'Stress tests', '<div class="q-scns">' + cards + '</div>' +
+      '<p class="q-note">Replayed on today’s holdings: each name’s own fall where it was listed; otherwise its 60-month beta times the index’s fall, marked “estimated”. The worst backtest month is the strategy’s own record against the index’s total return that calendar month. “To get back”: from the end of the fall to the index’s level before it.</p>' +
+      (sh.length ? '<div class="q-sub"><h3>Shocks</h3><ul class="q-shk">' + sh.map(function (r) {
+        return '<li><span class="q-shk-n">' + r[0] + (ok(rs) ? '<small>range ' + spc(r[1] - rs) + ' to ' + spc(r[1] + rs) + '</small>' : '') + '</span>' + dbar(r[1] / smx * 3) +
+          '<span class="q-shk-v ' + sg(r[1]) + '">' + spc(r[1]) + '<small>' + inr(r[1] * amt) + '</small></span></li>'; }).join('') +
+        '</ul><p class="q-note">Through the portfolio’s measured sensitivities; the range is one standard deviation of a month’s stock-specific moves.</p></div>' : ''),
+      { stamp: 'Long histories from 2007 · in rupees on ' + lakh(amt), reading: big ? 'A repeat of ' + esc(big.label.replace(/^The /, 'the ')) + ' would cost about <b>' + inr(Math.abs(big.r * amt)) + '</b> (' + pc(big.r) + '). The ' + esc(bn) + (ok(big.back) ? ' took ' + took(big.back) + ' to recover.' : ' has not recovered from it yet.') : '' });
   }
   function q10(m) {
     var k = m.d.mkt || {}, f = m.d.fii || {}, ind = k.industries || {}, br = k.breadth || {}, vx = k.vix || {}, B = m.bstats || {};
@@ -853,10 +905,10 @@
     return card('q-mkt', 'Market context', '<div class="q-tiles q-tiles4"><div class="q-tile"><div class="q-tk">Regime</div><div class="q-tv q-tvs">' + esc((k.regime || {}).label || '—') + '</div><div class="q-ts">to ' + day(k.as_of) + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">India VIX</div><div class="q-tv">' + f1(vx.last, 1) + '</div><div class="q-ts">' + (ok(vx.pctile_1y) ? 'higher than ' + Math.round(vx.pctile_1y) + '% of the year' : '') + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">Above 200-day average</div><div class="q-tv">' + f1(br.above200, 0) + '%</div><div class="q-ts">of ' + (br.n || '—') + ' NSE stocks · above 50-day ' + f1(br.above50, 0) + '%</div></div>' +
-      '<div class="q-tile"><div class="q-tk">FII / DII cash</div><div class="q-tv q-tvs"><span class="' + sg(fl.fii && fl.fii.net) + '">' + cr(fl.fii && fl.fii.net) + '</span> / <span class="' + sg(fl.dii && fl.dii.net) + '">' + cr(fl.dii && fl.dii.net) + '</span></div><div class="q-ts">' + nseDay(fl.date || f.data_date || '') + '</div></div></div>' +
+      '<div class="q-tile"><div class="q-tk">FII / DII cash</div><div class="q-tv q-tvs"><span class="q-nw ' + sg(fl.fii && fl.fii.net) + '">' + cr(fl.fii && fl.fii.net) + '</span> / <span class="q-nw ' + sg(fl.dii && fl.dii.net) + '">' + cr(fl.dii && fl.dii.net) + '</span></div><div class="q-ts">' + nseDay(fl.date || f.data_date || '') + '</div></div></div>' +
       (br.hist && br.hist.length ? '<p class="q-note">Breadth, above the 200-day average</p>' + spark(br.hist.map(function (h) { return Array.isArray(h) ? h[1] : h; }), 600, 50, { label: 'Share of stocks above their 200-day average over time' }) : '') +
       '<div class="q-sub"><h3>Industries since the rebalance</h3><div class="q-heatg">' + heat.map(function (h) { var v = h[1].cyc, t = Math.min(1, Math.abs(v) / 6); return '<div class="q-hc" style="background:' + (v >= 0 ? 'rgba(11,107,53,' : 'rgba(180,35,24,') + (0.1 + t * 0.55).toFixed(2) + ')"><span>' + esc(h[0]) + '</span><b>' + spc(v / 100) + '</b><small>a month ' + spc(h[1].m1 / 100) + '</small></div>'; }).join('') + '</div></div>' +
-      (ok(B.pe) ? '<p class="q-note">The ' + esc(shortB(m)) + ': P/E ' + f1(B.pe, 1) + ' · P/B ' + f1(B.pb, 2) + ' · ROE ' + f1(B.roe, 1) + '%' + (B.mixed ? ' (Nifty 100 and Midcap 150, averaged)' : '') + '</p>' : ''),
+      (ok(B.pe) ? '<p class="q-note">The ' + esc(shortB(m)) + ': P/E ' + f1(B.pe, 1) + ' · P/B ' + f1(B.pb, 2) + ' · ROE ' + f1(B.roe, 1) + '%' + (B.mixed ? ' (the Nifty 100 and Midcap 150, half each)' : '') + '</p>' : ''),
       { stamp: (function () { var ix = k.indices || {}, ds = Object.keys(ix).map(function (z) { return ix[z] && ix[z].as_of; }).filter(Boolean).sort(), o2 = ds[0];
           return o2 && o2 < k.as_of ? 'Index closes to ' + day(o2, 1) + ' · breadth and flows to ' + day(k.as_of, 1) : 'Official closes to ' + day(k.as_of, 1) + ' · each figure carries its own date'; })(), reading: big && rk >= 0 ? 'Your largest industry, <b>' + esc(big) + '</b>, is the ' + ord(rk + 1) + '-best of ' + heat.length + ' since the rebalance.' : '' });
   }
@@ -908,25 +960,37 @@
       var lt = b.every(function (l) { return l.d && daysBetween(l.d, today()) >= TAX.ltDays; });
       x.term = !b.length ? '' : lt ? 'Long-term' : 'Short-term'; x.toLt = ok(x.held) && !lt ? Math.max(0, TAX.ltDays - x.held) : NaN;
       var g = b.reduce(function (a, l) { return a + l.q * (x.px - l.p); }, 0), stG = b.reduce(function (a, l) { return a + (l.d && daysBetween(l.d, today()) >= TAX.ltDays ? 0 : l.q * (x.px - l.p)); }, 0);
-      x.g = g; x.gp = x.p > 0 ? x.px / x.p - 1 : NaN; x.taxNow = Math.max(0, stG) * TAX.st + Math.max(0, g - stG) * TAX.lt;
+      x.g = g; x.stG = stG; x.gp = x.p > 0 ? x.px / x.p - 1 : NaN; x.taxNow = Math.max(0, stG) * TAX.st + Math.max(0, g - stG) * TAX.lt;
     });
     return realised;
   }
+  /* v1.3.3: a year's tax on equity gains: a short-term loss is set off against long-term gains too (a long-term loss only
+     against long-term gains), and the first ₹1.25 lakh of long-term gains is exempt */
+  function taxFY(st, lt) { if (st < 0) { lt += st; st = 0; } return Math.max(0, st) * TAX.st + Math.max(0, lt - TAX.exempt) * TAX.lt; }
   function fy() { var d = new Date(Date.now() + 330 * 60000), y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return y + '-04-01'; }
   function today() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }
   function daysBetween(a, b) { return Math.round((new Date(String(b).slice(0, 10)) - new Date(String(a).slice(0, 10))) / 864e5); }
   function q12(m) {
     if (m.demo) return lock('q-tax', 'Tax', 'Each holding’s lots: days held, short- or long-term, days until long-term, and the tax if sold today. This year’s realised gains and the ₹1.25 lakh long-term exemption left.');
     var R = m.realised || [], st = 0, lt = 0; R.forEach(function (r) { if (r.lt) lt += r.g; else st += r.g; });
-    var ltT = Math.max(0, lt - TAX.exempt) * TAX.lt, stT = Math.max(0, st) * TAX.st, unk = m.names.filter(function (x) { return x.lots && x.lots.some(function (l) { return !l.d; }); }).length;
-    return card('q-tax', 'Tax', '<div class="q-tw"><table class="q-t"><thead><tr><th>Name</th><th class="q-n">Days held</th><th>Term</th><th class="q-n">Days to long-term</th><th class="q-n">Gain</th><th class="q-n">Tax if sold today</th></tr></thead><tbody>' +
-      m.names.map(function (x) { return '<tr><td>' + esc(x.n) + '</td><td class="q-n">' + (x.heldEst === 'or earlier' && ok(x.held) ? 'at least ' : '') + fmt(x.held, 'int') + (x.heldEst ? '<small>from your lists</small>' : '') + '</td><td>' + esc(x.term || '—') + '</td><td class="q-n">' + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+    var soFar = taxFY(st, lt), exU = Math.min(TAX.exempt, Math.max(0, lt + Math.min(0, st))), unk = m.names.filter(function (x) { return x.lots && x.lots.some(function (l) { return !l.d; }); }).length;
+    var G = 0, uS = 0, uL = 0, nS = 0, nL = 0, soon = 0, inc;
+    m.names.forEach(function (x) { if (ok(x.g)) { G += x.g; uS += ok(x.stG) ? x.stG : x.g; uL += ok(x.stG) ? x.g - x.stG : 0; } if (x.term === 'Short-term') { nS++; if (ok(x.toLt) && x.toLt <= 60) soon++; } else if (x.term === 'Long-term') nL++; });
+    inc = taxFY(st + uS, lt + uL) - soFar;        // what selling everything today adds to (or takes off) this year's tax
+    return card('q-tax', 'Tax', '<div class="q-tiles">' + qtile('Gain on paper', inr(G), 'at today’s prices', sg(G)) + qtile('Tax if sold today', inr(Math.max(0, inc)), inc < -0.5 ? 'selling all of it would cut this year’s tax by ' + inr(-inc) : 'all of it: losses set off, ₹1.25 lakh long-term exempt') +
+      qtile('Short-term', nS + nL ? nS + ' of ' + (nS + nL) : '—', nS + nL ? (soon ? soon + ' turn long-term within 60 days' : 'names held under a year') : 'no dates recorded yet') +
+      qtile('Realised this year', inr(st + lt), 'exemption used ' + inr(exU) + ' of ' + inr(TAX.exempt), (st + lt) ? sg(st + lt) : '') + '</div>' +
+      '<div class="q-tw q-gap"><table class="q-t q-nostack q-taxt"><thead><tr><th scope="col">Name</th><th scope="col" class="q-n q-wo">Days held</th><th scope="col" class="q-wo">Term</th><th scope="col" class="q-n q-wo">Days to long-term</th><th scope="col" class="q-n">Gain</th><th scope="col" class="q-n">Tax<span class="q-wo"> if sold today</span></th></tr></thead><tbody>' +
+      m.names.map(function (x) {
+        var held = (x.heldEst === 'or earlier' && ok(x.held) ? 'at least ' : '') + fmt(x.held, 'int');
+        var line = x.term ? esc(x.term) + (x.term === 'Short-term' && ok(x.toLt) ? ' for ' + Math.round(x.toLt) + ' more day' + (Math.round(x.toLt) === 1 ? '' : 's') : ok(x.held) ? ' · held ' + held + ' days' : '') : 'dates not recorded';
+        return '<tr><th scope="row">' + esc(x.n) + '<small class="q-nar">' + line + '</small></th><td class="q-n q-wo">' + held + (x.heldEst ? '<small>from your lists</small>' : '') + '</td><td class="q-wo">' + (x.term ? '<span class="q-term q-term-' + (x.term === 'Long-term' ? 'l' : 's') + '">' + esc(x.term) + '</span>' : '—') + '</td><td class="q-n q-wo">' + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<ul class="q-facts"><li>Realised this financial year (from ' + day(fy()) + '): short-term <b class="' + sg(st) + '">' + inr(st) + '</b>, long-term <b class="' + sg(lt) + '">' + inr(lt) + '</b></li>' +
-      '<li>Long-term exemption: <b>' + inr(Math.min(TAX.exempt, Math.max(0, lt))) + '</b> used of ' + inr(TAX.exempt) + ' · estimated tax so far <b>' + inr(ltT + stT) + '</b></li>' +
+      '<li>Long-term exemption: <b>' + inr(exU) + '</b> used of ' + inr(TAX.exempt) + ' · estimated tax so far <b>' + inr(soFar) + '</b></li>' +
       '<li>Advance tax: <a href="dashboard.html#advance-tax">the dates and the calculator →</a></li></ul>' +
       (unk ? '<p class="q-note">' + unk + ' name' + (unk === 1 ? '' : 's') + ' were bought before this page kept a record, so ' + (unk === 1 ? 'its' : 'their') + ' dates are unknown and counted as short-term at the average price.</p>' : '') +
       (m.names.some(function (x) { return x.heldEst; }) ? '<p class="q-note">“From your lists”: dated from when you placed this list, or, for a name also in your previous list, from that list’s day (“at least”: you may have bought it earlier). Each order you record here replaces the estimate.</p>' : '') +
-      '<p class="q-note">Information only, at 20% short-term and 12.5% long-term above ₹1.25 lakh a year, before surcharge and cess. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.</p>',
+      '<p class="q-note">Information only, at 20% short-term and 12.5% long-term above ₹1.25 lakh a year, before surcharge and cess. The column is each name sold on its own; the total above sets this year’s losses against its gains (a short-term loss against either kind) and takes the exemption first. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.</p>',
       { stamp: 'From the orders this page recorded' });
   }
   function q13(m) {
@@ -1013,7 +1077,7 @@
   var lens = 'today', root = null;
   // v1.2.0 phone pass: tables of 4+ columns get each cell's header as data-l, so a phone shows them as labelled rows
   function stackTables(r) {
-    [].forEach.call(r.querySelectorAll('table.q-t:not(.q-sheet):not(.q-ctab):not(.q-stack)'), function (tb) {
+    [].forEach.call(r.querySelectorAll('table.q-t:not(.q-sheet):not(.q-ctab):not(.q-stack):not(.q-nostack)'), function (tb) {
       var hs = [].map.call(tb.querySelectorAll('thead th'), function (h) { return h.textContent.replace(/\s+/g, ' ').replace(/\s*\?$/, '').trim(); });   // v1.3.2: not the "?" of a header's help button
       if (hs.length < 4) return;
       [].forEach.call(tb.querySelectorAll('tbody tr, tfoot tr'), function (tr) {
@@ -1057,11 +1121,14 @@
     bar.classList.add('q-spy');
     var br = bar.getBoundingClientRect(), stuck = W.scrollY > 0 && br.top <= nh + 1;
     if (bar.classList.contains('is-stuck') !== stuck) bar.classList.toggle('is-stuck', stuck);
-    var links = bar.querySelectorAll('a[href^="#"]'), line = br.bottom + 28, cur = null, i, c;
-    for (i = 0; i < links.length; i++) { c = D.getElementById(links[i].getAttribute('href').slice(1)); if (c && c.getBoundingClientRect().top <= line) cur = links[i]; }
+    /* v1.3.3: by position on the page, not the chips' order: the rebalance card is drawn first but its chip comes late,
+       so "the last chip whose section is above the line" lit Rebalance all the way down */
+    var links = bar.querySelectorAll('a[href^="#"]'), line = br.bottom + 28, cur = null, i, c, t, best = -Infinity;
+    for (i = 0; i < links.length; i++) { c = D.getElementById(links[i].getAttribute('href').slice(1)); if (!c) continue; t = c.getBoundingClientRect().top; if (t <= line && t > best) { best = t; cur = links[i]; } }
     if (!stuck) cur = null;
-    if (cur && (W.innerHeight + W.scrollY >= D.documentElement.scrollHeight - 4)) {   // at the very end, the last section on screen
-      for (i = links.length - 1; i >= 0; i--) { c = D.getElementById(links[i].getAttribute('href').slice(1)); if (c && c.getBoundingClientRect().top < W.innerHeight) { cur = links[i]; break; } }
+    if (cur && (W.innerHeight + W.scrollY >= D.documentElement.scrollHeight - 4)) {   // at the very end, the lowest section on screen
+      best = -Infinity;
+      for (i = 0; i < links.length; i++) { c = D.getElementById(links[i].getAttribute('href').slice(1)); if (!c) continue; t = c.getBoundingClientRect().top; if (t < W.innerHeight && t > best) { best = t; cur = links[i]; } }
     }
     for (i = 0; i < links.length; i++) { if (links[i] === cur) { if (!links[i].hasAttribute('aria-current')) links[i].setAttribute('aria-current', 'true'); } else if (links[i].hasAttribute('aria-current')) links[i].removeAttribute('aria-current'); }
     if (cur !== bar._cur) {

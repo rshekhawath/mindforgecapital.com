@@ -388,6 +388,33 @@ def window_rec(series, w):
     return {'r': round(s1 / s0 - 1, 4), 'back': back}
 
 
+def month_backs(ser):
+    """v1.3.3 — for each month in long[k]['months'] (the same months, the same order): how long the index took, from the
+    last session of that month, to get back to where it started the month (the previous month's last close). In months
+    of 30.44 days, as window_rec() measures the stress windows; 0 for a month it did not fall, None if not back yet.
+    The Quant view reads it for whichever month is the strategy's worst backtest month, so a new worst month needs no
+    change here."""
+    import bisect
+    ds = sorted(ser)
+    last = {}
+    for d in ds:
+        last[d[:7]] = d
+    keys = sorted(last)
+    out = []
+    for i in range(1, len(keys)):
+        e, p0 = last[keys[i]], ser[last[keys[i - 1]]]
+        if ser[e] >= p0:
+            out.append(0)
+            continue
+        back = None
+        for d in ds[bisect.bisect_right(ds, e):]:
+            if ser[d] >= p0:
+                back = round((date.fromisoformat(d) - date.fromisoformat(e)).days / 30.44, 1)
+                break
+        out.append(back)
+    return out
+
+
 def main():
     t0 = time.time()
     lite = json.load(open(os.path.join(SCR, 'stocks-lite.json')))
@@ -553,6 +580,7 @@ def main():
         keys = sorted(mo)
         long[k]['months'] = [round(mo[keys[i]] / mo[keys[i - 1]] - 1, 4) for i in range(1, len(keys))]
         long[k]['m0'] = keys[0]
+        long[k]['mback'] = month_backs(ser)
         log(f'  TRI {k}: {len(ds)} days since {ds[0]}')
     if 'sm' not in bench or 'lm' not in bench:
         raise SystemExit('no benchmark TRI for SmallMicro or LargeMidcap — refusing to publish')

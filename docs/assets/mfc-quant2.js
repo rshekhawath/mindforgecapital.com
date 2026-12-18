@@ -3,7 +3,9 @@
      that replaces the inline tear sheet; ◀ ▶ or j / k step through the book, Esc closes, #quant/SYMBOL opens one.
    - The monitor: what changed or is coming for each holding (results, ex-dates, surveillance, circuits, pledges,
      promoter selling, bulk and block deals), as a card and as the holdings sheet's "Monitor" columns.
-   - The calendar, with an .ics file built in the browser.
+   - The calendar, with an .ics file built in the browser. v1.3.3: the market's own dates too (RBI, the Budget, India's
+     and the US's inflation and GDP, the Fed, Nifty's expiry, NSE holidays: events.json "macro"), and a company's
+     dates only while it is on this month's list and only until the next list, when the list may change.
    - The risk model: the book's factor exposures against the index, forecast risk and where it comes from, with the
      model's own out-of-sample check; the factor attribution of the member's own path since they started.
    - Before you trade (when this month's list is out), capacity, the crash gauge and the macro strip.
@@ -24,6 +26,7 @@
     return loading;
   }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function daysTo(iso) { return Math.round((new Date(iso + 'T12:00:00Z') - new Date(today() + 'T12:00:00Z')) / 864e5); }
   function xr(t) {
@@ -124,44 +127,85 @@
   }
 
   /* ── the calendar ─────────────────────────────────────────────────────────────────────────────── */
+  var CAL_DAYS = 120, CAL_SHOW = 14, calF = 'all', calMore = false;
+  var CAL_TAG = { results: 'Results', guess: 'Results, expected', board: 'Board meeting', ex: 'Ex-date', list: 'MindForge', index: 'Index review',
+    rbi: 'RBI', budget: 'Budget', cpi: 'Inflation', gdp: 'GDP', expiry: 'F&O expiry', holiday: 'Market shut', season: 'Results season', fed: 'US Fed', uscpi: 'US inflation' };
+  var CAL_F = [['all', 'All'], ['stk', 'Your stocks'], ['in', 'India'], ['gl', 'Global']];
+  function isoL(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function listEnd() {                         // the day the next list is out: this rebalance runs until then
+    var s = H().S(), f = null, now = new Date(); try { f = s && s.listFirst ? s.listFirst() : null; } catch (e) {}
+    var d = f ? new Date(f.getFullYear(), f.getMonth() + 1, 1) : null;
+    if (!d || d <= now) d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    return isoL(d);
+  }
   function events(m) {
-    var h = H(), E = [], T = today(), ev = data.ev || {};
-    m.names.forEach(function (x) {
-      ((ev.up && ev.up[x.t]) || []).forEach(function (e) { if (e[0] >= T) E.push({ d: e[0], t: x.t, n: x.n, k: e[1], s: e[1] === 'results' ? 'Results: ' + x.n : e[1] === 'ex' ? x.n + ', ' + e[2] : x.n + ': ' + e[2] }); });
-      var nr = nextResults(x.t); if (nr && !nr.sure && daysTo(nr.d) <= 120) E.push({ d: nr.d, t: x.t, n: x.n, k: 'guess', s: 'Results expected around now: ' + x.n });
+    var h = H(), E = [], T = today(), ev = data.ev || {}, end = listEnd(), tg = {}, nm = {};
+    try { tg = h.S().targets() || {}; } catch (e) {}
+    m.names.forEach(function (x) { nm[x.t] = x.n; });
+    /* a company's dates count only while it is on this month's list (a holding the list has dropped is on its way out)
+       and only before the next list, which may change it; the model list's names if the list can't be read */
+    var on = Object.keys(tg).filter(function (t) { return tg[t] && tg[t].s; }); if (!on.length) on = m.names.map(function (x) { return x.t; });
+    on.forEach(function (t) {
+      var n = nm[t] || (tg[t] && tg[t].s && tg[t].s.company_name) || t;
+      ((ev.up && ev.up[t]) || []).forEach(function (e) { if (e[0] >= T && e[0] < end) E.push({ d: e[0], t: t, n: n, k: e[1], g: 'stk', s: e[1] === 'results' ? 'Results: ' + n : e[1] === 'ex' ? n + ', ' + e[2] : n + ': ' + e[2] }); });
+      var nr = nextResults(t); if (nr && !nr.sure && nr.d < end) E.push({ d: nr.d, t: t, n: n, k: 'guess', g: 'stk', s: 'Results expected around now: ' + n });
     });
-    var d = new Date(T + 'T12:00:00Z'), n1 = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString().slice(0, 10);
-    E.push({ d: n1, k: 'list', s: 'Your next MindForge list' });
+    E.push({ d: end, k: 'list', g: 'mfc', s: 'Your next MindForge list' });
+    var d = new Date(T + 'T12:00:00Z');
     [[2, 'March'], [8, 'September']].forEach(function (p) {                  // NSE's index review: changes take effect after the last Friday of March and September
       for (var y = d.getUTCFullYear(); y <= d.getUTCFullYear() + 1; y++) { var last = new Date(Date.UTC(y, p[0] + 1, 0)); while (last.getUTCDay() !== 5) last.setUTCDate(last.getUTCDate() - 1);
-        var iso = last.toISOString().slice(0, 10); if (iso >= T && daysTo(iso) <= 200) E.push({ d: iso, k: 'index', s: 'NSE index review takes effect (' + p[1] + ')' }); }
+        var iso = last.toISOString().slice(0, 10); if (iso >= T && daysTo(iso) <= 200) E.push({ d: iso, k: 'index', g: 'in', s: 'NSE index review takes effect (' + p[1] + ')' }); }
     });
-    E.sort(function (a, z) { return a.d < z.d ? -1 : a.d > z.d ? 1 : 0; });
+    (ev.macro || []).forEach(function (e) { if (e[0] >= T) E.push({ d: e[0], k: e[1] === 'results' ? 'season' : e[1], g: e[2] === 'gl' ? 'gl' : 'in', s: e[3] }); });
+    E.sort(function (a, z) { return a.d < z.d ? -1 : a.d > z.d ? 1 : (a.g === 'stk' ? 0 : 1) - (z.g === 'stk' ? 0 : 1); });
     var seen = {}, out = [];
     E.forEach(function (e) { e.s = e.s.replace(/: Board meeting: Board Meeting Intimation$/i, ': board meeting');
-      var k = e.d + '|' + (e.t || e.s); if (seen[k] && e.k === 'board') { seen[k].s += ' · ' + e.s.replace(/^[^:]*: Board meeting: /, '').toLowerCase(); return; } seen[k] = e; out.push(e); });
+      var k = e.d + '|' + (e.t || e.s); if (seen[k] && e.k === 'board') { seen[k].s += ' · ' + e.s.replace(/^[^:]*: Board meeting: /, '').toLowerCase(); return; } if (seen[k]) return; seen[k] = e; out.push(e); });
+    return out;
+  }
+  function calShown(E) { return E.filter(function (e) { return calF === 'all' || e.g === calF || e.g === 'mfc'; }); }
+  function calList(E) {
+    var h = H(), V = calShown(E).filter(function (e) { return daysTo(e.d) <= CAL_DAYS; }), cut = calMore ? V.length : Math.min(V.length, CAL_SHOW), mo = '', out = '';
+    if (!V.length) return '<p class="q-p q2-none">' + (calF === 'stk' ? 'Nothing filed by the companies on this month’s list before the next list is out.' : 'Nothing in the next ' + CAL_DAYS + ' days.') + '</p>';
+    V.slice(0, cut).forEach(function (e) {
+      var dt = new Date(e.d + 'T12:00:00Z'), m2 = MONTHS[dt.getUTCMonth()] + ' ' + dt.getUTCFullYear(), n = daysTo(e.d);
+      if (m2 !== mo) { out += (mo ? '</ol></div>' : '') + '<div class="q2-mg"><h4 class="q2-mo">' + m2 + '</h4><ol class="q2-agenda">'; mo = m2; }
+      var txt = e.t ? '<button type="button" class="q2-lnk" data-q2="open" data-t="' + h.esc(e.t) + '">' + h.esc(e.s) + '</button>' : h.esc(e.s);
+      out += '<li class="q2-ev q2-g-' + e.g + ' q2-k-' + h.esc(e.k) + '"><span class="q2-day"><b>' + dt.getUTCDate() + '</b><small>' + WDS[dt.getUTCDay()] + '</small></span>' +
+        '<span class="q2-evt"><span class="q2-tag">' + h.esc(CAL_TAG[e.k] || 'Event') + '</span>' + txt + (e.k === 'guess' ? ' <small>(from its past dates)</small>' : '') + '</span>' +
+        '<span class="q2-in">' + (n === 0 ? 'today' : n === 1 ? 'tomorrow' : 'in ' + n + ' days') + '</span></li>';
+    });
+    out = '<div class="q2-mgs">' + out + '</ol></div></div>';
+    if (V.length > CAL_SHOW) out += '<button type="button" class="q2-more" data-q2="calmore" aria-expanded="' + calMore + '">' + (calMore ? 'Show fewer' : 'Show all ' + V.length + ' dates') + '</button>';
     return out;
   }
   function calCard(m) {
-    var h = H(), E = events(m).filter(function (e) { return daysTo(e.d) <= 120; });
-    var body = '<ul class="q-facts q2-cal">' + E.slice(0, 24).map(function (e) {
-      // v1.3.2: the date and the event in their own columns, a dot for the kind (hollow: worked out from past dates)
-      return '<li class="q2-k-' + h.esc(e.k || 'ev') + '"><b class="q2-evd">' + h.day(e.d, 1) + '</b><span class="q2-evt">' + (e.t ? '<button type="button" class="q2-lnk" data-q2="open" data-t="' + h.esc(e.t) + '">' + h.esc(e.s) + '</button>' : h.esc(e.s)) + (e.k === 'guess' ? ' <small>(from its past dates)</small>' : '') + '</span></li>'; }).join('') + '</ul>' +
-      '<div class="q-act"><button type="button" class="s2-btn" data-q2="ics">Add to my calendar (.ics)</button></div>' +
-      '<p class="q-note">Dates the company has filed with NSE, and, where it hasn’t yet, the day its results usually fall (three months after the last). The file is made on this page; nothing is sent anywhere.</p>';
-    return h.card('q2-cal', 'Calendar', body, { stamp: 'Next 120 days' });
+    var h = H(), E = events(m), end = listEnd(), nS = E.filter(function (e) { return e.g === 'stk'; }).length, stk = m.b !== 'ma';   // MultiAsset holds funds: no company dates
+    if (!stk && calF === 'stk') calF = 'all';
+    var next = calShown(E).filter(function (e) { return e.g !== 'mfc'; })[0];
+    var body = '<div class="q2-calf" role="group" aria-label="Show">' + CAL_F.filter(function (f) { return stk || f[0] !== 'stk'; }).map(function (f) { return '<button type="button" class="q-chip q2-cf" data-q2="calf" data-f="' + f[0] + '" aria-pressed="' + (calF === f[0]) + '">' + f[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="q2-calbox">' + calList(E) + '</div>' +
+      '<div class="q-act"><button type="button" class="s2-btn" data-q2="ics">Add these to my calendar (.ics)</button></div>' +
+      '<p class="q-note">' + (stk ? 'Your stocks: the dates each company on this month’s list has filed with NSE before the next list is out on ' + h.day(end) + ' (after that the list may change), and, where it hasn’t filed yet, the day its results usually fall. India and Global: ' : 'Your next list is out on ' + h.day(end) + '. India and Global: ') + 'RBI policy, the Union Budget, inflation and GDP releases, the US Fed and US inflation (both land in India’s evening), Nifty’s monthly expiry and the days NSE is shut, from each publisher’s own schedule. The file is made on this page; nothing is sent anywhere.</p>';
+    return h.card('q2-cal', 'Calendar', body, { stamp: (stk ? 'Your stocks to ' + h.day(end) + ' · the market' : 'The market') + ' for ' + CAL_DAYS + ' days',
+      reading: next ? 'Next: <b>' + h.esc(next.s) + '</b>, ' + (daysTo(next.d) === 0 ? 'today' : daysTo(next.d) === 1 ? 'tomorrow' : h.day(next.d, 1)) + '.' + (nS ? ' ' + nS + ' compan' + (nS === 1 ? 'y date' : 'y dates') + ' before the next list.' : '') : '' });
+  }
+  function calRedraw() {
+    var box = D.querySelector('#q2-cal .q2-calbox'); if (!box || !M) return;
+    box.innerHTML = calList(events(M));
+    [].forEach.call(D.querySelectorAll('#q2-cal .q2-cf'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-f') === calF)); });
   }
   function ics(m) {
-    var E = events(m), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MindForge Capital//Quant view//EN', 'CALSCALE:GREGORIAN'];
+    var E = calShown(events(m)), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MindForge Capital//Quant view//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:MindForge calendar'];
     E.forEach(function (e, i) {
       var d = e.d.replace(/-/g, ''), d2 = addDays(e.d, 1).replace(/-/g, '');
-      L.push('BEGIN:VEVENT', 'UID:mfc-' + d + '-' + i + '@mindforgecapital.com', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
-        'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + d2, 'SUMMARY:' + e.s.replace(/[,;\\]/g, function (c) { return '\\' + c; }), 'END:VEVENT');
+      L.push('BEGIN:VEVENT', 'UID:mfc-' + d + '-' + e.k + '-' + i + '@mindforgecapital.com', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z',
+        'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + d2, 'SUMMARY:' + e.s.replace(/[,;\\]/g, function (c) { return '\\' + c; }), 'TRANSP:TRANSPARENT', 'END:VEVENT');
     });
     L.push('END:VCALENDAR');
     var a = D.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' })); a.download = 'mindforge-calendar.ics'; D.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    H().track('quant_ics', String(E.length));
+    H().track('quant_ics', calF + ':' + E.length);
   }
 
   /* ── the risk model card ──────────────────────────────────────────────────────────────────────── */
@@ -453,14 +497,16 @@
         insert(root, monitorCard(m), 'q-risk'); chip(root, 'q2-mon', 'Monitor');
         if (bk) { insert(root, rmCard(m, bk), null, 'q-risk'); chip(root, 'q2-rm', 'Risk model', 'q-risk'); }
         insert(root, capCard(m), null, 'q-hold'); capFill(m);
-        insert(root, calCard(m), 'q-mkt'); chip(root, 'q2-cal', 'Calendar', 'q-stress');
       }
-      insert(root, gaugeCard(m), 'q-mkt'); chip(root, 'q2-gauge', 'Temperature', m.b === 'ma' ? 'q-stress' : 'q2-cal');
+      insert(root, calCard(m), 'q-mkt'); chip(root, 'q2-cal', 'Calendar', 'q-stress');   // v1.3.3: every book; the market's dates matter to MultiAsset too
+      insert(root, gaugeCard(m), 'q-mkt'); chip(root, 'q2-gauge', 'Temperature', 'q2-cal');
       if (!root._q2) { root._q2 = 1; root.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('[data-q2]'); if (!b) return;
         var q = b.getAttribute('data-q2');
         if (q === 'open') open(W.mfcQuant._m(), b.getAttribute('data-t'), b);
         else if (q === 'ics') ics(W.mfcQuant._m());
+        else if (q === 'calf') { calF = b.getAttribute('data-f') || 'all'; calMore = false; calRedraw(); H().track('quant_calf', calF); }
+        else if (q === 'calmore') { calMore = !calMore; calRedraw(); if (!calMore) { var c = D.getElementById('q2-cal'); if (c) c.scrollIntoView({ block: 'nearest' }); } }
       }); }
       var mm = /^#quant\/(.+)$/.exec(location.hash); if (mm) { var t = decodeURIComponent(mm[1]); setTimeout(function () { var el = root.querySelector('.q-nm[data-t="' + t.replace(/"/g, '') + '"]'); open(m, t, el); }, 60); }
     });

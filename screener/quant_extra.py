@@ -14,9 +14,13 @@ Every file covers the WHOLE universe and nothing in it says which names are on a
                                 Newey-West correction, shrunk specific risk, its daily factor returns, the benchmarks'
                                 exposures, and an out-of-sample check of its own forecasts
   docs/screener/macro.json      USD/INR, Brent and gold, daily, on the Quant view's sessions
+  events.json "macro"           (v1.3.3) the market's own dates for the Calendar card: RBI policy, the Union Budget,
+                                India's CPI and GDP releases, the US Fed and US CPI, Nifty's monthly expiry, NSE
+                                holidays and SEBI's results deadlines. See macro_events() for where each comes from.
 
 screener/quant_data.py runs this at its end (it reads qx/ and quant-base.json). A feed that fails keeps the previous
-file's block for that feed and says so in the log; nothing is ever typed by hand.
+file's block for that feed and says so in the log. The one exception is the macro calendar's official tables
+(RBI, US CPI), copied from each publisher's own schedule; the log says when one is about to run out.
 
     python3 screener/quant_extra.py             # everything
     python3 screener/quant_extra.py --no-net    # rebuild from the caches only (no NSE or Yahoo calls)
@@ -402,6 +406,123 @@ def events(prev):
     return doc
 
 
+# ── v1.3.3: the market's calendar ───────────────────────────────────────────────────────────────────────────────
+# What the Quant view's Calendar shows besides the companies' own dates. A rule covers what recurs on a known day; a
+# table holds what its publisher fixes a year ahead. Each table names its source, and macro_events() logs a warning
+# when one has under 75 days left, so the next year's dates are added before the calendar runs dry.
+RBI_MPC = ['2026-04-08', '2026-06-05', '2026-08-05', '2026-10-07', '2026-12-04', '2027-02-05']
+#   the last day of each meeting, when the decision is announced. RBI press release 2025-2026/2306 (23 Mar 2026),
+#   "Meeting Schedule of the Monetary Policy Committee for 2026-2027". RBI publishes the next year's in March.
+US_CPI = ['2026-11-10', '2026-12-10', '2027-01-13', '2027-02-11', '2027-03-10', '2027-04-13', '2027-05-12', '2027-06-10',
+          '2027-07-14', '2027-08-11', '2027-09-14', '2027-10-14', '2027-11-10', '2027-12-10']
+#   BLS, "Schedule of Releases for the Consumer Price Index" (bls.gov/schedule/news_release/cpi.htm), 8:30 am New York.
+FOMC = ['2026-12-09', '2027-01-27', '2027-03-17', '2027-04-28', '2027-06-09', '2027-07-28', '2027-09-15', '2027-11-17']
+#   the second day of each meeting, 2 pm New York. Read afresh from the Fed's own calendar each run (fomc_days());
+#   this copy is only the fallback. The Fed's 26-27 Oct 2027 meeting is a strategy meeting, not a rate decision.
+NSE_FIXED = {'01-26': 'Republic Day', '05-01': 'Maharashtra Day', '08-15': 'Independence Day', '10-02': 'Gandhi Jayanti',
+             '12-25': 'Christmas'}
+#   NSE is shut on these every year; the rest of its holidays come from nse-holidays.json (market_data.py), which
+#   holds a year only once NSE has published it.
+MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November',
+          'December']
+QUARTER = {2: 'October–December', 5: 'January–March', 8: 'April–June', 11: 'July–September'}
+
+
+def fomc_days():
+    """FOMC decision days from federalreserve.gov's calendar, merged with the table above."""
+    out = set(FOMC)
+    if NONET:
+        return out
+    try:
+        import requests
+        r = requests.get('https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
+                         headers={'User-Agent': UA['User-Agent']}, timeout=25)
+        t = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', ' ', re.sub(r'(?is)<(script|style)[^>]*>.*?</\1>', ' ', r.text)))
+        mo = '|'.join(MONTHS)
+        got = 0
+        for y, block in re.findall(r'(\d{4}) FOMC Meetings(.*?)(?=\d{4} FOMC Meetings|Back to Top|$)', t):
+            # a note under a year can name the next year's first meeting ("... January 25-26, 2028"): its own year wins
+            for m in re.finditer(r'\b(' + mo + r')\s+(\d{1,2})(?:\s*-\s*(?:(' + mo + r')\s+)?(\d{1,2}))?(?:,\s*(\d{4}))?\*?(?=(.{0,48}))', block):   # the tail is looked at, not consumed
+                tail, pre = m.group(6).lower(), block[max(0, m.start() - 14):m.start()].lower()
+                if 'released' in pre:                    # "Minutes (Released February 18, 2026)": not a meeting
+                    continue
+                if 'strategy' in tail or 'unscheduled' in tail or 'notation' in tail or 'cancel' in tail:
+                    continue
+                mon = MONTHS.index(m.group(3) or m.group(1)) + 1
+                day = int(m.group(4) or m.group(2))
+                out.add(date(int(m.group(5) or y), mon, day).isoformat())
+                got += 1
+        log(f'  fomc: {got} meetings read from the Fed')
+    except Exception as e:
+        log(f'  fomc: the Fed\'s calendar was not read ({e}); using the table')
+    return out
+
+
+def macro_events(today=None, days=400):
+    """[[date, kind, region, label], ...] from today for `days` days. region: 'in' India, 'gl' global."""
+    today = today or date.today()
+    end = today + timedelta(days=days)
+    hol = dict((load(os.path.join(SCR, 'nse-holidays.json'), {}) or {}).get('holidays') or {})
+    for y in range(today.year, end.year + 1):
+        for md, name in NSE_FIXED.items():
+            hol.setdefault(f'{y}-{md}', name)
+
+    def shut(d):
+        return d.weekday() >= 5 or d.isoformat() in hol
+
+    def nxt(d):                                      # the next working day, from d itself
+        while shut(d):
+            d += timedelta(days=1)
+        return d
+
+    def prv(d):                                      # the previous trading day, from d itself
+        while shut(d):
+            d -= timedelta(days=1)
+        return d
+
+    out = []
+
+    def add(d, kind, reg, label):
+        if isinstance(d, date):
+            d = d.isoformat()
+        if today.isoformat() <= d <= end.isoformat():
+            out.append([d, kind, reg, label])
+
+    for d in RBI_MPC:
+        add(d, 'rbi', 'in', 'RBI policy: the repo rate decision')
+    for d in sorted(fomc_days()):
+        add(d, 'fed', 'gl', 'US Fed rate decision (after India’s close)')
+    for i, d in enumerate(US_CPI):
+        add(d, 'uscpi', 'gl', 'US inflation (CPI) for ' + MONTHS[(date.fromisoformat(d).month - 2) % 12] + ' (evening in India)')
+    for k, v in sorted(hol.items()):
+        d = date.fromisoformat(k)
+        if d.weekday() < 5:
+            add(d, 'holiday', 'in', 'NSE closed: ' + v)
+    y, m = today.year, today.month
+    while date(y, m, 1) <= end:
+        first = date(y, m, 1)
+        last = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
+        add(nxt(date(y, m, 12)), 'cpi', 'in', 'India inflation (CPI) for ' + MONTHS[(m - 2) % 12])
+        tue = last - timedelta(days=(last.weekday() - 1) % 7)            # the month's last Tuesday
+        add(prv(tue), 'expiry', 'in', 'Nifty monthly F&O expiry')
+        if m in QUARTER:
+            add(prv(last), 'gdp', 'in', 'India GDP, the ' + QUARTER[m] + ' quarter')
+            dl = date(y, m, 30) if m == 5 else date(y, m, 14)
+            add(dl, 'results', 'in', 'Results due for the ' + QUARTER[m] + ' quarter' + (' and the year' if m == 5 else '') + ' (SEBI’s deadline)')
+        if m == 1:
+            add(nxt(date(y, 1, 7)), 'gdp', 'in', 'India GDP: the first estimate for the year')
+        if m == 2:
+            add(first, 'budget', 'in', 'Union Budget')
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    for name, tbl in (('RBI', RBI_MPC), ('US CPI', US_CPI), ('FOMC', FOMC)):
+        left = (date.fromisoformat(max(tbl)) - today).days
+        if left < 75:
+            log(f'  ⚠ macro: the {name} dates end {max(tbl)} ({left} days): add its next schedule to quant_extra.py '
+                f'as soon as it is published' + (' (RBI: usually in March)' if name == 'RBI' else ''))
+    out.sort()
+    return out
+
+
 # ── the risk model ───────────────────────────────────────────────────────────────────────────────────────────────
 def ewma_w(n, hl):
     lam = 0.5 ** (1 / hl)
@@ -674,6 +795,13 @@ def main():
            'd20_median': d20s[len(d20s) // 2] if d20s else None, 'cols': cols, 'rows': rows}
     dump(os.path.join(SCR, 'qx-extra.json'), doc)
     ev = events(load(os.path.join(SCR, 'events.json')))
+    try:
+        ev['macro'], ev['macro_as_of'] = macro_events(), date.today().isoformat()
+        log(f"  macro: {len(ev['macro'])} market dates")
+    except Exception as e:
+        log(f'  macro failed: {e}')
+        prev_ev = load(os.path.join(SCR, 'events.json')) or {}
+        ev['macro'], ev['macro_as_of'] = prev_ev.get('macro') or [], prev_ev.get('macro_as_of')
     dump(os.path.join(SCR, 'events.json'), ev)
     rm = risk_model(base, by, adv, closes)
     dump(os.path.join(SCR, 'rm.json'), rm)

@@ -1001,7 +1001,11 @@
 // lens switch, a section bar that sticks under the nav and follows the scroll, tiles, the calendar as a timeline, the monthly
 // returns as a heat grid and joined fact lists on phones); the homepage routine's round pause button, even step pills and
 // broker chips (index.html); the members' guide jump links as pills (learn/members/).
-const CACHE = 'mfc-v194';
+// v1.3.3 (mfc-v195): the Quant view's Fundamentals filled for the index and the market on every row (bench-attr.json
+// fund/market), the stress test's worst backtest month against the index (quant-base.json mback), the calendar with the
+// market's own dates (events.json macro) and company dates only for this month's list; seven sections redrawn; the
+// section bar marks the section on screen by its place on the page (mfc-quant.css 6, mfc-quant.js and mfc-quant2.js 7).
+const CACHE = 'mfc-v195';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
