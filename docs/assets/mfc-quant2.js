@@ -250,7 +250,7 @@
     var ns = rm.nsec, moved = rm.factors.slice(ns).map(function (nm, j) { return [nm, xp[ns + j] - bk.xp[ns + j]]; }).sort(function (a, z) { return Math.abs(z[1]) - Math.abs(a[1]); }).slice(0, 3);
     return h.card('q2-pre', 'Before you place this month’s orders', '<ul class="q-facts"><li>Forecast volatility <b>' + h.pc(bk.sigma) + '</b> now → <b>' + h.pc(sig) + '</b> after the list</li>' +
       '<li>Forecast tracking error <b>' + h.pc(bk.te) + '</b> → about <b>' + h.pc(te) + '</b></li>' +
-      '<li>Biggest style changes: ' + moved.map(function (x) { return h.esc(x[0].toLowerCase()) + ' <b>' + (x[1] >= 0 ? '+' : '−') + h.f1(Math.abs(x[1]), 2) + '</b>'; }).join(' · ') + '</li></ul>' +
+      '<li>' + h.seps('Biggest style changes: ' + moved.map(function (x) { return h.esc(x[0].toLowerCase()) + ' <b>' + (x[1] >= 0 ? '+' : '−') + h.f1(Math.abs(x[1]), 2) + '</b>'; }).join(' · ')) + '</li></ul>' +
       '<p class="q-note">The new list at its order quantities, against the book you hold today. ' + (miss ? miss + ' name' + (miss === 1 ? ' is' : 's are') + ' too new for the model and left out. ' : '') + 'The list is placed in full each month; this is to see it, not to change it.</p>' +
       '<div class="q-act"><button type="button" class="s2-btn s2-pri" data-q="back">Go to the orders</button></div>', { stamp: 'Risk model to ' + h.day(rm.as_of) });
   }
@@ -284,7 +284,7 @@
       '<div class="q-tile"><div class="q-tk">India VIX</div><div class="q-tv">' + h.f1(vx.last, 1) + '</div><div class="q-ts">' + (h.ok(vx.pctile_1y) ? 'higher than ' + Math.round(vx.pctile_1y) + '% of the year' : '') + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">After a stretched run</div><div class="q-tv">' + h.spc(h.quant(fwdTop, 0.5), 0) + '</div><div class="q-ts">median next 12 months (all runs ' + h.spc(h.quant(fwd, 0.5), 0) + ')</div></div></div>' +
       macroStrip(m) +
-      '<p class="q-note">From the index’s monthly total returns since ' + h.esc(String(L.m0 || '2007').slice(0, 7)) + ' (' + fwdTop.length + ' stretched months in the record, overlapping). A reading of where the market has been, not a forecast; the strategy does not time the market.</p>';
+      '<p class="q-note">From the index’s monthly total returns since ' + h.ym(L.m0 || '2007') + ' (' + fwdTop.length + ' stretched months in the record, overlapping). A reading of where the market has been, not a forecast; the strategy does not time the market.</p>';
     return h.card('q2-gauge', 'Market temperature', body, { stamp: h.esc(m.bname) + ' · monthly' });
   }
   function macroStrip(m) {
@@ -293,11 +293,12 @@
     return '<div class="q-sub"><h3>Rupee, oil and gold</h3><div class="q-two q2-mac">' + Object.keys(mac.series).map(function (k) {
       var s = mac.series[k], c = s.c, last = null, m1 = null, y1 = null, i;
       for (i = c.length - 1; i >= 0; i--) if (c[i] != null) { last = c[i]; break; }
-      m1 = c[Math.max(0, c.length - 22)]; y1 = c.filter(function (v) { return v != null; })[0];
+      for (i = Math.max(0, c.length - 22); i >= 0; i--) if (c[i] != null) { m1 = c[i]; break; }   // the last close on or before a month ago, so a holiday never leaves it blank
+      y1 = c.filter(function (v) { return v != null; })[0];
       var mr = []; for (i = 1; i < c.length; i++) mr.push(c[i] != null && c[i - 1] != null ? c[i] / c[i - 1] - 1 : NaN);
       var off = mr.length - n, xs = [], ys = []; for (i = 0; i < n; i++) { var a = mr[i + off], b = rp[i]; if (h.ok(a) && h.ok(b) && a !== 0) { xs.push(a); ys.push(b); } }
       var rho = xs.length > 60 ? h.corr(xs, ys) : NaN;
-      return '<div><b>' + h.esc(s.name) + '</b> ' + h.f1(last, k === 'usdinr' ? 2 : 0) + ' <small>1 month ' + h.spc(last / m1 - 1, 1) + ' · a year ' + h.spc(last / y1 - 1, 1) + ' · your book’s daily correlation ' + h.f1(rho, 2) + '</small>' +
+      return '<div><b>' + h.esc(s.name) + '</b> ' + (k === 'usdinr' ? h.f1(last, 2) : h.ok(last) ? Math.round(last).toLocaleString('en-IN') : '—') + ' <small>1 month ' + h.spc(last / m1 - 1, 1) + ' · a year ' + h.spc(last / y1 - 1, 1) + ' · your book’s daily correlation ' + h.f1(rho, 2) + '</small>' +
         h.spark(c, 300, 44, { label: s.name + ', a year' }) + '</div>'; }).join('') + '</div></div>';
   }
 

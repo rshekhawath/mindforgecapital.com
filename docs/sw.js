@@ -1007,7 +1007,10 @@
 // section bar marks the section on screen by its place on the page (mfc-quant.css 6, mfc-quant.js and mfc-quant2.js 7).
 // v1.3.3 (follow-up, mfc-v196): on phones the liquidity table says "<0.01%" and "<0.01", so the names keep their width
 // (mfc-quant.css 7, mfc-quant.js 8).
-const CACHE = 'mfc-v196';
+// v1.3.3 (layout pass, mfc-v197): tile rows line up whatever a label's length, the quality chart's words sit outside its
+// frame with the red flags beside the table, no line ends on a dot or splits "small-cap", signed tiles are green or red,
+// and 320-360 px phones keep two industries to a line (mfc-quant.css 8, mfc-quant.js 9, mfc-quant2.js 8).
+const CACHE = 'mfc-v197';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
