@@ -1005,7 +1005,9 @@
 // fund/market), the stress test's worst backtest month against the index (quant-base.json mback), the calendar with the
 // market's own dates (events.json macro) and company dates only for this month's list; seven sections redrawn; the
 // section bar marks the section on screen by its place on the page (mfc-quant.css 6, mfc-quant.js and mfc-quant2.js 7).
-const CACHE = 'mfc-v195';
+// v1.3.3 (follow-up, mfc-v196): on phones the liquidity table says "<0.01%" and "<0.01", so the names keep their width
+// (mfc-quant.css 7, mfc-quant.js 8).
+const CACHE = 'mfc-v196';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
