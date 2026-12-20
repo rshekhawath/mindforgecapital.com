@@ -181,7 +181,7 @@
   function render(o) {
     var b = BY[o.code], k = o.mk, s = series(o), has = s.length > 0;
     var h = '<div class="pf-head"><div><p class="pf-role">' + esc(b.role) + '</p><p class="pf-win">Backtest ' + esc(o.window) + ' &middot; against the ' + esc(o.bench) + ' &middot; ' + esc(b.price) + '</p></div>' +
-      '<div class="pf-head-a"><a class="pf-btn" href="' + b.page + '">The ' + esc(b.name) + ' page &rarr;</a><a class="pf-btn is-pri" href="/signup.html?strategy=' + ({ ma: 'multiasset', lm: 'largemidcap', sm: 'smallmicro' })[o.code] + '">' + (o.code === 'ma' ? 'Start free' : 'Start month one free') + ' &rarr;</a></div></div>';
+      '<div class="pf-head-a"><a class="pf-btn" href="' + b.page + '">The ' + esc(b.name) + ' page &rarr;</a><a class="pf-btn is-pri" href="/signup.html?strategy=' + ({ ma: 'multiasset', lm: 'largemidcap', sm: 'smallmicro' })[o.code] + '">' + (o.code === 'ma' ? 'Start free' : 'Get started') + ' &rarr;</a></div></div>';
     h += '<div class="pf-kpis">' +
       kpi('A year, after tax', k.cagr_posttax, 'Backtest CAGR', 'is-big') +
       (k.cagr_posttax_postfee ? kpi('After tax and our fee', k.cagr_posttax_postfee, 'at ' + esc(o.close || 'the amount shown')) : '') +

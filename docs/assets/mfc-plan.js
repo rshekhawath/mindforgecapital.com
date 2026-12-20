@@ -96,8 +96,8 @@
     $$('a[data-mp="wa-self"]').forEach(function (a) { a.href = P.waUrl('self'); });
     $$('a[data-mp="wa-friend"]').forEach(function (a) { a.href = P.waUrl('friend'); });
     $$('a[data-mp="gcal"]').forEach(function (a) { a.href = P.gcalUrl(); });
-    /* from the 25th the sign-up starts a free month with the next list (signup.html, booking()) */
-    $$('[data-mp-startline]').forEach(function (e) { e.textContent = P.next.late ? 'Start now and your free month begins with ' + P.next.month + '’s list, on ' + P.next.text + '.' : 'Start now and the current one is yours right away.'; });
+    /* from the 25th a 1-month paid plan starts with the next list (signup.html, nextOne()) */
+    $$('[data-mp-startline]').forEach(function (e) { e.textContent = P.next.late ? 'Start now and a paid plan begins with ' + P.next.month + '’s list, on ' + P.next.text + '.' : 'Start now and you get the current one too.'; });
     /* links that should carry the amount to the next page */
     var amt = P.amt(), A = amt || 1500000, k = P.pick(), kk = k === 'both' ? 'sm' : k;
     $$('[data-mp-amt]').forEach(function (e) { e.textContent = P.lakh(A); });
@@ -105,7 +105,7 @@
     $$('[data-mp-fall]').forEach(function (e) { var f = P.fig(e.getAttribute('data-mp-fall')); if (f.dd) e.textContent = P.inr(-A * f.dd / 100); });
     $$('a[data-mp-start]').forEach(function (a) {
       var w = a.getAttribute('data-mp-start') === 'watch', q = a.getAttribute('data-mp-k') || kk;
-      a.href = '/signup.html?strategy=' + P.SLUG[q && !(w && q === 'ma') ? q : 'sm'] + (w ? '&watch=1' : '');
+      a.href = '/signup.html?strategy=' + (w ? 'multiasset&watch=1' : P.SLUG[q || 'sm']);
     });
     $$('a[data-mp-sample]').forEach(function (a) { a.href = '/dashboard.html?demo=' + (a.getAttribute('data-mp-sample') || P.sampleView()) + '&book=' + (kk === 'lm' ? 'lm' : 'sm'); });
     /* inside Instagram, the address itself keeps the plan: "Open in browser" then opens the same plan in Chrome or Safari */

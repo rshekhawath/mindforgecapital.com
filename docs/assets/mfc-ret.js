@@ -10,7 +10,6 @@
      D6  a goal for the money     the rate the goal needs, two ways; no assumed return (Q10)
      D8  know what you own        one holding a week; what a new name does, during the rebalance
      D9  your record              one box a month, the year's minutes, the year's orders (CSV)
-     D10 bring someone            from the second list, at most once a quarter, never in a red month
      D11 / S5 the 1st             the home-screen install and a monthly calendar file, once, after the first "Done"
      D12 the first visit          15 minutes with Sagar; demat and TPIN checks; "if it falls by a quarter, I will…"
      D13 the day before sells     a TPIN/DDPI reminder before a member's first month with sales
@@ -66,7 +65,7 @@
       .then(function (j) { data[k] = j || false; redraw(); });
     return undefined;
   }
-  // the account (get_account): the first start, the plan length, the invite code. Nothing personal is kept on the device.
+  // the account (get_account): the first start, the plan length. Nothing personal is kept on the device.
   function acct() {
     if (asked.acct) return data.acct || null;
     asked.acct = 1;
@@ -385,23 +384,6 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
 
-  /* ── D10 · bring someone ─────────────────────────────────────────────────────────────────────────────── */
-  function inviteText(code) {
-    var link = 'https://mindforgecapital.com/start/?ref=fr&via=' + encodeURIComponent(code);
-    return 'I’ve been using MindForge for my lump sum: one list on the 1st, about 10 minutes, a flat fee, and the shares stay in my own demat. With my link your first two months are free: ' + link;
-  }
-  function inviteHTML(x) {
-    if (!on('INVITE') || !x.done || x.lists < 2 || x.red || x.renew || !FEE[x.k] || gone('inv', 91)) return '';
-    var a = acct(), c = a && a.invite && a.invite.code;
-    if (!c) return '';
-    var msg = inviteText(c);
-    return '<div class="s2-top"><h2 id="ret-inv-h">Bring someone</h2><button type="button" class="ret-x" data-r="inv-x" aria-label="Not now">×</button></div>' +
-      '<p class="s2-p">Their first two months are free, and you get a month free when their first paid month starts.</p>' +
-      '<div class="s2-act"><a class="s2-btn s2-pri" href="https://wa.me/?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener" data-r="inv-wa">Share on WhatsApp</a>' +
-      '<button type="button" class="s2-btn" data-r="inv-copy" data-copy="' + esc(msg) + '">Copy the message</button></div>' +
-      (a.invite.joined ? '<p class="s2-note">' + a.invite.joined + ' joined with your link' + (a.invite.paid ? ', ' + a.invite.paid + ' now paying' : '') + '.</p>' : '');
-  }
-
   /* ── P5 · the ended page: the holdings, read only, at the last official closes ──────────────────────── */
   function ended(el, r) {
     if (!on('KEEP') || !el || !r) return;
@@ -449,7 +431,7 @@
   function act(fn) { force = 1; try { fn(); } finally { force = 0; } }
   function after(ref, el) { if (ref && ref.parentNode && ref.nextSibling !== el) ref.parentNode.insertBefore(el, ref.nextSibling); return el; }
   function before(ref, el) { if (ref && ref.parentNode && ref.previousSibling !== el) ref.parentNode.insertBefore(el, ref); return el; }
-  var IDS = ['ret-first', 'ret-rail', 'ret-red', 'ret-tpin', 'ret-since', 'ret-goal', 'ret-letter', 'ret-cue', 'ret-up', 'ret-know', 'ret-rec', 'ret-inv'];
+  var IDS = ['ret-first', 'ret-rail', 'ret-red', 'ret-tpin', 'ret-since', 'ret-goal', 'ret-letter', 'ret-cue', 'ret-up', 'ret-know', 'ret-rec'];
   // S1/S2: what the public pages need to greet a member, kept on this device: first name, portfolio, done or not, the next list.
   // No amounts, no e-mail, no token. assets/mfc-offer.js reads it.
   function keepMember(x) {
@@ -478,10 +460,10 @@
     var rebal = D.getElementById('s2-rebal'), hold = D.getElementById('s2-hold');
     var red = redHTML(x); x.red = !!red;
     var html = { 'ret-first': firstHTML(x), 'ret-rail': railHTML(x), 'ret-red': red, 'ret-tpin': tpinHTML(x), 'ret-since': sinceHTML(x), 'ret-goal': goalHTML(x),
-                 'ret-letter': letterHTML(x), 'ret-cue': cueHTML(x), 'ret-up': upHTML(x), 'ret-know': knowHTML(x), 'ret-rec': recHTML(x), 'ret-inv': inviteHTML(x) };
+                 'ret-letter': letterHTML(x), 'ret-cue': cueHTML(x), 'ret-up': upHTML(x), 'ret-know': knowHTML(x), 'ret-rec': recHTML(x) };
     var labels = { 'ret-first': 'Before your first orders', 'ret-rail': 'Your month', 'ret-red': 'A red month', 'ret-tpin': 'Before the next list', 'ret-since': 'Since you started',
                    'ret-goal': 'Your goal', 'ret-letter': 'The letter', 'ret-cue': 'The 1st, in one tap', 'ret-up': 'A longer plan', 'ret-know': 'One of your holdings',
-                   'ret-rec': 'Your record', 'ret-inv': 'Bring someone' };
+                   'ret-rec': 'Your record' };
     var el = {}; IDS.forEach(function (id) { el[id] = card(id, labels[id]); });
     if (x.done) {
       var prev = rebal;
@@ -493,7 +475,7 @@
       ['ret-red', 'ret-tpin', 'ret-since', 'ret-goal', 'ret-letter', 'ret-cue', 'ret-up'].forEach(function (id) { p2 = after(p2, el[id]); });
     }
     after(hold, el['ret-know']);
-    if (root.lastElementChild !== el['ret-inv'] || el['ret-inv'].previousElementSibling !== el['ret-rec']) { root.appendChild(el['ret-rec']); root.appendChild(el['ret-inv']); }
+    if (root.lastElementChild !== el['ret-rec']) root.appendChild(el['ret-rec']);
     IDS.forEach(function (id) { fill(el[id], html[id]); });
     el['ret-red'].classList.add('ret-redcard'); el['ret-rail'].classList.add('ret-railcard');
     newNames(x);
@@ -509,9 +491,6 @@
     else if (r === 'cue-x') { dismiss('cue'); act(render); }
     else if (r === 'up-x') { dismiss('up'); act(render); }
     else if (r === 'up-go') { dismiss('up'); track('plan_upgrade', 'dashboard'); }
-    else if (r === 'inv-x') { dismiss('inv'); act(render); }
-    else if (r === 'inv-wa') { track('invite_share', 'wa'); dismiss('inv'); }
-    else if (r === 'inv-copy') { copy(b.getAttribute('data-copy')); track('invite_share', 'copy'); }
     else if (r === 'letter') track('letter_open', 'dashboard');
     else if (r === 'book15') track('book15');
     else if (r === 'csv') csv(x);
@@ -653,5 +632,5 @@
   })();
 
   W.mfcQR = QR;
-  W.mfcRet = { render: render, ended: ended, goalLine: goalLine, inviteText: inviteText, calFile: calFile };
+  W.mfcRet = { render: render, ended: ended, goalLine: goalLine, calFile: calFile };
 })();

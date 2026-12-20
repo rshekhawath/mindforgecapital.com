@@ -1018,7 +1018,9 @@
 // the recommended amounts; attribution against NSE's own index return; "today" names the last session when the market is
 // shut (mfc-simple.js 11, mfc-quant.js 12, mfc-quant2.js 10, mfc-quant-report.js 3, mfc-ret.js 3, mfc-insight.js 21,
 // mfc-account.js 2, mfc-perf.js 2).
-const CACHE = 'mfc-v200';
+// v1.3.6 (mfc-v201): the sign-up page is three plain steps (portfolio, months, your details); no free month on SmallMicro or
+// LargeMidcap and no invite reward; MultiAsset stays free. index.html and login.html are precached.
+const CACHE = 'mfc-v201';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

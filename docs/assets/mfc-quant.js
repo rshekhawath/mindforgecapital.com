@@ -539,7 +539,7 @@
   }
   function lock(id, title, what) {
     return '<section class="q-card q-lock" id="' + id + '" aria-labelledby="' + id + '-h" data-sec="' + id + '"><div class="q-ch"><h2 id="' + id + '-h">' + esc(title) + '</h2><span class="q-stamp">Members</span></div>' +
-      '<p class="q-p">' + what + '</p><p class="q-p"><b>Members see this on their own money.</b></p><div class="q-act"><a class="s2-btn s2-pri" href="/signup.html" data-q="lock" data-l="' + id + '">Start month one free</a></div></section>';
+      '<p class="q-p">' + what + '</p><p class="q-p"><b>Members see this on their own money.</b></p><div class="q-act"><a class="s2-btn s2-pri" href="/signup.html" data-q="lock" data-l="' + id + '">Get started</a></div></section>';
   }
   function tiles(m) {
     var amt = m.amount || m.value, v = m.vars[0];

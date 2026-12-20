@@ -1,13 +1,12 @@
 /* ============================================================================
-   MindForge Capital — site-wide "First month free" launch offer (V9.0, upd V10.0)
-   v1.0.9: the homepage's wording everywhere (v1.0.5's decision): "First month free · no card ·
-   nothing auto-debits", button "Start month one free →"; at 560 px and under the strip keeps
-   to "First month free" and "Start free →" (mfc-offer-sub and mfc-offer-tail hide there).
+   MindForge Capital — site-wide strip (V9.0): since v1.3.6 it names the free portfolio
+   v1.3.6 (the owner, 20 Dec 2026): the paid portfolios have no free month. The strip says "MultiAsset is
+   free · a full portfolio, every month · no card", button "Start free →" (mfc-offer-sub hides at 560 px).
    ----------------------------------------------------------------------------
    Injects a slim, branded, dismissible announcement strip at the very top of the
    page (above the sticky nav, so it scrolls away while the nav stays pinned).
    Purely additive; reduced-motion safe; remembers dismissal for the session.
-   New members get their first month free — communicated here + on the signup flow.
+   One free portfolio, MultiAsset, and two paid ones.
    V24.4: the All-Access bundle is retired, so the exclusion it required is
    gone from the sub-copy and the strip no longer suppresses itself for it.
    V22.5: the strip gained a slow, infrequent "living glint" (a soft light band
@@ -75,7 +74,7 @@
         Array.prototype.forEach.call(D.querySelectorAll("main a[href], section a[href]"), function (a) {
           if (a.closest("nav") || a.closest("#mfc-offer-bar") || a.closest(".hm2-end") || a.closest(".cv-quant-card")) return;
           var t = (a.textContent || "").replace(/\s+/g, " ").trim(), h = a.getAttribute("href") || "";
-          if (a.getAttribute("data-member-cta") || (/signup\.html/.test(h) && /^(Start( month one)? free|Try the routine free|Start (SmallMicro|LargeMidcap)|Start my free month)/i.test(t))) {
+          if (a.getAttribute("data-member-cta") || (/signup\.html/.test(h) && /^(Start free|Get started|Try the routine free|Start (SmallMicro|LargeMidcap|MultiAsset|for ₹))/i.test(t))) {
             if (h !== "/dashboard.html") a.setAttribute("href", "/dashboard.html");
             if (t !== "Open my dashboard →") a.textContent = "Open my dashboard →";
             a.setAttribute("data-member-cta", "1");
@@ -101,10 +100,10 @@
       if (end) {
         var h2 = end.querySelector("h2"), lead = end.querySelector(".hm2-lead"), lab = end.querySelector(".section-label");
         if (lab) lab.textContent = "For members";
-        if (h2) h2.textContent = "Bring someone along.";
-        if (lead) lead.textContent = "Their first two months are free. When they pay for a month, you get a month free. Your invite link is on your account page.";
+        if (h2) h2.textContent = "Your month, on one page.";
+        if (lead) lead.textContent = "Your list, what you hold and your next 1st are on your dashboard. Your plan and receipts are on your account page.";
         Array.prototype.forEach.call(end.querySelectorAll(".cv2-nextw, .cv-free-link, .cv-nocard, .cv-next-line, .cv-net, noscript, [data-cv2-sample], .cv2-cal"), function (x) { x.hidden = true; x.style.display = "none"; });
-        var m = end.querySelector("[data-cv-main]"); if (m) { m.setAttribute("href", "/account/#invite"); m.textContent = "Get my invite link →"; }
+        var m = end.querySelector("[data-cv-main]"); if (m) { m.setAttribute("href", "/dashboard.html"); m.textContent = "Open my dashboard →"; }
       }
       document.documentElement.setAttribute("data-member", "on");
     } catch (e) {}
@@ -140,8 +139,8 @@
     bar.innerHTML =
       '<div class="mfc-offer-inner">' +
         '<span class="mfc-offer-gift" aria-hidden="true">🎁</span>' +
-        '<span class="mfc-offer-text"><strong>First month free</strong><span class="mfc-offer-sub"> · no card · nothing auto-debits</span></span>' +
-        (onSignup ? "" : '<a class="mfc-offer-cta" href="/signup.html">Start<span class="mfc-offer-tail"> month one</span> free →</a>') +
+        '<span class="mfc-offer-text"><strong>MultiAsset is free</strong><span class="mfc-offer-sub"> · a full portfolio, every month · no card</span></span>' +
+        (onSignup ? "" : '<a class="mfc-offer-cta" href="/signup.html?strategy=multiasset">Start free →</a>') +
         '<button class="mfc-offer-x" type="button" aria-label="Dismiss offer">×</button>' +
       "</div>";
 

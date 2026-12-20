@@ -898,12 +898,12 @@ function _demoFixture(mode) {
   };
 }
 
-/* The sample's two offers (the slim bar at the top, the card at the end): the portfolio on the screen, month one free.
+/* The sample's two offers (the slim bar at the top, the card at the end): the portfolio on the screen and what it costs.
    MultiAsset is free for good, so its button says so. The tabs and the words live in mfc-simple.js. */
 function _v412SampleCopy(){
   var ma = demoBook === 'ma', slug = ma ? 'multiasset' : demoBook === 'sm' ? 'smallmicro' : 'largemidcap';
   var name = ma ? 'MultiAsset' : demoBook === 'sm' ? 'SmallMicro\u00A0500' : 'LargeMidcap\u00A0250';
-  var long = ma ? 'Start free' : 'Start month one free', arr = ' <span aria-hidden="true">\u2192</span>';
+  var long = ma ? 'Start free' : 'Get started', arr = ' <span aria-hidden="true">\u2192</span>';
   var top = document.querySelector('#demo-banner .demo-banner-cta'), end = document.querySelectorAll('#demo-end .demo-banner-cta');
   if (top) { top.setAttribute('href', '/signup.html?strategy=' + slug); top.setAttribute('aria-label', long); top.innerHTML = '<span class="smp-l">' + long + '</span><span class="smp-s">Start</span>' + arr; }
   if (end[0]) { end[0].setAttribute('href', '/signup.html?strategy=' + slug); end[0].innerHTML = long + arr; }
@@ -911,7 +911,7 @@ function _v412SampleCopy(){
   var t = document.querySelector('#demo-end .demo-banner-txt');
   if (t) t.innerHTML = '<b>That\u2019s the whole month.</b> ' + (ma
     ? 'MultiAsset, shown here, is free: no card, and nothing to pay.'
-    : name + ', shown here, starts with its first month free: no card, and it stops by itself.');
+    : name + ', shown here, is \u20B9' + (demoBook === 'sm' ? '1,199' : '699') + ' a month. Nothing auto-debits: you renew only if you want to.');
 }
 
 async function init() {
@@ -6621,7 +6621,7 @@ function _demoKiteSheet() {
           'You sign in to Zerodha there and confirm; nothing is placed until you do. ' +
           'These are placeholder stocks, so the sample stops here.</p>' +
         '<div class="dks-acts">' +
-          '<a class="dks-go" href="/signup.html">Start month one free <span aria-hidden="true">→</span></a>' +
+          '<a class="dks-go" href="/signup.html">Get started <span aria-hidden="true">→</span></a>' +
           '<button type="button" class="dks-x">Close</button>' +
         '</div>' +
       '</div>';

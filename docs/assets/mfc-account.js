@@ -100,15 +100,6 @@
     h += '<section class="dp-sec acc-card" id="calendar" aria-labelledby="acc-cal-h"><h2 id="acc-cal-h">A reminder in your calendar</h2><p>A repeating event, made on this device. Pick the time that suits you:</p><div class="acc-act">' +
       Object.keys(CAL).map(function (k) { return '<button type="button" class="acc-btn" data-a="cal" data-k="' + k + '">' + esc(CAL[k][0]) + '</button>'; }).join('') + '</div>' +
       '<h3>Advance tax</h3><p>The advance-tax calculator works on your own gains. <a href="/dashboard.html#advance-tax">Open it on your dashboard →</a></p></section>';
-    // 5 · invite
-    if (paid && A.invite && A.invite.code) {
-      var link = 'https://mindforgecapital.com/start/?ref=fr&via=' + encodeURIComponent(A.invite.code);
-      h += '<section class="dp-sec acc-card" id="invite" aria-labelledby="acc-inv-h"><h2 id="acc-inv-h">Bring someone along</h2>' +
-        '<p>Their first two months are free. When they pay for a month, you get a month free.</p>' +
-        '<p class="acc-code"><span>' + esc(link) + '</span> <button type="button" class="acc-btn" data-a="copy" data-v="' + esc(link) + '">Copy</button> ' +
-        '<a class="acc-btn" href="https://wa.me/?text=' + encodeURIComponent('I use MindForge for my stock portfolio. Your first two months are free with my link: ' + link) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a></p>' +
-        '<p class="acc-note">' + (A.invite.joined ? A.invite.joined + ' joined with your link' + (A.invite.paid ? ', ' + A.invite.paid + ' paid' : '') + '.' : 'No one has joined with it yet.') + '</p></section>';
-    }
     h += '<p class="acc-note acc-foot">Signed in as ' + esc(A.email || A.name || '') + ' · <a href="/privacy.html">What we keep</a> · <a href="https://wa.me/917601032082" target="_blank" rel="noopener noreferrer">Message Sagar</a></p>';
     root.innerHTML = h;
   }
@@ -128,7 +119,6 @@
       return;
     }
     if (a === 'cal') return ics(k);
-    if (a === 'copy') { var v = b.getAttribute('data-v'); (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { toast(v); }); track('invite_copy', 'account'); return; }
     if (a === 'pdf') {
       var no = b.getAttribute('data-no'); b.disabled = true; b.textContent = '…';
       post({ action: 'get_my_receipt', token: T, no: no }).then(function (d) {

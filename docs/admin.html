@@ -1465,8 +1465,8 @@ function admInr(n){ return '₹' + Math.round(n).toLocaleString('en-IN'); }
 /* V39.1 — A1/A6. The free book is always a 12-month activation; `billing` tells the
    activation email which sentence is true (runner/apps_script.gs, once deployed:
    no more "Your payment has been verified" to someone who paid nothing).
-   ADM_FIRST_MONTH_FREE mirrors signup.html's FIRST_MONTH_FREE — change both. */
-var ADM_FIRST_MONTH_FREE = true;
+   ADM_FIRST_MONTH_FREE: the offer ended on 20 Dec 2026; true brings the ₹0 default back. */
+var ADM_FIRST_MONTH_FREE = false;   // v1.3.6 (20 Dec 2026): no free month on the paid portfolios
 function _admFree(strategy){ return /multiasset/i.test(String(strategy || '').replace(/\u00A0/g, ' ')); }
 function _admBilling(strategy, renewal){ return _admFree(strategy) ? 'free' : renewal ? 'paid' : (ADM_FIRST_MONTH_FREE ? 'offer' : 'paid'); }   // v1.1.0: a RENEWAL row is a paid month
 var _actRenewal = false;
@@ -1513,7 +1513,7 @@ function updateActPrice(){
     var save  = (monthly * d.months) - total;
     var saveTxt = d.disc > 0 ? '  ·  save ' + admInr(save) + ' (' + Math.round(d.disc * 100) + '% off)' : '';
     document.getElementById('act-price-total').textContent = admInr(total) + ' for ' + d.label;
-    actSetAmount((_actRenewal || !ADM_FIRST_MONTH_FREE) ? total : 0);   // a renewal is a paid term; while the offer runs a new member's first month is free
+    actSetAmount((_actRenewal || !ADM_FIRST_MONTH_FREE) ? total : 0);   // every paid plan is paid when it starts; type 0 for a free month that was promised earlier
     document.getElementById('act-price-meta').textContent  = '(' + admInr(monthly) + '/mo base)' + saveTxt;
     box.style.display = 'block';
   } else if (box) {
@@ -1521,8 +1521,7 @@ function updateActPrice(){
   }
 }
 
-/* v1.1.1 — the amount received: prefilled with the plan's price for a renewal (a paid month), ₹0 for the free
-   first month and the free book; the admin can type what actually arrived. Above ₹0 a receipt is e-mailed. */
+/* v1.1.1 — the amount received: prefilled with the plan's price for a renewal (a paid month), ₹0 for the free book; the admin can type what actually arrived. Above ₹0 a receipt is e-mailed. */
 function admPlanTotal(strategy, months){
   var m = ADMIN_STRATEGY_PRICES[strategy] || 0, d = ADMIN_DURATIONS[String(months)] || ADMIN_DURATIONS['1'];
   return Math.round(m * d.months * (1 - d.disc));
@@ -1539,7 +1538,7 @@ function actAmount(){
 function actReceiptNote(){
   var n = document.getElementById('act-receipt-note'); if (!n) return;
   var v = actAmount(), free = _admFree((document.getElementById('act-strategy') || {}).value);
-  n.textContent = free ? 'Free portfolio: no receipt.' : v > 0 ? 'A receipt for ' + admInr(v) + ' and the agreement go with the activation e-mail.' : 'No payment: no receipt (first month free).';
+  n.textContent = free ? 'Free portfolio: no receipt.' : v > 0 ? 'A receipt for ' + admInr(v) + ' and the agreement go with the activation e-mail.' : 'No payment: no receipt.';
   n.className = 'act-receipt-note' + (v > 0 && !free ? ' on' : '');
 }
 
