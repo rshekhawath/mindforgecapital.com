@@ -66,7 +66,7 @@
       '<div><dt>Portfolio</dt><dd>' + book + '</dd></div>' +
       '<div><dt>Plan</dt><dd>' + (paid ? (A.months > 1 ? A.months + ' months' : 'One month at a time') : 'Free') + '</dd></div>' +
       '<div><dt>' + (A.active ? 'Active until' : 'Ended') + '</dt><dd>' + esc(day(A.expires_at)) + (A.active && left >= 0 ? ' <small>' + left + ' day' + (left === 1 ? '' : 's') + ' left</small>' : '') + '</dd></div>' +
-      (paid ? '<div><dt>Your price</dt><dd>' + inr(A.price) + ' a month <small>kept while you stay</small></dd></div>' : '') +
+      (paid ? '<div><dt>Your price</dt><dd>' + inr(A.price) + ' a month</dd></div>' : '') +
       (A.started ? '<div><dt>With us since</dt><dd>' + esc(day(A.started)) + '</dd></div>' : '') + '</dl>';
     if (paid) {
       h += '<div class="acc-act">';
@@ -142,7 +142,7 @@
     if (a === 'renew' || a === 'off' || a === 'stop' || a === 'credit') {
       var m = Number(b.getAttribute('data-m')) || 1, P = (A.plans || {})[m] || {};
       var q = a === 'renew' ? 'Book ' + (m > 1 ? m + ' months' : 'the next month') + ' for ' + inr(P.price || A.price) + '?'
-        : a === 'off' ? 'Take next month off? Your price holds for two months, and your shares stay where they are.'
+        : a === 'off' ? 'Take next month off? Your shares stay where they are.'
         : a === 'credit' ? 'Use your free month for the next list?'
         : 'Stop after this plan? Nothing is charged, and your shares stay in your own account.';
       box.hidden = false;
@@ -157,7 +157,7 @@
         track('renew', c + ':' + mm + ':account');
         box.innerHTML = c === 'ask'
           ? '<p><b>Booked.</b> Sagar will message you on WhatsApp with the payment details. <a href="https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’ve booked ' + (mm > 1 ? mm + ' months' : 'the next month') + ' of ' + (A.strategy || 'MindForge').replace(/ /g, ' ') + ' from my account page.') + '" target="_blank" rel="noopener noreferrer">Message him now</a></p>'
-          : c === 'off' ? '<p><b>Done.</b> Next month is off. Your price holds for two months.</p>'
+          : c === 'off' ? '<p><b>Done.</b> Next month is off.</p>'
           : c === 'credit' ? '<p><b>Done.</b> Your free month is booked for the next list.</p>'
           : '<p><b>Noted.</b> Your plan ends on ' + esc(day(A.expires_at)) + '. You can come back any month.</p>';
       }).catch(function (er) { b.disabled = false; toast(er.message || 'That did not go through.'); });

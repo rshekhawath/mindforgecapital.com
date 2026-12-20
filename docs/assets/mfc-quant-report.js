@@ -274,11 +274,12 @@
     var mx = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.t); }).concat([0.0001])), shown = rows.reduce(function (s, r) { return s + r.t; }, 0), rest = tot.a + tot.s + tot.i - shown;
     var R = rows.map(function (r) { return [esc(r.k), h.pc(r.wp), h.pc(r.wb), col(r.a, s2p(r.a)), col(r.s, s2p(r.s)), col(r.i, s2p(r.i)), dbar(r.t, mx, 1), '<b class="' + sgn(r.t) + '">' + s2p(r.t) + '</b>']; });
     if (Math.abs(rest) >= 0.00005) R.push(['Others, each under 2%', '', '', '', '', '', dbar(rest, mx, 1), '<b class="' + sgn(rest) + '">' + s2p(rest) + '</b>']);
+    if (Math.abs(a.gap || 0) >= 0.00005) R.push(['Index estimate, less its actual return', '', '', '', '', '', dbar(a.gap, mx, 1), '<b class="' + sgn(a.gap) + '">' + s2p(a.gap) + '</b>']);
     R.push({ cls: 'tot', c: ['Against the index', '', '', s2p(tot.a), s2p(tot.s), s2p(tot.i), '', s2p(a.Rp - a.Rb)] });
     var by = m.names.filter(function (x) { return ok(x.contrib); }).sort(function (p, z) { return z.contrib - p.contrib; }), cm = Math.max.apply(null, by.map(function (x) { return Math.abs(x.contrib); }).concat([0.0001])), hf = Math.ceil(by.length / 2);
     var li = function (x) { return '<li><span>' + esc(x.n) + '</span>' + dbar(x.contrib, cm, 1) + '<span class="' + sgn(x.contrib) + '">' + s2p(x.contrib) + '</span></li>'; };
     return { t: 'Attribution', s: stampOf('q-attr'), b: [{ h: tiles(tilesOf('#q-attr')), keep: 1 }, { h: h3('By industry, against the index'), keep: 1 },
-      tbl([['Industry', 0, '25%'], ['Weight', 1], ['Index', 1], ['Allocation', 1], ['Selection', 1], ['Interaction', 1], ['', 0, '15%'], ['Effect', 1]], R, { foot: note('Yours ' + h.spc(a.Rp) + ' against the index’s ' + h.spc(a.Rb) + ' (estimated from its industries), from the close of ' + h.dayY(a.from) + '. Before costs and tax.') }),
+      tbl([['Industry', 0, '25%'], ['Weight', 1], ['Index', 1], ['Allocation', 1], ['Selection', 1], ['Interaction', 1], ['', 0, '15%'], ['Effect', 1]], R, { foot: note('Yours ' + h.spc(a.Rp) + ' against the index’s ' + h.spc(a.Rb) + ' (' + esc(m.bname) + '), from the close of ' + h.dayY(a.from) + '. Before costs and tax.' + (Math.abs(a.gap || 0) >= 0.00005 ? ' The index’s industries, at today’s weights, add up to ' + h.spc(a.Rb + a.gap) + ', so the split by industry is an estimate.' : '')) }),
       { h: h3('By stock', 'contribution to the return') + two('<ul class="bars">' + by.slice(0, hf).map(li).join('') + '</ul>', '<ul class="bars">' + by.slice(hf).map(li).join('') + '</ul>') }] };
   }
 

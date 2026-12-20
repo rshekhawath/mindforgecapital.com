@@ -23,7 +23,7 @@
   var D = document, W = window;
   if (D.documentElement.getAttribute('data-simple2') !== 'on') return;
 
-  var WA = 'https://wa.me/917601032082', FUND_PCT = 0.94, FEE = { sm: 999, lm: 499, ma: 0 };
+  var WA = 'https://wa.me/917601032082', FUND_PCT = 0.94, FEE = { sm: 1199, lm: 699, ma: 0 };
   var OWN = { sm: '₹15 lakh', lm: '₹10 lakh' };              // the founder's own money, placed on each list
   var BOOK = { sm: 'SmallMicro', lm: 'LargeMidcap', ma: 'MultiAsset' };
   var CAT = { sm: 'Small Cap', lm: 'Large & Mid Cap' };      // active-funds.json categories
@@ -179,8 +179,9 @@
     li.push('Your shares cost <b>' + inr(x.w.cost) + '</b> and are worth <b>' + inr(val) + '</b> today: ' + signed(x.w.g) + '.');
     if (x.k === 'ma') li.push('Your plan is free. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money this month.');
     else if (fee <= fund) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money each month.');
-    else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '. ' + (x.k === 'sm' ? 'LargeMidcap (₹499) or MultiAsset (free) fit this amount better.' : 'MultiAsset (free) fits this amount better.'));
-    if (x.lists && x.counted) li.push('Time so far: <b>' + x.lists + ' list' + (x.lists === 1 ? '' : 's') + ', ' + Math.max(1, x.min) + ' minute' + (x.min === 1 ? '' : 's') + '</b>.');
+    else if (fee <= fund * 1.1) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month, slightly more than the <b>' + inr(fund) + '</b> a ' + FUND_PCT + '% fund would take from the same money. It stays the same as your money grows.');
+    else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '. ' + (x.k === 'sm' ? 'LargeMidcap (₹699) or MultiAsset (free) fit this amount better.' : 'MultiAsset (free) fits this amount better.'));
+    if (x.lists && x.counted) li.push('Time so far: <b>' + x.lists + ' list' + (x.lists === 1 ? '' : 's') + ', ' + Math.max(1, x.min) + ' minute' + (x.min <= 1 ? '' : 's') + '</b>.');
     return '<div class="s2-top"><h2 id="ret-since-h">Since you started</h2><span class="s2-sub">' + (started ? esc(dayMon(started, true)) : '') + '</span></div>' +
       '<ul class="s2-facts">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + vsFund(x, started);
   }

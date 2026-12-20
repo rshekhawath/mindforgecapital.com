@@ -318,7 +318,7 @@
     return out;
   }
   function plan() {
-    var T = targets(), H = holdings(), sells = [], buys = [], held = 0;
+    var T = targets(), H = holdings(), sells = [], buys = [], held = 0, cant = [];
     Object.keys(H).forEach(function (t) {
       if (T[t]) return;
       var h = H[t], q = Math.floor(Number(h.q) || 0);
@@ -327,11 +327,11 @@
     Object.keys(T).forEach(function (t) {
       var x = T[t], have = Math.floor(Number((H[t] || {}).q) || 0), d = x.q - have;
       var o = { ticker: t, name: x.s.company_name || t, y: x.s.yahoo_ticker || '', from: have, to: x.q, qty: Math.abs(d), price: x.price, stock: x.s };
-      if (d < 0) { o.side = 'SELL'; sells.push(o); } else if (d > 0) { o.side = 'BUY'; buys.push(o); } else held++;
+      if (d < 0) { o.side = 'SELL'; sells.push(o); } else if (d > 0) { o.side = 'BUY'; buys.push(o); } else if (!have && !x.q && x.price > 0) cant.push(o); else held++;   // v1.3.5: one share costs more than its share of the amount
     });
     var byName = function (a, b) { return String(a.name).localeCompare(String(b.name)); };
     sells.sort(byName); buys.sort(byName);
-    return { sells: sells, buys: buys, all: sells.concat(buys), onTarget: held, T: T, H: H };
+    return { sells: sells, buys: buys, all: sells.concat(buys), onTarget: held, cant: cant, T: T, H: H };
   }
 
   /* ── sending: Kite baskets of ten, sales first; other brokers get the list ───────────────────────────── */
@@ -438,6 +438,16 @@
     return '<a class="s2-co" href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener" ' +
       'aria-label="' + esc(name) + ' (' + esc(t) + ') in the stock screener, in a new tab">' + label + '</a>';
   }
+  /* v1.3.5: the day a price move belongs to. "today" only once the NSE has opened on a trading day; before that, and on a
+     weekend or a holiday, the last session by name. */
+  function lastSes() {
+    var n; try { n = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })); } catch (e) { return 'today'; }
+    if (isNaN(n)) return 'today';
+    var off = function (d) { return d.getDay() === 0 || d.getDay() === 6 || !!call('_nseHolidayOn', d); }, i = 0;
+    if (!off(n) && n.getHours() * 60 + n.getMinutes() >= 555) return 'today';
+    do { n.setDate(n.getDate() - 1); } while (off(n) && ++i < 12);
+    return 'on ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][n.getDay()] + ' ' + n.getDate() + ' ' + MON[n.getMonth()];
+  }
   function headHTML() {
     var H = holdings(), keys = Object.keys(H), cap = amount(), dn = isDone() && !demo(), pp = isPaper();
     var amt = editing === 'amount' && !dn
@@ -452,7 +462,7 @@
       // +₹44,898" did not add up, and on the 1st the same money read "your ₹15,00,000 is now ₹15,44,898".
       var w = worth(H), day = view() === 'bad' && W._sampleView ? 'on ' + dm(W._sampleView.to) : w.live ? 'today' : 'at the prices ' + (pp ? 'on the list' : 'you paid');
       pl = '<p class="s2-pl">' + (pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b> ' + day +
-        (dn && w.d != null ? ' · <span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> today' : '') +
+        (dn && w.d != null ? ' · <span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> ' + lastSes() : '') +
         (w.live && w.cost > 0 ? ' · ' + gain(w.g, w.pc) + ' on the ' + inr(w.cost) + (pp ? ' put in' : ' you paid') : '') + '</p>';
     }
     return amt + pl;
@@ -508,6 +518,13 @@
       return '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(B[k].name) + '</option>';
     }).join('') + '</select></label>';
   }
+  /* v1.3.5: at a portfolio's minimum, a few names cost more for one share than their part of the amount. They used to be
+     counted as "already at the model's quantity" (0 and 0), which said the opposite of what happened. */
+  function cantHTML(p) {
+    var c = p.cant || []; if (!c.length) return '';
+    var nm = c.map(function (o) { return esc(String(o.name).replace(/\s+(Ltd\.?|Limited)$/, '')); }), l = nm.length > 4 ? nm.slice(0, 3).join(', ') + ' and ' + (nm.length - 3) + ' more' : nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0];
+    return '<p class="s2-note">Not bought at ' + inr(amount()) + ': ' + l + '. One share costs more than ' + (c.length === 1 ? 'its' : 'each one’s') + ' part of the amount, so that money stays in cash until you add more.</p>';
+  }
   function rebalHTML() {
     var p = plan(), sub = W._currentSub || {}, n = p.all.length;
     var when = '';
@@ -520,7 +537,7 @@
     if (isDone()) return doneHTML(when, n);
     if (fresh() && how() !== 'place') h = howHTML() + h;
     if (mode === 'record' && pend) return h + recordHTML(pend);
-    if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>' + tickHTML(true);
+    if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>' + cantHTML(p) + tickHTML(true);
     var batch = nextBatch(p), side = batch[0].side, more = (side === 'SELL' ? p.sells : p.buys).length > batch.length;
     var what = side === 'SELL' ? (p.buys.length ? 'Sales first: their money pays for the buys.' : '') : '';
     if (!demo() && ret('EASE')) {               // v1.2.0 — D13: the month in one line, before the orders
@@ -531,7 +548,7 @@
     h += '<p class="s2-p"><b>' + n + ' order' + (n === 1 ? '' : 's') + '</b>' +
       (p.sells.length ? ' · ' + p.sells.length + ' to sell' : '') + (p.buys.length ? ' · ' + p.buys.length + ' to buy' : '') +
       (p.onTarget ? ' · ' + p.onTarget + ' already at the model’s quantity' : '') +
-      '. The model’s quantity for ' + inr(amount()) + ', at the model’s price.</p>';
+      '. The model’s quantity for ' + inr(amount()) + ', at the model’s price.</p>' + cantHTML(p);
     // the sample only: the first five orders, then "Show all 15" (CSS: mfc-simple.css)
     var fold = demo() && !openAll && n > 6, seen = 0;
     function grp(list, title) {
@@ -612,7 +629,7 @@
   }
   /* ── v1.1.0: W15, the renewal. Drawn on the dashboard once the next list is out, and on the "ended" page after. ── */
   /* v1.2.0 — P1–P7 (RET_RENEW). The member's month in facts (or their whole term), what changes, one default button,
-     the longer plans in rupees under it, a free month from an invite, the price kept while they stay, and a quiet
+     the longer plans in rupees under it, a free month from an invite, and a quiet
      "Not now" (a month off, MultiAsset, LargeMidcap where the flat fee costs more) beside "Stop here", one tap away.
      After "I've paid": the times the owner checks payments by hand (Q4, P3). Off: the v1.1.0 card, renewOld(). */
   function renewHTML(r) {
@@ -628,7 +645,7 @@
     if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
     if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e-mail you. Sagar</p>' + back();
     if (a === 'ask') return h + '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, rn.m || mine)) + '">Open WhatsApp again</a></div>' + back();
-    if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off. Your price holds for two months, and this page stays open with your holdings. Come back on any 1st, in one tap.</p>' + back('Changed your mind?');
+    if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off. This page stays open with your holdings. Come back on any 1st, in one tap.</p>' + back('Changed your mind?');
     if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay. Your holdings page stays open. We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
     if (rn.step === 'pay' && r.pay) {
@@ -656,17 +673,16 @@
       var s = P[x] && Number(P[x].save);
       return '<button type="button" class="s2-in-l" data-a="rn-go" data-m="' + x + '">' + span(x) + ' ' + inr(pm(x)) + (s > 0 ? ' (save ' + inr(s) + ')' : '') + '</button>';
     });
-    var smLow = r.book === 'sm' && amt > 0 && amt < 1280000;
+    var smLow = r.book === 'sm' && amt > 0 && amt < 1390000;   // v1.3.5: where ₹1,199 a month passes a 0.94% fund by more than a tenth
     var not = rn.not
-      ? '<div class="s2-three s2-not" id="s2-not"><button type="button" class="s2-btn" data-a="rn-off">Take a month off<small>Your price holds two months</small></button>' +
+      ? '<div class="s2-three s2-not" id="s2-not"><button type="button" class="s2-btn" data-a="rn-off">Take a month off<small>Your holdings page stays open</small></button>' +
         '<button type="button" class="s2-btn" data-a="rn-free">Move to MultiAsset<small>Free</small></button>' +
-        (smLow ? '<button type="button" class="s2-btn" data-a="rn-lm">Switch to LargeMidcap<small>₹499: fits ' + inr(amt) + ' better</small></button>' : '') + '</div>'
+        (smLow ? '<button type="button" class="s2-btn" data-a="rn-lm">Switch to LargeMidcap<small>₹699: fits ' + inr(amt) + ' better</small></button>' : '') + '</div>'
       : '';
     return h + (li.length ? '<p class="s2-p s2-rh"><b>' + esc(head) + '</b></p><ul class="s2-facts"><li>' + li.join('</li><li>') + '</li></ul>' : '') +
       (next ? '<p class="s2-lead">' + next + '</p>' : '') + go +
       (longer.length ? '<p class="s2-note s2-ahead">' + (mine === 1 ? 'Or pay ahead: ' : 'Or: ') + longer.join(' · ') + '</p>' : '') +
       (Number(r.credit) > 0 ? '<p class="s2-note s2-credit">You have <b>a free month</b> from an invite. <button type="button" class="s2-in-l" data-a="rn-credit">Use it for ' + mo + '</button></p>' : '') +
-      (ret('KEEP') ? '<p class="s2-note">Your price: <b>' + inr(r.price) + ' a month, kept while you stay.</b></p>' : '') +
       '<p class="s2-note s2-quiet"><button type="button" class="s2-in-l" data-a="rn-not" aria-expanded="' + (rn.not ? 'true' : 'false') + '" aria-controls="s2-not">Not now ›</button> · <button type="button" class="s2-in-l" data-a="rn-stop">Stop here</button></p>' + not +
       '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') +
       ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.</p>';
@@ -946,7 +962,7 @@
     else if (a === 'rn-not') { rn.not = !rn.not; redraw(); var nb = D.querySelector('[data-a="rn-off"]'); if (rn.not && nb) try { nb.focus(); } catch (x) {} }
     else if (a === 'rn-off') { renewSend('off'); track('month_off'); }
     else if (a === 'rn-credit') renewSend('credit');
-    else if (a === 'rn-lm') { var rl = W._mfRenew || {}; W.open('https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’d like to switch to LargeMidcap (₹499 a month) from ' + (rl.month || 'the next month') + '’s list. How do I pay?'), '_blank', 'noopener'); renewSend('ask'); }
+    else if (a === 'rn-lm') { var rl = W._mfRenew || {}; W.open('https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’d like to switch to LargeMidcap (₹699 a month) from ' + (rl.month || 'the next month') + '’s list. How do I pay?'), '_blank', 'noopener'); renewSend('ask'); }
     else if (a === 'rn-free') renewSend('free');
     else if (a === 'rn-stop') { renewSend('stop'); if (ret('RENEW')) track('exit_kit'); }
     else if (a === 'rn-open') renewOpen();
@@ -984,7 +1000,7 @@
     if (k === 'add') {                         // v1.2.0 — D7
       var add = Math.floor(num(D.getElementById('s2-add-in').value));
       if (!(add > 0)) { toast('Enter the rupees you’re adding, such as 50,000'); return; }
-      var nv = amount() + add, fee = /smallmicro/i.test(strat()) ? 999 : /largemidcap/i.test(strat()) ? 499 : 0;
+      var nv = amount() + add, fee = /smallmicro/i.test(strat()) ? 1199 : /largemidcap/i.test(strat()) ? 699 : 0;
       call('setCapital', nv); W._capEntered = true; call('_capPush', strat(), nv);
       render();
       toast(fee ? inr(fee) + ' is now ' + (fee / nv * 100).toFixed(2) + '% of your ' + inr(nv) + ' a month.' : 'The buys are now sized to ' + inr(nv) + '.');

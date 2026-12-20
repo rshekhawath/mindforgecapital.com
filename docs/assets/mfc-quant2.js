@@ -268,8 +268,8 @@
   }
   function capFill(m) {
     var h = H(), el = D.getElementById('q2-capr'); if (!el) return;
-    function draw() {
-      var amt = 1e5 * Math.pow(1e4, el.value / 100), z = capAt(m, amt), worst = z.worst, wn = z.wn, slow = z.slow, imp = z.imp;
+    function draw(e) {                         // v1.3.5: opens at the book's own amount; the slider's nearest step was ₹14.45 lakh for ₹15 lakh
+      var amt = e ? 1e5 * Math.pow(1e4, el.value / 100) : (m.amount || m.value), z = capAt(m, amt), worst = z.worst, wn = z.wn, slow = z.slow, imp = z.imp;
       D.getElementById('q2-capv').textContent = h.lakh(amt);
       D.getElementById('q2-capo').innerHTML = '<ul class="q-facts"><li>Slowest exit <b>' + h.dx(worst) + ' days</b> (' + h.esc(wn) + ')</li><li><b>' + h.pc(slow, 0) + '</b> of the book needs more than a day</li><li>Estimated cost of moving the whole book <b>' + h.pc(imp, 2) + '</b> (' + h.inr(imp * amt) + ')</li></ul>';
     }

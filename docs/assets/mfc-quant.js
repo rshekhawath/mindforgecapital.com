@@ -270,7 +270,7 @@
     var bc = base.bench && base.bench[b] ? base.bench[b].c : null;
     m.bname = base.bench && base.bench[b] ? base.bench[b].name : '';
     if (!N || !bc) { m.fail = 'The price history could not be loaded. Try again in a minute.'; return m; }
-    m.rb = rets(bc);
+    m.bc = bc; m.rb = rets(bc);
     // each name: its closes, its value today and its weight
     hn.list.forEach(function (h, i) {
       var q = qx[i] || null, c = q && q.c ? q.c : null, last = null;
@@ -501,14 +501,18 @@
     Rb = bw > 0 ? Rb / bw / 100 : 0;
     var all = {}; Object.keys(groups).concat(Object.keys(bi.ind)).forEach(function (k) { all[k] = 1; });
     Object.keys(all).forEach(function (k) {
-      var g = groups[k], wp = g ? g.w / tw : 0, rpj = g && g.w ? g.rw / g.w : 0, bj = bi.ind[k], wbj = bj ? bj.w / bw : 0, rbj = bj ? bj.r / 100 : Rb;
+      var g = groups[k], wp = g ? g.w / tw : 0, bj = bi.ind[k], wbj = bj ? bj.w / bw : 0, rbj = bj ? bj.r / 100 : Rb, rpj = g && g.w ? g.rw / g.w : rbj;   // v1.3.5: an industry you don't hold has no selection, only allocation
       var alloc = (wp - wbj) * (rbj - Rb), sel = wbj * (rpj - rbj), inter = (wp - wbj) * (rpj - rbj);
       Rp += wp * rpj; tot.a += alloc; tot.s += sel; tot.i += inter;
       if (wp > 0 || wbj > 0.02) rows.push({ k: k, wp: wp, wb: wbj, rp: g ? rpj : NaN, rb: rbj, alloc: alloc, sel: sel, inter: inter });
     });
     rows.sort(function (a, z) { return Math.abs(z.alloc + z.sel + z.inter) - Math.abs(a.alloc + a.sel + a.inter); });
     m.names.forEach(function (x) { x.contrib = ok(x.rc) ? x.w0 / tw * x.rc : NaN; });
-    return { from: m.ses[i0], rows: rows, Rp: Rp, Rb: Rb, tot: tot };
+    /* v1.3.5: the index's return is NSE's own (the TRI series), not the sum over its industries. That sum uses today's
+       weights, so it overstates the index in a month its winners grew; the difference is its own line, `gap`. */
+    var b0 = m.bc && m.bc[i0], b1 = null; for (var j = m.bc ? m.bc.length - 1 : -1; j > i0; j--) if (ok(m.bc[j])) { b1 = m.bc[j]; break; }
+    var Rt = ok(b0) && b0 > 0 && ok(b1) ? b1 / b0 - 1 : Rb;
+    return { from: m.ses[i0], rows: rows, Rp: Rp, Rb: Rt, gap: Rb - Rt, tot: tot };
   }
 
   /* ── drawing ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -622,7 +626,7 @@
       '<div class="q-sub"><h3>By industry, against the index ' + tip('brinson', 'Brinson') + '</h3><ul class="q-attl">' + bigN.sort(byT).map(li).join('') + '</ul>' +
       (rest.length ? '<details class="q-more"><summary>The other ' + rest.length + ' industr' + (rest.length === 1 ? 'y' : 'ies') + ', smaller effects</summary><ul class="q-attl">' + rest.sort(byT).map(li).join('') + '</ul></details>' : '') +
       (Math.abs(small) >= 0.00005 ? '<p class="q-note">Industries under 2% of the index that you don’t hold: ' + spc(small, 2) + ' between them, in the totals above.</p>' : '') +
-      '<p class="q-note">Yours ' + spc(a.Rp) + ' against the index’s ' + spc(a.Rb) + ' (estimated from its industries), from the close of ' + day(a.from) + '. Each bar is the industry’s whole effect on the gap; the line under it splits it three ways.</p></div>' +
+      '<p class="q-note">Yours ' + spc(a.Rp) + ' against the index’s ' + spc(a.Rb) + ' (' + esc(m.bname) + '), from the close of ' + day(a.from) + '. Each bar is the industry’s whole effect; the line under it splits it three ways.' + (Math.abs(a.gap) >= 0.00005 ? ' The last ' + spc(a.gap, 2) + ' is the index itself: its industries, at today’s weights, add up to ' + spc(a.Rb + a.gap, 2) + ', so this split is an estimate.' : '') + '</p></div>' +
       '<div class="q-sub"><h3>By stock</h3><ul class="q-bars">' + byStock.map(function (x) { return '<li><span class="q-bl">' + esc(x.n) + '</span>' + dbar(x.contrib / cm * 3) + '<span class="q-bv ' + sg(x.contrib) + '">' + spc(x.contrib, 2) + '</span></li>'; }).join('') + '</ul></div>',
       { stamp: 'Since ' + day(a.from) + ' · ' + esc(m.bname) });
   }
@@ -930,14 +934,14 @@
     var s = S(), T = s.targets(), tv = 0, tw = {}, out = [], inn = [], rez = 0;
     Object.keys(T).forEach(function (k) { tv += T[k].q * T[k].price; });
     Object.keys(T).forEach(function (k) { tw[k] = tv > 0 ? T[k].q * T[k].price / tv : 0; });
-    var cur = {}; if (m.src === 'held') m.names.forEach(function (x) { cur[x.t] = x.w; });
+    var cur = {}, curQ = {}; if (m.src === 'held') m.names.forEach(function (x) { cur[x.t] = x.w; curQ[x.t] = Number(x.q); });
     var keys = {}; Object.keys(tw).concat(Object.keys(cur)).forEach(function (k) { keys[k] = 1; });
-    var turn = 0; Object.keys(keys).forEach(function (k) { var a = cur[k] || 0, b = tw[k] || 0; turn += Math.abs(b - a); if (!a && b) inn.push(k); else if (a && !b) out.push(k); else if (Math.abs(b - a) > 0.005) rez++; });
+    var turn = 0; Object.keys(keys).forEach(function (k) { var a = cur[k] || 0, b = tw[k] || 0; turn += Math.abs(b - a); if (!a && b) inn.push(k); else if (a && !b) out.push(k); else if (T[k] && curQ[k] !== Number(T[k].q)) rez++; });   // v1.3.5: a resize is a change in shares; weights drift with prices on their own
     turn /= 2;
     var cost = costs(m), L = s.ledger(), sf = 0, base2 = 0, nF = 0;
     L.forEach(function (r) { var lp = Number(r[5]), fp = Number(r[4]), q = Number(r[3]); if (!(lp > 0 && fp > 0 && q > 0)) return; var sd2 = r[2] === 'S' ? 1 : -1; sf += q * (fp - lp) * sd2; base2 += q * lp; nF++; });
     var held = m.src === 'held';
-    return card('q-rebal', 'The rebalance', '<ul class="q-facts"><li>One-way turnover <b>' + (held ? pc(turn, 0) : '—') + '</b>' + (held ? ' · ' + inn.length + ' in, ' + out.length + ' out, ' + rez + ' resized' : ' · no holdings recorded yet') + '</li>' +
+    return card('q-rebal', 'The rebalance', '<ul class="q-facts"><li>' + (held && !inn.length && !out.length && !rez ? 'Your shares match the list' + (turn >= 0.005 ? '. Prices have moved <b>' + pc(turn, 0) + '</b> of the weights since' : '') : 'One-way turnover <b>' + (held ? pc(turn, 0) : '—') + '</b>' + (held ? ' · ' + inn.length + ' in, ' + out.length + ' out, ' + rez + ' resized' : ' · no holdings recorded yet')) + '</li>' +
       (cost ? '<li>' + seps('Estimated costs <b>' + inr(cost.ch + cost.imp) + '</b> (' + f1(cost.bps, 0) + ' bp) · buys ' + inr(cost.buy) + ', sells ' + inr(cost.sell) + ' · cash ' + (cost.buy > cost.sell ? 'needed ' + inr(cost.buy - cost.sell) : 'freed ' + inr(cost.sell - cost.buy))) + '</li>' : '<li>Nothing to trade against the list.</li>') +
       '<li>Implementation shortfall ' + tip('shortfall', 'shortfall') + ': ' + (nF ? '<b class="' + sg(sf) + '">' + spc(base2 ? sf / base2 : NaN, 2) + '</b> (' + inr(sf) + ') over ' + nF + ' recorded fill' + (nF === 1 ? '' : 's') : 'shows once you record what went through') + '</li></ul>',
       { stamp: 'This month’s list against ' + (held ? 'your holdings' : 'an empty book') });
@@ -1111,7 +1115,7 @@
     if (!m.demo) m.realised = lots(m);
     var secs = m.b === 'ma' ? MA_SECS : SECS, s = S();
     var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amount || m.value) + '</h1>' +
-      '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : '') + (m.liveN ? 'Values at today’s prices · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated once a day after the close.') + '</p></div>' +
+      '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : '') + (m.liveN ? 'Values at today’s prices · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated after the close on most trading days.') + '</p></div>' +
       '<div class="q-act"><button type="button" class="s2-btn" data-q="print">Quant report (PDF)</button></div></div>';
     var out = '';
     if (!m.demo && !s.isDone() && !s.isPaper() && s.listMonth()) out = '<p class="q-out">' + esc(s.listMonth()) + '’s list is out. <button type="button" class="s2-in-l" data-q="back">Back to the orders</button></p>';
@@ -1193,7 +1197,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=2'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=3'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};

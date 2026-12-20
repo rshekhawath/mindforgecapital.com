@@ -10,8 +10,8 @@
   var D = document;
   var BOOKS = [
     { code: 'ma', name: 'MultiAsset', page: '/multiasset.html', role: 'Eight ETFs across equity, gold, silver and debt. Free.', price: 'Free' },
-    { code: 'lm', name: 'LargeMidcap 250', page: '/largemidcap.html', role: 'Fifteen established large and mid-sized companies.', price: '₹499 a month' },
-    { code: 'sm', name: 'SmallMicro 500', page: '/smallmicro.html', role: 'Fifteen smaller, faster-growing companies. The one to size smallest.', price: '₹999 a month' }
+    { code: 'lm', name: 'LargeMidcap 250', page: '/largemidcap.html', role: 'Fifteen established large and mid-sized companies.', price: '₹699 a month' },
+    { code: 'sm', name: 'SmallMicro 500', page: '/smallmicro.html', role: 'Fifteen smaller, faster-growing companies. The one to size smallest.', price: '₹1,199 a month' }
   ];
   var BY = {}; BOOKS.forEach(function (b) { BY[b.code] = b; });
   var cache = {};
@@ -60,7 +60,7 @@
     });
     o.bench = o.rows['Benchmark'] || '';
     o.beat = o.rows['Beat benchmark'] || '';
-    o.close = o.sub['Close to the model from'] || '';
+    o.close = o.sub['Recommended'] || '';
     return o;
   }
   function load(code) {

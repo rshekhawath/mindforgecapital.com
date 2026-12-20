@@ -1014,7 +1014,11 @@
 // figures and contents, numbered sections, vector charts with axes, page numbers, notes and disclosures; 6 to 14 pages
 // against 10 to 26. Cmd/Ctrl+P in the Quant view gives the same (mfc-quant.css 9, mfc-quant.js 10, mfc-quant2.js 9).
 // v1.3.4 (follow-up, mfc-v199): the report's tax table fits its page (mfc-quant-report.js 2, mfc-quant.js 11).
-const CACHE = 'mfc-v199';
+// v1.3.5 (mfc-v200): SmallMicro Rs 1,199 and LargeMidcap Rs 699 a month; minimums Rs 1.5 lakh, Rs 1 lakh and Rs 50,000 beside
+// the recommended amounts; attribution against NSE's own index return; "today" names the last session when the market is
+// shut (mfc-simple.js 11, mfc-quant.js 12, mfc-quant2.js 10, mfc-quant-report.js 3, mfc-ret.js 3, mfc-insight.js 21,
+// mfc-account.js 2, mfc-perf.js 2).
+const CACHE = 'mfc-v200';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

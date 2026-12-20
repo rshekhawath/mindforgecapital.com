@@ -3198,7 +3198,7 @@ function refreshCoverage() {
       const floor = fEl ? Number(String(fEl.textContent).replace(/[^0-9.]/g, '')) : 0;
       if (floor > 0 && currentCapital < floor)
         note += ' <span class="cvg-real">This month&rsquo;s real ' + escapeHtml(String(currentStrategy || '').replace(/^MindForge\s*/, '')) +
-                ' book works from <b>' + fmtMoney(floor) + '</b>, so at ' + fmtMoney(currentCapital) +
+                ' list has a minimum of <b>' + fmtMoney(floor) + '</b>, so at ' + fmtMoney(currentCapital) +
                 ' it could not be bought in full. The placeholder prices in this sample are lower.</span>';
     }
     document.getElementById('cvg-note').innerHTML = note;
