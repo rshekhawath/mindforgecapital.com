@@ -308,9 +308,10 @@
     });
     var tot = m.names.reduce(function (a, x) { return a + x.val; }, 0);
     m.value = tot;
-    /* v1.3.7: the rupees every risk figure is worked out on: what the holdings are worth. With nothing bought yet, the amount
-       typed under "Investing". It was always that amount, so raising it before placing the orders multiplied the loss shown. */
-    m.amt = m.src === 'model' ? (m.amount || tot) : tot;
+    /* v1.3.7: the rupees every risk figure is worked out on: what the recorded holdings are worth. A list with nothing recorded
+       yet, and the sample, are on the amount under "Investing". It was always that amount, so raising it before placing the
+       orders multiplied the loss shown. */
+    m.amt = m.src === 'held' ? tot : (m.amount || tot);
     m.names.forEach(function (x) { x.w = tot > 0 ? x.val / tot : 1 / m.names.length; });
     m.names.sort(function (a, z) { return z.w - a.w; });
     var n = m.names.length; if (!n) { m.fail = 'No holdings to analyse yet.'; return m; }
@@ -1437,7 +1438,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=5'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=6'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};

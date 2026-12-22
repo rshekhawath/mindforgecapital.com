@@ -95,7 +95,7 @@
     '.mast .ey{margin-top:auto;font-size:10px;font-weight:750;letter-spacing:.16em;text-transform:uppercase;color:#a9c4ff}' +
     '.mast h1{margin:3px 0 12px;font-size:33px;line-height:1.1;font-weight:750;letter-spacing:-.022em;color:#fff}' +
     '.mast .mt{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:0 18px;padding-top:9px;border-top:.75px solid rgba(255,255,255,.28)}.mast .mt span{display:block;font-size:8.5px;letter-spacing:.05em;text-transform:uppercase;color:#a9c4ff}.mast .mt b{display:block;margin-top:1px;font-size:12px;color:#fff;font-weight:650}' +
-    '.cv{top:79mm}.cv h3{margin-top:17px}.cv .two{margin-top:17px}.cv>h3:first-child,.cv .two h3{margin-top:0}.cv .toc li{padding:3.8px 0}' +
+    '.cv{top:79mm}.cv h3{margin-top:17px}.cv .two{margin-top:17px}.cv>h3:first-child,.cv .two h3{margin-top:0}.cv .two h3.rk{margin-top:15px}.bars.y li{grid-template-columns:78px minmax(0,1fr) 86px}.bars.y li>:last-child{display:grid;grid-template-columns:1fr 1fr}.bars.y li>:last-child small{font-size:10.5px;color:#46587a}.cv .toc li{padding:3.8px 0}' +
     '.so{list-style:none}.so li{padding:5.5px 0;border-bottom:.75px solid #e4eaf5;font-size:10.5px;line-height:1.45}.so li:last-child{border-bottom:0}.so s{display:block;text-decoration:none;font-size:8.5px;font-weight:750;letter-spacing:.05em;text-transform:uppercase;color:#1a50d8}' +
     '.tight .blk+.blk>.sec{margin-top:16px}.tight h3{margin-top:10px}.tight .note{margin-top:5px;line-height:1.42}.tight .gl{line-height:1.42}.tight .gl p{margin-bottom:4px}.tight .dis{padding:8px 12px;line-height:1.45}.tight .dis p+p{margin-top:4px}' +   // build()
     '.toc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 24px;align-items:start}.toc ol{list-style:none}.toc li{display:flex;align-items:baseline;gap:6px;padding:3px 0;font-size:10.5px;color:#0c1831}.toc i{font-style:normal;font-size:9px;font-weight:750;color:#1a50d8;min-width:13px}.toc u{flex:1;text-decoration:none;border-bottom:1px dotted #a8b6d0;transform:translateY(-2.5px)}.toc a{color:inherit;text-decoration:none}';
@@ -116,7 +116,7 @@
     if (/Android/.test(ua) || (/AppleWebKit/.test(ua) && !/Chrome|Chromium/.test(ua))) return { h: 1016 };
     return {};
   }
-  var SLIM = '.doc{width:695.4px}.hd,.ft,.bd{left:0;right:0}.hd{top:0}.ft{bottom:0}.bd{top:10.5mm;bottom:11mm}.mast{height:62mm}.mast .in{left:8mm;right:8mm;top:8mm;bottom:6mm}.mast h1{margin-bottom:9px}.cv{top:68mm}.cv h3,.cv .two{margin-top:13px}';
+  var SLIM = '.doc{width:695.4px}.hd,.ft,.bd{left:0;right:0}.hd{top:0}.ft{bottom:0}.bd{top:10.5mm;bottom:11mm}.mast{height:62mm}.mast .in{left:8mm;right:8mm;top:8mm;bottom:6mm}.mast h1{margin-bottom:9px}.cv{top:68mm}.cv h3,.cv .two{margin-top:13px}.cv .two h3.rk{margin-top:9px}';
 
   var PAGE = '@page{size:A4 portrait;margin:0}' +
     '#q-report{position:absolute;left:-12000px;top:0;visibility:hidden;width:210mm;pointer-events:none}' +
@@ -491,7 +491,7 @@
   function strat() { return String(h.S().strat() || '').replace(/^MindForge /, '').replace(/\u00a0/g, ' '); }
   function who() { return m.demo ? 'Sample portfolio' : String((W._currentSub && W._currentSub.name) || 'Member'); }
   function made() { return h.dayY(new Date(Date.now() + 330 * 60000).toISOString()); }
-  function cover(S, nR, nK) {                 // nR: readings shown; nK: rows of "Where the money is" (v1.3.7: fewer on a short sheet)
+  function cover(S, nR, nK, one) {            // nR: readings shown; nK: rows of "Where the money is" (v1.3.7: fewer on a short sheet); one: MultiAsset's money and risk in one list
     var a = amt(), v = m.vars[0], ex = h.exitTile(m), wt = weights(), K = Object.keys(wt).sort(function (p, z) { return wt[z] - wt[p]; });
     if (m.b === 'ma') { wt = {}; m.names.forEach(function (x) { var k = x.cls || 'Other'; wt[k] = (wt[k] || 0) + x.w; }); K = Object.keys(wt).sort(function (p, z) { return wt[z] - wt[p]; }); }
     var AC = { 'in': '#1a50d8', us: '#a78bfa', bd: '#0c7f9e', gd: '#cf8a00', sv: '#7f8b9c', cs: '#cbd5e1' }, mixR = m.b === 'ma' && m.mix ? m.mix.rows.filter(function (g) { return g.w > 0; }) : [], mr = Math.max.apply(null, mixR.map(function (g) { return g.rs; }).concat([0.01]));
@@ -503,10 +503,10 @@
     var dots = ''; for (var gx = 0; gx < 26; gx++) for (var gy = 0; gy < 10; gy++) { var o = Math.max(0, gx / 26 - Math.abs(gy - 7) / 16); if (o > 0.04) dots += '<circle cx="' + (330 + gx * 18.6).toFixed(1) + '" cy="' + (4 + gy * 18.6).toFixed(1) + '" r="' + (0.7 + o * 1.5).toFixed(2) + '" fill-opacity="' + (o * 0.26).toFixed(2) + '"/>'; }   // texture only: a rising line would say something about returns
     return '<section class="pg"><div class="mast"><svg viewBox="0 0 794 268" preserveAspectRatio="xMaxYMax slice"><g fill="#fff">' + dots + '</g></svg>' +
       '<div class="in"><div class="tp">' + (logo ? '<img src="' + logo + '" alt="MindForge Capital">' : '<b style="color:#fff;font-size:16px">MindForge Capital</b>') + '<p class="tag"><b>' + made() + '</b><br>' + (m.demo ? 'Sample report' : 'Private to the member') + '</p></div>' +
-      '<p class="ey">Quant report</p><h1>' + esc(strat()) + '</h1><div class="mt"><div><span>Prepared for</span><b>' + esc(who()) + '</b></div><div><span>' + (m.src === 'model' ? 'Amount' : 'Value') + '</span><b>' + h.lakh(a) + ' · ' + (m.src === 'model' ? 'this month’s list' : m.names.length + (m.b === 'ma' ? ' funds' : ' holdings')) + '</b></div><div><span>Measured against</span><b>' + esc(m.bname) + '</b></div><div><span>Official closes to</span><b>' + h.dayY(m.asof) + '</b></div></div></div></div>' +
+      '<p class="ey">Quant report</p><h1>' + esc(strat()) + '</h1><div class="mt"><div><span>Prepared for</span><b>' + esc(who()) + '</b></div><div><span>' + (m.src === 'held' ? 'Value' : 'Amount') + '</span><b>' + h.lakh(a) + ' · ' + (m.src === 'model' ? 'this month’s list' : m.names.length + (m.b === 'ma' ? ' funds' : ' holdings')) + '</b></div><div><span>Measured against</span><b>' + esc(m.bname) + '</b></div><div><span>Official closes to</span><b>' + h.dayY(m.asof) + '</b></div></div></div></div>' +
       '<div class="bd cv">' + h3('Key figures', m.src === 'model' ? 'this month’s list as if you had placed it; no holdings are recorded yet' : '') + tiles(KF) + two(h3('What stands out') + '<ul class="so">' + R.map(function (x) { return '<li><s>' + x[0] + '</s>' + x[1] + '</li>'; }).join('') + '</ul>',
-        h3('Where the money is', 'share of the portfolio') + '<ul class="bars">' + top.map(function (k) { var g = mixR.filter(function (q) { return q.k === k; })[0]; return '<li><span>' + esc(k) + '</span>' + bar(wt[k], mx, g && AC[g.id]) + '<span>' + h.pc(wt[k]) + '</span></li>'; }).join('') + (rest > 0.0005 ? '<li><span>' + (K.length - nK) + ' more</span>' + bar(rest, mx, GREY) + '<span>' + h.pc(rest) + '</span></li>' : '') + '</ul>' +
-          (mixR.length ? '<h3 style="margin-top:15px">Where the risk is <small>share of its swings</small></h3><ul class="bars">' + mixR.slice().sort(function (p, z) { return z.rs - p.rs; }).map(function (g) { return '<li><span>' + esc(g.k) + '</span>' + bar(Math.max(0, g.rs), mr, AC[g.id]) + '<span>' + h.pc(g.rs) + '</span></li>'; }).join('') + '</ul>' : ''), 'w') +
+        (one ? h3('Money and risk', 'share of money, share of risk') : h3('Where the money is', 'share of the portfolio')) + '<ul class="bars' + (one ? ' y' : '') + '">' + top.map(function (k) { var g = mixR.filter(function (q) { return q.k === k; })[0]; return '<li><span>' + esc(k) + '</span>' + bar(wt[k], mx, g && AC[g.id]) + '<span>' + h.pc(wt[k]) + (one && g ? '<small>' + h.pc(g.rs) + '</small>' : '') + '</span></li>'; }).join('') + (rest > 0.0005 ? '<li><span>' + (K.length - nK) + ' more</span>' + bar(rest, mx, GREY) + '<span>' + h.pc(rest) + '</span></li>' : '') + '</ul>' +
+          (mixR.length && !one ? '<h3 class="rk">Where the risk is <small>share of its swings</small></h3><ul class="bars">' + mixR.slice().sort(function (p, z) { return z.rs - p.rs; }).map(function (g) { return '<li><span>' + esc(g.k) + '</span>' + bar(Math.max(0, g.rs), mr, AC[g.id]) + '<span>' + h.pc(g.rs) + '</span></li>'; }).join('') + '</ul>' : ''), 'w') +
       h3('In this report', m.demo ? 'a member’s report adds ' + (m.b === 'ma' ? '' : 'attribution, ') + 'the rebalance, tax and their own gains' : '') + '<div class="toc">' + [0, 1, 2].map(function (c) { var k = Math.ceil(S.length / 3); return '<ol>' + S.slice(c * k, c * k + k).map(function (s, i) { i += c * k; return '<li><i>' + (i + 1) + '</i><span>' + s.t + '</span><u></u><b data-p="' + i + '">0</b></li>'; }).join('') + '</ol>'; }).join('') + '</div></div>' + foot() + '</section>';
   }
   function foot() { return '<footer class="ft"><span>Sagar Shekhawath · SEBI-registered Research Analyst · INH000032179 · Information, not personalised advice</span><span class="nw">Page <b class="pn"></b> of <b class="pt"></b></span></footer>'; }
@@ -565,13 +565,15 @@
       .filter(function (s) { return s && s.b.some(function (b) { return b && (b.t || b.h); }); });
     S.push(secNotes(S.some(function (s) { return /^(Since you|The strategy)/.test(s.t); })));
     var sh1 = sheet(); if (sh1.h) doc.style.setProperty('--ph', sh1.h + 'px'); if (sh1.slim) sh.querySelector('style').textContent += SLIM;
-    var nR = 6, nK = 13, bd;
-    do {
-      doc.innerHTML = cover(S, nR, nK); bd = doc.querySelector('.cv');
+    /* v1.3.7: shorten the column that is in the way. It compared the points with the last list on the right only, so on a phone
+       MultiAsset's cover lost three of its five points beside two lists that were longer than all it had left */
+    var nR = 6, nK = 13, one = false, bd, tallOf = function (c) { return c.lastElementChild.getBoundingClientRect().bottom - c.getBoundingClientRect().top; };
+    for (;;) {
+      doc.innerHTML = cover(S, nR, nK, one); bd = doc.querySelector('.cv');
       if (bd.scrollHeight <= bd.clientHeight + 0.5) break;
-      var cols = bd.querySelectorAll('.two>.col'), tall = cols[0].lastElementChild.getBoundingClientRect().height >= cols[1].lastElementChild.getBoundingClientRect().height;
-      if ((tall && nR > 2) || nK <= 5) nR--; else nK--;
-    } while (nR > 1);
+      var cols = bd.querySelectorAll('.two>.col'), left = tallOf(cols[0]) >= tallOf(cols[1]);
+      if (left && nR > 2) nR--; else if (m.b === 'ma' && !one) one = true; else if (m.b !== 'ma' && nK > 5) nK--; else if (nR > 2) nR--; else break;
+    }
     var n = layout(doc, S), lay = function () { while (doc.children.length > 1) doc.lastElementChild.remove(); return layout(doc, S); };
     /* v1.3.7: a last page with a few lines on it reads as a wasted sheet. Set everything a little closer; keep it only if a page goes */
     var end = doc.lastElementChild.querySelector('.bd'), low = end && end.lastElementChild;
