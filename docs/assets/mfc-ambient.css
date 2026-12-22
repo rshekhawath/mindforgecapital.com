@@ -34,6 +34,19 @@ body.mfc-ambient::after {
   animation: mfc-amb-drift 22s ease-in-out infinite;
 }
 
+/* v1.3.7 — an iPhone shows the page beneath Safari's floating toolbar, but cuts a fixed layer off above
+   it, so these glows stopped in a faint straight line there. On a phone they now fade out before that
+   line. The second one's stops are in vh because on two of the pages that layer is a small round glow
+   near the top, which stays as it is. */
+@media (hover:none) and (max-width:600px){
+  body.mfc-ambient::before{ -webkit-mask-image:linear-gradient(#000 52%, transparent 90%); mask-image:linear-gradient(#000 52%, transparent 90%); }
+  body.mfc-ambient::after{
+    -webkit-mask-image:radial-gradient(ellipse 120% 90% at 50% 35%, #000 55%, transparent 100%), linear-gradient(#000 52vh, transparent 85vh);
+            mask-image:radial-gradient(ellipse 120% 90% at 50% 35%, #000 55%, transparent 100%), linear-gradient(#000 52vh, transparent 85vh);
+    -webkit-mask-composite:source-in; mask-composite:intersect;
+  }
+}
+
 @keyframes mfc-amb-drift {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); opacity: .9; }
   50%      { transform: translate3d(0, -10px, 0) scale(1.03); opacity: 1; }

@@ -83,6 +83,7 @@
   function sbook() { try { return demo() ? demoBook : ''; } catch (e) { return ''; } }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function inr(v) { var n = Math.round(Number(v) || 0); return (n < 0 ? '−' : '') + '₹' + Math.abs(n).toLocaleString('en-IN'); }
+  function nq(v) { return (Number(v) || 0).toLocaleString('en-IN'); }   // v1.3.7: a share count, with its commas
   function price(v) { return '₹' + (Math.round(Number(v) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function toast(m) { call('showToast', m); }
   function track(e, l, v) { try { if (W.mfcPlan) W.mfcPlan.track(e, l, v); else if (W.mfcTrack) W.mfcTrack(e, l, v); } catch (x) {} }
@@ -100,9 +101,18 @@
   function bookKey() { return (demo() ? 'demo::' : '') + String(strat() || 'default').replace(/ /g, ' ').trim(); }
   var extraPx = {}, askedPx = {};              // names held outside the list: priced here, once
   function quote(y) { return y ? (demo() ? (W._samplePx || {})[y] : (W._livePx || {})[y] || extraPx[y]) : null; }
-  function prevClose(y) { var q = quote(y); return (q && Number(q.prev) > 0) ? Number(q.prev) : 0; }
+  function prevClose(y) {
+    var q = quote(y), p = (q && Number(q.prev) > 0) ? Number(q.prev) : 0, sp = p ? splitOf(y) : null;
+    return sp && nearOld(p, live(y), sp.f) ? p / sp.f : p;             // v1.3.7: the feed's previous close is not restated on an ex-date
+  }
   function pct(v) { return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(2) + '%'; }
-  function live(y) { var q = quote(y); return (q && Number(q.price) > 0) ? Number(q.price) : 0; }
+  function live(y) {
+    var q = quote(y), l = (q && Number(q.price) > 0) ? Number(q.price) : 0, sp = l ? splitOf(y) : null;
+    if (sp && Date.now() - openMs(sp) < 4 * 864e5) {                    // v1.3.7: for some minutes after the ex-date's open the feed still carries the old price
+      var x = targets()[sp.t]; if (x && x.s.split && nearOld(l, x.price, sp.f)) l = l / sp.f;
+    }
+    return l;
+  }
   /* what a set of holdings cost and is worth, and how many are up or down on what was paid */
   function worth(H) {
     var o = { cost: 0, val: 0, up: 0, dn: 0, live: false, miss: [] }, pv = 0, nv = 0;
@@ -111,7 +121,7 @@
       if (!(q > 0)) return;
       if (l) { o.live = true; if (p > 0) { if (l > p) o.up++; else if (l < p) o.dn++; } } else if (h.y) o.miss.push(h.y);
       o.cost += q * p; o.val += q * (l || p);
-      if (l && pr) { pv += q * pr; nv += q * l; }
+      if (l && pr && Math.abs(l / pr - 1) <= 0.35) { pv += q * pr; nv += q * l; }   // v1.3.7: mfc-dash.js's rule (V44.5): over 35% in a day is a split or bonus not on record yet
     });
     var rc = Math.round(o.cost); o.g = Math.round(o.val) - rc; o.pc = rc > 0 ? o.g / rc * 100 : 0;   // from the rounded totals: the gain shown is the difference shown
     o.d = pv > 0 ? (nv - pv) / pv * 100 : null;   // v1.2.0: this sat at the end of the comment above, so "· +0.4% today" never showed
@@ -130,9 +140,55 @@
   /* ── the holdings ────────────────────────────────────────────────────────────────────────────────────── */
   function loadAll() { try { var o = JSON.parse(lsGet(HOLD_KEY) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } }
   function slot() { return loadAll()[bookKey()] || null; }
-  function holdings() { if (calm()) return modelBook({}); var s = slot(); return (s && s.h) || {}; }
+  function holdings() {
+    if (calm()) return modelBook({});
+    var s = slot();
+    if (s && restate(s)) { var all = loadAll(); all[bookKey()] = s; lsSet(HOLD_KEY, JSON.stringify(all)); }
+    return (s && s.h) || {};
+  }
+  /* v1.3.7 — A SPLIT OR BONUS INSIDE A MONTH. The backend restates the list from the ex-date's open and names the record in
+     W._splits (V44.5, see _splitTicks in mfc-dash.js). The holdings kept here stayed as they were saved, so after a 1:1
+     bonus a share bought at ₹1,800 stood beside a ₹900 price as a loss of half, and the list asked for shares already
+     held. They now move to today's shares as they are read, once, and each name is marked with the ex-date (`sp`).
+     Saved before the ex-date's open: count and price both move. Saved after it, from a list that still had the old prices
+     (the record was made late): the count moves only for a name held before the ex-date, the price only if it is an old one. */
+  function splits() { return (!demo() && W._splits) || {}; }
+  function openMs(sp) { return Date.parse(sp.ex + 'T09:15:00+05:30'); }
+  function nearOld(p, now, f) { return p > 0 && now > 0 && Math.abs(Math.log(p / (now * f))) < Math.abs(Math.log(p / now)); }
+  function splitOf(y) { var S = splits(), t = String(y || '').replace(/\.(NS|BO)$/i, '').toUpperCase(); return S[t] ? { t: t, f: Number(S[t].f), ex: S[t].ex } : null; }
+  function lastBefore(ex) {                    // the last session before an ex-date: what was bought by its close got the new shares
+    var p = String(ex).split('-'), d = new Date(+p[0], p[1] - 1, +p[2]), i = 0;
+    do { d.setDate(d.getDate() - 1); } while ((d.getDay() % 6 === 0 || call('_nseHolidayOn', d)) && ++i < 12);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  function heldBefore(t, ex) {                 // a recorded buy, or a list with a session left before the ex-date
+    var d = lastBefore(ex), L = [], sl = (call('_loadBookHist') || {})[call('_bookHistStrat', strat())] || {};
+    try { L = (JSON.parse(lsGet(LED_KEY) || '{}') || {})[bookKey()] || []; } catch (e) {}
+    return L.some(function (r) { return r[1] === t && r[2] === 'B' && String(r[0]) <= d; }) || [sl.prev, sl.cur].some(function (r) {
+      var p = r && r.pos && r.pos[t], day = p ? String(call('_cycleDay', r.key) || '') : ''; return !!day && day < d && Number(p.held != null ? p.held : p.qty) > 0; });
+  }
+  function restate(s) {
+    var S = splits(), ks = s.h ? Object.keys(S).filter(function (t) { return s.h[t] && s.h[t].sp !== S[t].ex; }) : [];
+    if (!ks.length) return false;
+    var T = targets(), at = Date.parse(s.t || ''), ld = String(call('_cycleDay', cycleId()) || ''), dn = doneAll()[bookKey()] || {}, why = s.why, more = false;
+    if (why === 'server' && Math.abs(Date.parse(dn.t || '') - at) < 5000) why = 'done';   // the tick and its holdings are saved together
+    ks.forEach(function (t) {
+      var sp = S[t], h = s.h[t], f = Number(sp.f), p = Number(h.p) || 0, x = T[t], sl = x && x.s.split, mq = false, mp = false;
+      if (at < openMs(sp)) mq = mp = true;
+      else if (sl || at && ld && new Date(at + 330 * 6e4).toISOString().slice(0, 10) < ld) {
+        mp = nearOld(p, x ? x.price : live(h.y), f);
+        mq = why === 'paper' ? mp : why === 'edit' || why === 'server' ? mp && (Math.abs(p - (sl ? Number(sl.was) : 0)) > 0.01 || heldBefore(t, sp.ex)) : heldBefore(t, sp.ex);
+      }
+      if (mq) { h.q = Math.floor((Number(h.q) || 0) * f + 1e-6); more = true; }
+      if (mp) h.p = Math.round(p / f * 100) / 100;
+      h.sp = sp.ex;
+    });
+    if (more && at) s.t = new Date(at + 1).toISOString();                 // a millisecond newer: the member's other devices take this copy (pull)
+    return true;
+  }
   function save(h, why) {
-    var all = loadAll(), t = new Date().toISOString();
+    var all = loadAll(), t = new Date().toISOString(), S = splits();
+    Object.keys(h).forEach(function (k) { if (S[k]) h[k].sp = S[k].ex; });   // v1.3.7: saved beside a restated list, so already in today's shares
     all[bookKey()] = { t: t, h: h, why: why || '' };
     lsSet(HOLD_KEY, JSON.stringify(all));
     push(h, t);
@@ -217,7 +273,8 @@
         if (q > 0) h[k.toUpperCase()] = { q: q, p: p, n: s ? s.company_name : k, y: s ? s.yahoo_ticker : '' };
       });
     } catch (e) {}
-    var all = loadAll();
+    var all = loadAll(), S = splits();
+    Object.keys(h).forEach(function (k) { if (S[k]) h[k].sp = S[k].ex; });   // v1.3.7: both sources above are restated by mfc-dash.js
     all[bookKey()] = { t: '', h: h, why: 'seed' };   // no time: any saved copy on the server wins over a seed
     lsSet(HOLD_KEY, JSON.stringify(all));
   }
@@ -308,17 +365,19 @@
 
   /* ── the rebalance: model quantities at the model's price, against the holdings ──────────────────────── */
   function targets() {
-    var list = stocks(), cap = amount(), tw = 0, out = {};
+    var list = stocks(), cap = amount(), tw = 0, out = {}, mine = list.some(function (s) { return s.split; }) ? (slot() || {}).h || {} : {};
     list.forEach(function (s) { var w = Number(s.weight_pct) || 0; if (w > 0) tw += w; });
     list.forEach(function (s) {
-      var pr = Number(s.recommended_price) || 0, w = Number(s.weight_pct) || 0;
-      var budget = tw > 0 ? cap * w / tw : cap / (list.length || 1);
-      out[String(s.ticker).toUpperCase()] = { s: s, price: pr, q: pr > 0 ? Math.floor(budget / pr) : 0 };
+      var pr = Number(s.recommended_price) || 0, w = Number(s.weight_pct) || 0, k = String(s.ticker).toUpperCase(), sp = s.split, h = sp ? mine[k] : null;
+      var budget = tw > 0 ? cap * w / tw : cap / (list.length || 1), q = pr > 0 ? Math.floor(budget / pr) : 0;
+      // v1.3.7: a split never asks for an order by itself. Shares bought to this list before it stay on target: 1 share is 20, not 7 short of 27
+      if (h && h.sp === sp.ex && Number(h.q) > 0 && Number(sp.was) > 0 && Number(h.q) === Math.floor(Math.floor(budget / sp.was) * sp.f + 1e-6)) q = Number(h.q);
+      out[k] = { s: s, price: pr, q: q };
     });
     return out;
   }
   function plan() {
-    var T = targets(), H = holdings(), sells = [], buys = [], held = 0, cant = [];
+    var H = holdings(), T = targets(), sells = [], buys = [], held = 0, cant = [];   // the holdings first: reading them settles a split
     Object.keys(H).forEach(function (t) {
       if (T[t]) return;
       var h = H[t], q = Math.floor(Number(h.q) || 0);
@@ -353,6 +412,13 @@
     try {
       var p = JSON.parse(lsGet(PEND_KEY) || 'null');
       if (!p || p.k !== bookKey() || !Array.isArray(p.o) || !(Date.now() - p.t < 3 * 864e5)) return null;
+      var S = splits(), T = null;
+      p.o.forEach(function (o) {               // v1.3.7: orders sent before a split and recorded after it. Filled by the last close before it, the shares multiply; an order waiting overnight filled at the new price
+        var sp = S[o.t], f = sp ? Number(sp.f) : 0, old = false; if (!(f > 0)) return;
+        if (p.t < openMs(sp)) { old = true; if (p.t < Date.parse(lastBefore(sp.ex) + 'T15:30:00+05:30')) o.q = Math.floor(o.q * f + 1e-6); }
+        else { T = T || targets(); old = !!T[o.t] && nearOld(o.p, T[o.t].price, f); }
+        if (old) o.p = Math.round(o.p / f * 100) / 100;
+      });
       return p;
     } catch (e) { return null; }
   }
@@ -426,6 +492,7 @@
       '<section class="s2-card" id="s2-mkt" aria-labelledby="s2-mkt-h"></section>';
     var hero = c.querySelector('.dash-hero');
     if (hero && hero.nextSibling) c.insertBefore(root, hero.nextSibling); else c.appendChild(root);
+    var sn = D.getElementById('split-notice'); if (sn) c.insertBefore(sn, root);   // v1.3.7: drawn first on a slow load, it had stayed at the foot of the page
     root.addEventListener('click', onClick);
     root.addEventListener('submit', function (e) { e.preventDefault(); onSubmit(e.target); });
     return root;
@@ -461,9 +528,10 @@
       // and says so in rupees. Whole shares leave some of the amount unspent, so "Watching ₹15,00,000" over "₹15,41,618 ·
       // +₹44,898" did not add up, and on the 1st the same money read "your ₹15,00,000 is now ₹15,44,898".
       var w = worth(H), day = view() === 'bad' && W._sampleView ? 'on ' + dm(W._sampleView.to) : w.live ? 'today' : 'at the prices ' + (pp ? 'on the list' : 'you paid');
-      pl = '<p class="s2-pl">' + (pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b> ' + day +
-        (dn && w.d != null ? ' · <span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> ' + lastSes() : '') +
-        (w.live && w.cost > 0 ? ' · ' + gain(w.g, w.pc) + ' on the ' + inr(w.cost) + (pp ? ' put in' : ' you paid') : '') + '</p>';
+      // v1.3.7: each part wraps whole and .s2-seps draws the dots, so on a phone no line starts with one
+      pl = '<p class="s2-pl s2-seps">' + [(pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b> ' + day,
+        dn && w.d != null ? '<span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> ' + lastSes() : '',
+        w.live && w.cost > 0 ? gain(w.g, w.pc) + ' on the ' + inr(w.cost) + (pp ? ' put in' : ' you paid') : ''].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(' ') + '</p>';
     }
     return amt + pl;
   }
@@ -507,8 +575,8 @@
   function orderRows(list, withSide) {
     return list.map(function (o) {
       return '<tr data-t="' + esc(o.ticker) + '"' + (o.side === 'BUY' && !o.from ? ' data-new="1"' : '') + '><td>' + stockLink(o.ticker, o.name, o.y) + '</td>' +
-        '<td class="s2-num s2-c2" data-l="Shares">' + (demo() && !o.from ? '' : o.from + ' <span aria-hidden="true">→</span><span class="s2-sr"> to </span> ') + o.to + '</td>' +
-        '<td class="s2-c1"><span class="s2-side ' + (o.side === 'SELL' ? 's2-sell' : 's2-buy') + '">' + (o.side === 'SELL' ? 'Sell' : 'Buy') + ' ' + o.qty + '</span></td>' +
+        '<td class="s2-num s2-c2" data-l="Shares">' + (demo() && !o.from ? '' : nq(o.from) + ' <span aria-hidden="true">→</span><span class="s2-sr"> to </span> ') + nq(o.to) + '</td>' +
+        '<td class="s2-c1"><span class="s2-side ' + (o.side === 'SELL' ? 's2-sell' : 's2-buy') + '">' + (o.side === 'SELL' ? 'Sell' : 'Buy') + ' ' + nq(o.qty) + '</span></td>' +
         '<td class="s2-num s2-c2" data-l="Price">' + (o.price > 0 ? price(o.price) : '—') + '</td></tr>';
     }).join('');
   }
@@ -681,7 +749,7 @@
       : '';
     return h + (li.length ? '<p class="s2-p s2-rh"><b>' + esc(head) + '</b></p><ul class="s2-facts"><li>' + li.join('</li><li>') + '</li></ul>' : '') +
       (next ? '<p class="s2-lead">' + next + '</p>' : '') + go +
-      (longer.length ? '<p class="s2-note s2-ahead">' + (mine === 1 ? 'Or pay ahead: ' : 'Or: ') + longer.join(' · ') + '</p>' : '') +
+      (longer.length ? '<p class="s2-note s2-ahead s2-seps"><span>' + (mine === 1 ? 'Or pay ahead: ' : 'Or: ') + longer.join('</span><span>') + '</span></p>' : '') +
       (Number(r.credit) > 0 ? '<p class="s2-note s2-credit">You have <b>a free month</b> from an invite. <button type="button" class="s2-in-l" data-a="rn-credit">Use it for ' + mo + '</button></p>' : '') +
       '<p class="s2-note s2-quiet"><button type="button" class="s2-in-l" data-a="rn-not" aria-expanded="' + (rn.not ? 'true' : 'false') + '" aria-controls="s2-not">Not now ›</button> · <button type="button" class="s2-in-l" data-a="rn-stop">Stop here</button></p>' + not +
       '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') +
@@ -780,8 +848,8 @@
     }
     function fiiIso(s) { var x = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(s || '')); if (!x) return ''; var mi = MON.indexOf(x[2].charAt(0).toUpperCase() + x[2].slice(1, 3).toLowerCase()); return mi < 0 ? '' : x[3] + '-' + ('0' + (mi + 1)).slice(-2) + '-' + ('0' + x[1]).slice(-2); }
     if (ix.nifty50 && ix.nifty50.last) items.push(['Nifty 50' + own(ix.nifty50.as_of), Number(ix.nifty50.last).toLocaleString('en-IN', { maximumFractionDigits: 0 }) + ' ' + sgn(Number(ix.nifty50.d1) || 0)]);
-    if (ix.midcap150 && ix.smallcap250) items.push(['Mid / small caps' + own(ix.midcap150.as_of < ix.smallcap250.as_of ? ix.midcap150.as_of : ix.smallcap250.as_of), sgn(Number(ix.midcap150.d1) || 0) + ' / ' + sgn(Number(ix.smallcap250.d1) || 0)]);
-    if (f.cash && f.cash.fii && f.cash.dii) items.push(['FII / DII cash' + own(fiiIso(f.cash.date || f.data_date)), '<span class="' + (f.cash.fii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.fii.net) + '</span> / <span class="' + (f.cash.dii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.dii.net) + '</span>']);
+    if (ix.midcap150 && ix.smallcap250) items.push(['Mid / small caps' + own(ix.midcap150.as_of < ix.smallcap250.as_of ? ix.midcap150.as_of : ix.smallcap250.as_of), sgn(Number(ix.midcap150.d1) || 0) + '&nbsp;/ ' + sgn(Number(ix.smallcap250.d1) || 0)]);
+    if (f.cash && f.cash.fii && f.cash.dii) items.push(['FII / DII cash' + own(fiiIso(f.cash.date || f.data_date)), '<span class="' + (f.cash.fii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.fii.net) + '</span>&nbsp;/ <span class="' + (f.cash.dii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.dii.net) + '</span>']);
     if (m.vix && m.vix.last) items.push(['India VIX', Number(m.vix.last).toFixed(1) + (m.vix.pctile_1y != null ? ' <span class="s2-tk">(' + (m.vix.pctile_1y >= 70 ? 'nervous' : m.vix.pctile_1y <= 30 ? 'very calm' : 'normal') + ')</span>' : '')]);
     if (!items.length || !fresh) return '';
     if (top && (Date.now() - new Date(top + 'T15:30:00+05:30').getTime()) / 864e5 > 7) return '';
@@ -851,8 +919,8 @@
       tot += v; inv += q * p; if (q > 0 && !out) nHeld++;   // 9 Dec 2026: a name outside the model is not one of its stocks held ("15 of the 15, plus 6 outside it" was 9 of the 15)
       var gap = mq != null && q !== mq;
       return '<tr' + (q > 0 ? '' : ' class="s2-zero"') + '><td>' + stockLink(t, x.n || t, x.y) + (out ? '<span class="s2-flag">Not in the model: sell</span>' : '') + '</td>' +
-        '<td class="s2-num s2-c2" data-l="Shares">' + q + '</td>' +
-        '<td class="s2-num s2-c2' + (gap ? ' s2-gap' : '') + '" data-l="Model">' + (mq != null ? mq : 0) + '</td>' +
+        '<td class="s2-num s2-c2" data-l="Shares">' + nq(q) + '</td>' +
+        '<td class="s2-num s2-c2' + (gap ? ' s2-gap' : '') + '" data-l="Model">' + nq(mq) + '</td>' +
         '<td class="s2-num s2-c2" data-l="Avg">' + (p > 0 ? price(p) : '—') + '</td>' +
         '<td class="s2-num s2-c2" data-l="Today">' + (l ? price(l) : '—') + '</td><td class="s2-num s2-c1">' + inr(v) + '</td></tr>';
     }
@@ -875,9 +943,9 @@
   }
   var _drawing = false;
   function render() {
-    if (_drawing) return;
+    if (_drawing || !stocks().length) return;   // v1.3.7: the list first. An empty frame here told the Quant view's switch the page was ready, and it opened on an empty book
     var r = host();
-    if (!r || !stocks().length) return;
+    if (!r) return;
     _drawing = true;
     try {
       seed();
@@ -902,6 +970,8 @@
     } finally { _drawing = false; }
     fillPx();
     if (W.mfcRet && typeof W.mfcRet.render === 'function') { try { W.mfcRet.render(); } catch (e) {} }   // v1.2.0
+    // v1.3.7: the Quant view on screen follows a new list, amount or set of holdings (it compares first, and does nothing when they are the same)
+    if (W.mfcQuant && W.mfcQuant.show && D.documentElement.classList.contains('q-on')) { try { W.mfcQuant.show(); } catch (e) {} }
   }
   /* ── v1.1.0: the sample's tabs (#smp-tabs, in the page) and the five real names under "The 1st" (#smp-five) ── */
   function tabs() {
@@ -1079,6 +1149,8 @@
       // v1.2.0 — read by assets/mfc-ret.js and assets/mfc-quant.js
       worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
       fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, live: live, inr: inr, esc: esc, pct: pct,
+      // v1.3.7: splits that have gone ex after a given day, [[ex-date, new shares for each old one]], for closes that end on that day
+      splitsAfter: function (t, iso) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && sp.ex > iso && openMs(sp) <= Date.now() ? [[sp.ex, Number(sp.f)]] : []; },
       wd: wd, dm: dm, pushEntry: pushEntry, lsGet: lsGet, lsSet: lsSet, stocks: stocks, track: track, toast: toast, ret: ret, tok: tok, fig: fig,
       ledger: function () { try { return (JSON.parse(lsGet(LED_KEY) || '{}') || {})[bookKey()] || []; } catch (e) { return []; } } };
     startClock();

@@ -261,8 +261,11 @@ html[data-theme="dark"] .sidebar{background:linear-gradient(180deg,var(--ink2) 0
    re-find where they were. Same three declarations, same duration; the select
    also gains the hover it never had despite already carrying cursor:pointer,
    which was the other half of the mismatch. */
-.filter-select:hover{border-color:var(--field-edge);background:var(--ink2)}
-.filter-select:focus{border-color:var(--accent3);background:var(--ink2);box-shadow:0 0 0 3px rgba(37,99,235,0.07)}
+/* v1.3.7 — drawn by the page, like the site's other pickers: Safari ignores min-height on its own menu control */
+.filter-select{-webkit-appearance:none;appearance:none;padding-right:28px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+html[data-theme="dark"] .filter-select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a9c9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E")}
+.filter-select:hover{border-color:var(--field-edge);background-color:var(--ink2)}
+.filter-select:focus{border-color:var(--accent3);background-color:var(--ink2);box-shadow:0 0 0 3px rgba(37,99,235,0.07)}
 .filter-select option{background:var(--ink2)}
 
 .btn{
@@ -786,6 +789,9 @@ tbody tr.rowlink{cursor:pointer}
 
 /* ── MOBILE SCREENER POLISH ── */
 .mobile-filters-toggle{display:none}
+/* v1.3.7 — the shared touch rule (html .btn{display:inline-flex}) outranked the line above, so an iPad on its side
+   showed "Show Filters" beside filters already on show, and tapping it did nothing. */
+@media(min-width:1101px){html body .mobile-filters-toggle{display:none}}
 /* V26.8: 900 → 1100, matching the .app-layout stacking above. These two blocks
    are one layout: once the sidebar stacks it becomes a tall filter panel sitting
    on top of the results, so it MUST come with its collapse toggle — extending the
@@ -1122,7 +1128,7 @@ tbody tr.detail-row>td{padding:0;background:linear-gradient(180deg,rgba(37,99,23
 </style>
 <style id="mf-v120-mine">
 /* v1.2.0 — S4: "Your companies" (assets/mfc-mine.js) */
-.mfc-mine{ margin:8px 0 18px; min-width:0; }
+.mfc-mine{ margin:8px 0 18px; min-width:0; padding:0 !important; }   /* v1.3.7 — a phone rule for page sections put 36px above and below */
 .mfc-mine h2{ margin:0 0 8px; font-size:19px; font-weight:750; color:var(--text,#0c1831); }
 .mfc-mine h2 small{ font-size:13px; font-weight:500; color:var(--text3,#475569); }
 .mfc-mine-l{ margin:0; font-size:14.5px; } .mfc-mine a{ color:var(--ink-link,#0951c6); font-weight:650; text-decoration:underline; text-underline-offset:2px; }
@@ -1134,6 +1140,10 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
 .mfc-mine-t th small{ display:block; font-size:12px; font-weight:500; color:var(--text3,#475569); } .mfc-mine-t .n{ text-align:right; }
 .mfc-mine-n{ font-size:13px; color:var(--text3,#475569); }
 .mfc-mine-t tbody th, .mfc-mine-t tbody th a{ text-transform:none; letter-spacing:0; font-size:14px; font-weight:650; }
+/* v1.3.7 — on phones the industry sits under the name, so the scores show without scrolling sideways */
+.mfc-mine-i{ display:none; } .mfc-mine-t tbody th{ min-width:150px; } .mfc-mine-t td:nth-child(2){ white-space:normal; }
+@media (max-width:600px){ .mfc-mine-t thead th:nth-child(2), .mfc-mine-t td:nth-child(2){ display:none; } .mfc-mine-i{ display:block; }
+  .mfc-mine-t thead th{ white-space:normal; vertical-align:bottom; letter-spacing:.02em; } .mfc-mine-t th, .mfc-mine-t td{ padding:9px 6px; } .mfc-mine-t th:first-child{ padding-left:12px; } }
 </style>
 </head>
 <body>
@@ -1169,7 +1179,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
   <!-- SIDEBAR -->
   <aside class="sidebar">
     <div class="sidebar-section">
-      <button class="btn btn-primary btn-full" id="btnRunScreen" type="button">▶ &nbsp;Run Screen</button>
+      <button class="btn btn-primary btn-full" id="btnRunScreen" type="button">▶︎ &nbsp;Run Screen</button>
       <div style="height:7px"></div>
       <button class="btn btn-ghost btn-full" id="btnClearFilters" type="button"><svg class="mfi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg> &nbsp;Clear Filters</button>
       <button class="btn btn-ghost btn-sm mobile-filters-toggle" id="mobFiltersToggle" type="button"><svg class="mfi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"/></svg>&nbsp; Show Filters</button>
@@ -1429,7 +1439,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
       <div class="action-bar">
         <button class="btn btn-ghost btn-sm" onclick="toggleColPanel()"><svg class="mfi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.2" y="4.2" width="17.6" height="15.6" rx="2"/><path d="M9.5 4.2v15.6M14.5 4.2v15.6"/></svg> Columns</button>
         <button class="btn btn-ghost btn-sm" onclick="shareScreen()" title="Copy a link that reproduces this exact screen"><svg class="mfi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M10.2 13.8a4 4 0 0 0 5.66 0l2.83-2.83a4 4 0 0 0-5.66-5.66l-1.4 1.4"/><path d="M13.8 10.2a4 4 0 0 0-5.66 0l-2.83 2.83a4 4 0 1 0 5.66 5.66l1.4-1.4"/></svg> Share</button>
-        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">⬇ CSV</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportCSV()">↓ CSV</button>
       </div>
     </div>
 
@@ -1714,8 +1724,8 @@ const COLUMNS=[
   {key:"current_ratio", label:"Current Ratio",render:d=>fmtN(d.current_ratio,2), visible:false},
   {key:"interest_coverage",label:"Int Cov",  render:d=>fmtN(d.interest_coverage,1), visible:false},
   {key:"promoter_holding",label:"Promoter %",render:d=>fmtN(d.promoter_holding,1), visible:false},
-  {key:"52w_high",      label:"52W High",     render:d=>d["52w_high"]?`<span class="num">₹${Number(d["52w_high"]).toFixed(2)}</span>`:`<span class="na">—</span>`, visible:false},
-  {key:"52w_low",       label:"52W Low",      render:d=>d["52w_low"]?`<span class="num">₹${Number(d["52w_low"]).toFixed(2)}</span>`:`<span class="na">—</span>`, visible:false},
+  {key:"52w_high",      label:"52W High",     render:d=>d["52w_high"]?`<span class="num">₹${fixIN(d["52w_high"],2)}</span>`:`<span class="na">—</span>`, visible:false},
+  {key:"52w_low",       label:"52W Low",      render:d=>d["52w_low"]?`<span class="num">₹${fixIN(d["52w_low"],2)}</span>`:`<span class="na">—</span>`, visible:false},
   {key:"52w_from_high_pct",label:"From 52W H %",render:d=>fmtN(d["52w_from_high_pct"],1), visible:false},
   {key:"beta",          label:"Beta (vs Nifty 50)", render:d=>fmtN(d.beta,2), visible:false},
   // ── V12.4: deeper fundamentals — surface more of the snapshot (toggle via "Columns") ──
@@ -1734,15 +1744,16 @@ const COLUMNS=[
   {key:"asset_turnover",    label:"Asset T/O",      render:d=>fmtN(d.asset_turnover,2), visible:false},
   {key:"institutional_holding",label:"Institut. %", render:d=>fmtN(d.institutional_holding,1), visible:false},
   {key:"payout_ratio",      label:"Payout %",       render:d=>fmtN(d.payout_ratio,1), visible:false},
-  {key:"net_profit_cr",     label:"Net Profit (Cr)",render:d=>d.net_profit_cr!=null?`<span class="num">${Number(d.net_profit_cr).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`:`<span class="na">—</span>`, visible:false},
-  {key:"ebitda_cr",         label:"EBITDA (Cr)",    render:d=>d.ebitda_cr!=null?`<span class="num">${Number(d.ebitda_cr).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`:`<span class="na">—</span>`, visible:false},
-  {key:"fcf_cr",            label:"FCF (Cr)",       render:d=>d.fcf_cr!=null?`<span class="num">${Number(d.fcf_cr).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`:`<span class="na">—</span>`, visible:false},
+  {key:"net_profit_cr",     label:"Net Profit (Cr)",render:d=>d.net_profit_cr!=null?`<span class="num">${minus(Number(d.net_profit_cr).toLocaleString("en-IN",{maximumFractionDigits:0}))}</span>`:`<span class="na">—</span>`, visible:false},
+  {key:"ebitda_cr",         label:"EBITDA (Cr)",    render:d=>d.ebitda_cr!=null?`<span class="num">${minus(Number(d.ebitda_cr).toLocaleString("en-IN",{maximumFractionDigits:0}))}</span>`:`<span class="na">—</span>`, visible:false},
+  {key:"fcf_cr",            label:"FCF (Cr)",       render:d=>d.fcf_cr!=null?`<span class="num">${minus(Number(d.fcf_cr).toLocaleString("en-IN",{maximumFractionDigits:0}))}</span>`:`<span class="na">—</span>`, visible:false},
   {key:"52w_from_low_pct",  label:"From 52W L %",   render:d=>fmtN(d["52w_from_low_pct"],1), visible:false},
 ];
 
 let sortKey="market_cap_cr",sortDir=-1;
 
-function fmtN(v,d=1){return v==null?`<span class="na">—</span>`:`<span class="num">${Number(v).toFixed(d)}</span>`}
+const minus=s=>String(s).replace(/^-/,"−"), NFIN={}, fixIN=(v,d)=>minus((NFIN[d]||(NFIN[d]=new Intl.NumberFormat("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d}))).format(Number(v)));   // v1.3.7 — the day-change column already wrote a true minus; every other column a hyphen
+function fmtN(v,d=1){return v==null?`<span class="na">—</span>`:`<span class="num">${fixIN(v,d)}</span>`}
 function toneClass(v,kind){
   if(v==null)return"";
   if(kind==="q")   return v>=25?"v-strong":v>=15?"v-good":v>=0?"":"v-bad";        // ROE/ROCE/margin %
@@ -1752,7 +1763,7 @@ function toneClass(v,kind){
   if(kind==="div") return v>=4?"v-strong":v>=2?"v-good":"";                        // dividend yield %
   return"";
 }
-function fmtTone(v,d,kind){return v==null?`<span class="na">—</span>`:`<span class="num ${toneClass(v,kind)}">${Number(v).toFixed(d)}</span>`;}
+function fmtTone(v,d,kind){return v==null?`<span class="na">—</span>`:`<span class="num ${toneClass(v,kind)}">${fixIN(v,d)}</span>`;}
 // V12.7: sector colour-coding — each pill carries its sector's hue (dot + tint),
 // so the table is sector-scannable at a glance. RGB triplets feed rgb(R G B / a)
 // in the CSS; any unmapped sector keeps the neutral pill. Matched by substring so
@@ -1809,7 +1820,7 @@ function sectorPill(s){
 function priceCell(d){
   const px=d.current_price;
   if(px==null) return `<span class="na">—</span>`;
-  const val=`<span class="num">₹${Number(px).toLocaleString("en-IN",{maximumFractionDigits:2})}</span>`;
+  const val=`<span class="num">₹${fixIN(px,2)}</span>`;   // v1.3.7 — always two decimals ("₹1,235.50", not "₹1,235.5")
   const lo=d["52w_low"], hi=d["52w_high"];
   if(lo==null||hi==null||!(hi>lo)) return val;
   const pct=Math.max(0,Math.min(100,(px-lo)/(hi-lo)*100));
@@ -1977,8 +1988,8 @@ async function runScreen(opts){
                 universe:(d.cached_total||0)};
     renderTable();
     rollResultCount(lastScreen.matched);
-    showToast(`✓ ${lastScreen.matched} stock${lastScreen.matched===1?"":"s"} match your screen`
-              +(lastScreen.shown<lastScreen.matched?` · showing the first ${lastScreen.shown}`:""),"success",2200);
+    showToast(`✓ ${lastScreen.matched.toLocaleString("en-IN")} stock${lastScreen.matched===1?"":"s"} match your screen`
+              +(lastScreen.shown<lastScreen.matched?` · showing the first ${lastScreen.shown.toLocaleString("en-IN")}`:""),"success",2200);
     // On narrow/stacked layouts the results sit below the long filter sidebar —
     // bring them into view so the click visibly does something.
     /* V26.8: 900 → 1100, kept in lockstep with the .app-layout stacking
@@ -2227,9 +2238,9 @@ function distCountInRange(d, min, max){
   return Math.max(0, j - i);
 }
 
-const distNum = v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-IN")
+const distNum = v => minus(Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en-IN")
                    : Math.abs(v) >= 10   ? v.toFixed(0)
-                                         : v.toFixed(1);
+                                         : v.toFixed(1));
 
 /* Repaint the in-range highlight and the live count for one pair. Called on
    every keystroke, so it only toggles a class — no re-binning, no reflow of
@@ -2354,7 +2365,7 @@ function renderTable(){
     const on=c.key===sortKey;
     const a=c.nosort?` class="nosort"`
       :` class="${on?"sorted":""}" role="button" tabindex="0" aria-sort="${on?(sortDir>0?"ascending":"descending"):"none"}" onclick="sortBy('${c.key}')"`;
-    return `<th scope="col"${a} title="${COL_TIPS[c.key]||c.label}">${c.nosort?c.label:c.label.replace(/ (?=\(|\S*$)/g,"&nbsp;")}${c.nosort?"":`&nbsp;<span class="th-arrow" aria-hidden="true">${on?(sortDir>0?"↑":"↓"):"↕"}</span>`}</th>`;
+    return `<th scope="col"${a} title="${COL_TIPS[c.key]||c.label}">${c.nosort?c.label:c.label.replace(/ (?=\(|\S*$)/g,"&nbsp;")}${c.nosort?"":`&nbsp;<span class="th-arrow" aria-hidden="true">${on?(sortDir>0?"↑":"↓"):"↕︎"}</span>`}</th>`;
   }).join("")}</tr>`;
   const _ms=document.getElementById("mobSort");
   if(_ms) _ms.innerHTML=`<span class="ms-lbl">Sort</span>`+vis.filter(c=>!c.nosort).map(c=>`<button type="button" class="ms-chip${c.key===sortKey?" on":""}" aria-pressed="${c.key===sortKey}" onclick="sortBy('${c.key}')">${c.label}${c.key===sortKey?`<i aria-hidden="true">${sortDir>0?"↑":"↓"}</i>`:""}</button>`).join("");
@@ -3376,6 +3387,6 @@ h1, h2, h3, h4, th,
   }catch(e){}
 })();
 </script>
-<script src="/assets/mfc-mine.js?v=1" defer></script>
+<script src="/assets/mfc-mine.js?v=2" defer></script>
 </body>
 </html>

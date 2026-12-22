@@ -28,7 +28,7 @@
      the way down. Measured on slow 4G: with this hint the first visit's main content comes 0.7 s
      sooner than without it. (The stylesheet stayed inline in this page on purpose: as a file of
      its own it delayed first paint by 0.55 s and saved a repeat visitor nothing that matters.) -->
-<link rel="preload" as="script" href="assets/mfc-dash.js?v=7785c0f2">
+<link rel="preload" as="script" href="assets/mfc-dash.js?v=010177ce">
 <script id="mf-v443-early">
 /* V44.3 — START THE MEMBER'S TWO READS AT THE TOP OF THE PAGE. init() sits 76% of the way
    down this file, so on a slow 4G phone the request for the member's picks did not even
@@ -2421,7 +2421,8 @@ html[data-theme="dark"] .sc-num{ color:#9dbcff; background:rgba(120,160,240,.14)
 /* —— Animated subtle gradient background sheen on dash-hero —— */
 .dash-hero {
   position: relative;
-  overflow: hidden;
+  /* v1.3.7 — was overflow:hidden, which cut the strategy button's soft pulse off at both sides on a phone.
+     Nothing in here runs past the box: both glows are drawn inside it. */
 }
 .dash-hero::before {
   content: "";
@@ -2432,6 +2433,12 @@ html[data-theme="dark"] .sc-num{ color:#9dbcff; background:rgba(120,160,240,.14)
     radial-gradient(ellipse 500px 240px at 15% 110%, rgba(8,145,178,0.07) 0%, transparent 60%);
   pointer-events: none;
   z-index: 0;
+  /* v1.3.7 — both glows run past this box, so they ended in a straight line at its right and bottom
+     edges (plain to see on a phone). They now fade out before the edge. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 72%, transparent), linear-gradient(#000 45%, transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 12%, #000 72%, transparent), linear-gradient(#000 45%, transparent);
+  -webkit-mask-composite: source-in;
+          mask-composite: intersect;
 }
 .dash-hero > * { position: relative; z-index: 1; }
 
@@ -6100,7 +6107,7 @@ html[data-theme="dark"] .new-tag{ color:#34d399; background:rgba(52,211,153,.13)
   <span id="toast-msg">Copied</span>
 </div>
 
-<script src="assets/mfc-dash.js?v=7785c0f2"></script>
+<script src="assets/mfc-dash.js?v=010177ce"></script>
 <script>
 // MF-SCROLL-PROG v3.4
 (function() {
@@ -6600,7 +6607,7 @@ th.sortable{ cursor: pointer; user-select: none; position: relative; }
    outward ring on the first or last column is clipped by the scroller. */
 th.sortable:focus-visible{ outline: 2px solid rgba(37,99,235,0.65); outline-offset: -3px; color: var(--accent2); }
 th.sortable::after{
-  content: '↕';
+  content: '↕︎';   /* v1.3.7 — with U+FE0E: iPhone and iPad drew it as a grey emoji */
   margin-left: 6px; font-size: 10px; opacity: .35;
   vertical-align: middle;
   transition: opacity .2s var(--v17-ease);
@@ -7491,6 +7498,13 @@ body::after{
     radial-gradient(420px 420px at 86% 6%, rgba(45,212,191,0.14) 0%, transparent 70%),
     radial-gradient(380px 380px at 4% 92%, rgba(37,99,235,0.12) 0%, transparent 70%),
     radial-gradient(300px 300px at 50% 120%, rgba(8,145,178,0.08) 0%, transparent 70%);
+}
+/* v1.3.7 — an iPhone shows the page beneath Safari's floating toolbar, but cuts a fixed layer off
+   above it, so the glow stopped in a straight line there. On a phone it now fades out before that
+   line. */
+@media (hover:none) and (max-width:600px){
+  body::before{ -webkit-mask-image:linear-gradient(#000 60%, transparent 92%); mask-image:linear-gradient(#000 60%, transparent 92%); }
+  body::after{  -webkit-mask-image:linear-gradient(#000 52%, transparent 87%); mask-image:linear-gradient(#000 52%, transparent 87%); }
 }
 @media (prefers-reduced-motion: no-preference){
   body::before{ animation: v130-drift 30s ease-in-out infinite; will-change: transform; }
@@ -8580,13 +8594,13 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <script defer src="assets/mfc-insight.js?v=21"></script>
 <!-- v1.2.0 — "This month, step by step", "Match my orders" and the return from Kite (mfc-orders.js). After
      mfc-insight.js, because the step card sits under its view switch. SIMPLE / MATCH / KITE_RETURN in that file. -->
-<script defer src="assets/mfc-orders.js?v=3"></script>
+<script defer src="assets/mfc-orders.js?v=4"></script>
 <script defer src="assets/mfc-gloss.js?v=3"></script>
 <!-- v1.2.2 — SIMPLE2: the rebalance and the holdings (mfc-simple.js). After mfc-orders.js. -->
 <script defer src="assets/mfc-plan.js?v=4"></script>
-<script defer src="assets/mfc-simple.js?v=11"></script>
+<script defer src="assets/mfc-simple.js?v=12"></script>
 <!-- v1.2.0 — the member's home: the month, since you started, the goal, the letter, the record (mfc-ret.js). After mfc-simple.js. -->
-<script defer src="assets/mfc-ret.js?v=4"></script>
+<script defer src="assets/mfc-ret.js?v=5"></script>
 <!-- v1.2.0 — the Quant view's switch. The view itself (assets/mfc-quant.js and .css) loads on the first flip. -->
 <script id="mf-quant-switch">(function () {
   var F = window.MFC_QUANT || {}, D = document, W = window, KEY = 'mfc_view_v1', HINT = 'mfc_qhint';
@@ -8599,10 +8613,10 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
   function load() {
     if (loading) return loading;
     loading = new Promise(function (res) {
-      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=9'; D.head.appendChild(l);
+      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=10'; D.head.appendChild(l);
       // v1.3.0 — Quant view 2 (the dossier, monitor and risk model) rides with the view; the view works without it
-      var s2 = D.createElement('script'); s2.src = 'assets/mfc-quant2.js?v=10'; D.body.appendChild(s2);
-      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=13'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
+      var s2 = D.createElement('script'); s2.src = 'assets/mfc-quant2.js?v=11'; D.body.appendChild(s2);
+      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=14'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
     });
     return loading;
   }
@@ -8652,7 +8666,8 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
   (function wait() {
     if (!allowed()) { if (++tries < 160) setTimeout(wait, 250); return; }
     var s2 = D.getElementById('s2-root'), mr = D.querySelector('.dash-hero .meta-row');
-    if (!s2 || !s2.firstChild) { if (++tries < 160) setTimeout(wait, 250); return; }
+    // v1.3.7: and the list itself. The server can take several seconds; the view opened on an empty book and stayed blank
+    if (!s2 || !s2.firstChild || !W.mfcSimple || !W.mfcSimple.stocks().length) { if (++tries < 600) setTimeout(wait, tries < 160 ? 250 : 1000); return; }
     if (D.querySelector('.q-pill')) return;
     if (member() && mr) mr.appendChild(pill());
     else if (demo()) {
@@ -8685,9 +8700,9 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
      .vfy-card on the dashboard from 16px to 18px of phone padding. -->
 <link rel="stylesheet" href="assets/mfc-chrome.css?v=10">
 <link rel="stylesheet" href="assets/mfc-insight.css?v=10">
-<link rel="stylesheet" href="assets/mfc-orders.css?v=2">
-<link rel="stylesheet" href="assets/mfc-simple.css?v=6">
-<link rel="stylesheet" href="assets/mfc-ret.css?v=2">
+<link rel="stylesheet" href="assets/mfc-orders.css?v=3">
+<link rel="stylesheet" href="assets/mfc-simple.css?v=7">
+<link rel="stylesheet" href="assets/mfc-ret.css?v=3">
 <link rel="stylesheet" href="assets/mfc-plan.css?v=1">
 
 <!-- ============================================================================
@@ -10687,6 +10702,10 @@ html[data-theme="dark"] .atx-calc > summary{ color:#9dbcff; }
 .atx-f:focus-within{ border-color:var(--accent,#1a50d8); box-shadow:0 0 0 4px rgba(37,99,235,.12); }
 .atx-sel{ min-height:44px; padding:0 10px; border-radius:10px; font-family:inherit; font-size:16px; font-weight:600;
   color:var(--white,#0c1831); background:var(--ink,#f0f5ff); border:1px solid var(--field-edge, rgba(15,23,42,.42)); }
+/* v1.3.7 — drawn by the page: Safari ignores min-height on its own menu control */
+.atx-sel, .cs-sel, .cc-slab select{ -webkit-appearance:none; appearance:none; cursor:pointer; background-repeat:no-repeat !important; background-position:right 11px center !important; padding-right:32px !important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important; }
+html[data-theme="dark"] .atx-sel, html[data-theme="dark"] .cs-sel, html[data-theme="dark"] .cc-slab select{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a9c9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E") !important; }
 .atx-sel:focus{ border-color:var(--accent,#1a50d8); box-shadow:0 0 0 4px rgba(37,99,235,.12); outline:none; }
 .atx-out{ margin:0 0 10px; padding:12px 14px; border-radius:12px; font-size:14px; line-height:1.6;
   color:var(--text2,#1e3a5f); background:rgba(37,99,235,.06); border:0.5px solid rgba(37,99,235,.20); }
@@ -11667,6 +11686,8 @@ var FOOT_FOLD = true;
 /* V44.5: a first month. The job comes first, the words are plain, and the tools wait. Screen only; every other member is untouched. */
 .split-notice{margin:0 0 14px;padding:10px 14px;border:1px solid var(--border2);border-radius:12px;background:var(--ink2);color:var(--text2);font-size:14px;line-height:1.55}
 .split-notice b{color:var(--white);font-weight:700}
+.split-notice p{margin:0}
+.split-notice p + p{margin-top:6px}
 .su-q{flex-basis:100%;margin-top:4px;font-size:13px;font-weight:700;color:var(--text2)}
 .trk-when i.trk-to{display:block;margin:1px 0 0;font-weight:600;color:var(--text3);line-height:1.25}
 html[data-theme="dark"] .trk-when i.trk-to{color:var(--text3)}

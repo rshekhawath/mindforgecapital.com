@@ -15,7 +15,7 @@
       var h = (all[b] && all[b].h) || {}; Object.keys(h).forEach(function (t) { if (Number(h[t] && h[t].q) > 0 && /^[A-Z0-9&\-]{1,20}$/.test(t)) out[t] = 1; }); });
     return Object.keys(out).sort();
   }
-  function f(v, d) { return v == null || isNaN(v) ? '—' : Number(v).toFixed(d == null ? 1 : d); }
+  function f(v, d) { d = d == null ? 1 : d; return v == null || isNaN(v) ? '—' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/^-/, '−'); }
   function ready(fn) { if (D.readyState !== 'loading') fn(); else D.addEventListener('DOMContentLoaded', fn); }
   ready(function () {
     var mp = new URLSearchParams(location.search).get('mine') || '', only = BOOK[mp] ? mp : '';
@@ -32,7 +32,7 @@
     }
     box.innerHTML = '<h2 id="mine-h">Your companies <small>' + T.length + ', from the holdings on this device</small></h2><p class="mfc-mine-n">Loading…</p>';
     try { if (W.mfcTrack) W.mfcTrack('mine_view', here); } catch (e) {}
-    Promise.all(T.map(function (t) { return fetch('/screener/co/' + encodeURIComponent(t) + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }))
+    Promise.all(T.map(function (t) { return fetch('/screener/co/' + String(t).replace(/[^A-Za-z0-9._-]/g, '_') + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }))
       .then(function (rows) {
         var R = T.map(function (t, i) { return { t: t, c: rows[i] || {} }; }).sort(function (a, z) { return (Number(z.c._overall) || -1) - (Number(a.c._overall) || -1); });
         var link = here === 'screener' ? '/screener/company.html?symbol=' : '/scores/company.html?symbol=';
@@ -40,7 +40,7 @@
           '<div class="mfc-mine-w"><table class="mfc-mine-t"><thead><tr><th scope="col">Company</th><th scope="col">Industry</th><th scope="col" class="n">Integrity Score</th><th scope="col" class="n">Quality</th><th scope="col" class="n">Value</th><th scope="col" class="n">Growth</th><th scope="col" class="n">P/E</th><th scope="col" class="n">ROE</th></tr></thead><tbody>' +
           R.map(function (r) {
             var c = r.c;
-            return '<tr><th scope="row"><a href="' + link + encodeURIComponent(r.t) + '">' + esc(c.name || r.t) + '</a><small>' + esc(r.t) + '</small></th><td>' + esc(c.industry || '—') + '</td>' +
+            return '<tr><th scope="row"><a href="' + link + encodeURIComponent(r.t) + '">' + esc(String(c.name || r.t).replace(/\s+(Limited|Ltd\.?)$/i, '')) + '</a><small>' + esc(r.t) + (c.industry ? '<span class="mfc-mine-i">' + esc(c.industry) + '</span>' : '') + '</small></th><td>' + esc(c.industry || '—') + '</td>' +
               '<td class="n"><b>' + f(c._overall, 0) + '</b></td><td class="n">' + f(c._q, 0) + '</td><td class="n">' + f(c._v, 0) + '</td><td class="n">' + f(c._g, 0) + '</td>' +
               '<td class="n">' + f(c.pe_ratio) + '</td><td class="n">' + (c.roe == null ? '—' : f(c.roe) + '%') + '</td></tr>';
           }).join('') + '</tbody></table></div><p class="mfc-mine-n">Scores are out of 100. <a href="' + location.pathname + '">Show all companies</a></p>';

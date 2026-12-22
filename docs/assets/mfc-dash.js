@@ -8106,20 +8106,25 @@ function renderSplitNotice(stocks){
   var rows = (stocks || []).filter(function(s){ return s && s.split; });
   var el = document.getElementById('split-notice');
   if (!rows.length){ if (el) el.parentNode.removeChild(el); return; }
-  var host = document.querySelector('.table-section');
+  // v1.3.7: it sat below everything else on the page, so a member met 20 shares of what had been 1 before the
+  // reason for it. Now it is the first thing under the greeting, and says the shared part once.
+  var host = document.getElementById('s2-root') || document.querySelector('.table-section');
   if (!host) return;
   if (!el){
-    el = document.createElement('p');
+    el = document.createElement('div');
     el.id = 'split-notice'; el.className = 'split-notice';
-    host.parentNode.insertBefore(el, host);
   }
+  if (el.nextElementSibling !== host) host.parentNode.insertBefore(el, host);
+  var fresh = false;
   el.innerHTML = rows.map(function(s){
-    var sp = s.split;
-    var when = mfDate(new Date(sp.ex + 'T12:00:00+05:30'), { day:'numeric', month:'short', timeZone:'Asia/Kolkata' });
-    return '<b>' + escapeHtml(s.ticker) + ' ' + escapeHtml(String(sp.label || 'split or bonus').toLowerCase()) + ' on ' + when + '</b>, so its ' +
-      fmtPrice(sp.was) + ' price is now ' + fmtPrice(s.recommended_price) + '. If you bought before that, your broker shows ' +
-      sp.f + ' shares for every 1 you bought, at a lower price. You don’t need to do anything.';
-  }).join(' ');
+    var sp = s.split, ex = new Date(sp.ex + 'T12:00:00+05:30');
+    if (Date.now() - ex.getTime() < 8 * 864e5) fresh = true;
+    return '<p><b>' + escapeHtml(s.company_name || s.ticker) + ': ' + escapeHtml(String(sp.label || 'split or bonus').toLowerCase()) + ' on ' +
+      mfDate(ex, { day:'numeric', month:'short', timeZone:'Asia/Kolkata' }) + '.</b> Each share became ' + sp.f +
+      ', so the list’s ' + fmtPrice(sp.was) + ' price is now ' + fmtPrice(s.recommended_price) + '.</p>';
+  }).join('') + '<p>This doesn’t change what your holding is worth. Shares you held before then are already adjusted here' +
+    (fresh ? '; your broker can take a few days to show the new ones, and until then its app can show a loss that isn’t real' : '') +
+    '. Nothing for you to do.</p>';
 }
 
 function _loadBookHist(){

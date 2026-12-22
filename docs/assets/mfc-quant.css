@@ -80,6 +80,11 @@ html[data-theme="dark"] .q-tipbox{ background:#e2e8f0; color:#0c1831; }
 .q-tiles > .q-tile:nth-child(4n) .q-tk .q-tipbox, .q-tiles > .q-tile:nth-child(4n+3) .q-tk .q-tipbox{ left:auto; right:0; }
 @media (max-width:760px){ .q-tiles > .q-tile:nth-child(odd) .q-tk .q-tipbox{ left:0; right:auto; } .q-tiles > .q-tile:nth-child(even) .q-tk .q-tipbox{ left:auto; right:0; } }
 .q-tile{ position:relative; }
+/* v1.3.7 — in a table heading the explanation lies over the rows below: it inherited the heading's one-line
+   rule and ran out of its box. A phone hides those headings, so their "?" goes with them (the section's own covers it). */
+.q-t thead th:has(> .q-i){ position:relative; }
+.q-t thead .q-tipbox{ position:absolute; z-index:5; right:0; top:calc(100% + 4px); margin:0; width:max-content; max-width:46ch; white-space:normal; text-align:left; }
+@media (max-width:600px){ .q-stack thead .q-i{ display:none; } }
 /* tables */
 .q-tw{ overflow-x:auto; -webkit-overflow-scrolling:touch; min-width:0; }
 .q-t{ width:100%; min-width:0; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
@@ -100,7 +105,7 @@ html[data-theme="dark"] .q-tipbox{ background:#e2e8f0; color:#0c1831; }
 /* bars */
 .q-bars, .q-tilts{ list-style:none; margin:0; padding:0; }
 .q-bars li, .q-tilts li{ display:grid; grid-template-columns:minmax(0,11rem) minmax(0,1fr) 5.5rem; align-items:center; gap:10px; padding:4px 0; font-size:13.5px; }
-.q-bl{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text2,#1e3a5f); }
+.q-bl{ line-height:1.3; overflow-wrap:break-word; color:var(--text2,#1e3a5f); }   /* v1.3.7: a long name takes a second line; it was cut short ("Nifty Midcap 150…") */
 .q-bv{ text-align:right; font-variant-numeric:tabular-nums; font-weight:650; color:var(--text,#0c1831); }
 .q-bv small{ display:block; font-weight:500; font-size:11.5px; color:var(--text3,#475569); }
 .q-bar{ position:relative; display:block; height:10px; border-radius:999px; background:rgba(37,99,235,.08); overflow:hidden; }
@@ -119,9 +124,11 @@ html[data-theme="dark"] .q-tipbox{ background:#e2e8f0; color:#0c1831; }
 .q-line{ fill:none; stroke:var(--accent,#1a50d8); stroke-width:1.6; vector-effect:non-scaling-stroke; }
 .q-line.q-neg{ stroke:#b42318; }
 .q-area{ fill:rgba(180,35,24,.1); }
+.q-area.q-aup{ fill:rgba(37,99,235,.12); }   /* v1.3.7: a return's own area; red is kept for falls */
 .q-a50{ stroke:#b45309; stroke-dasharray:4 3; } .q-a100{ stroke:#7c3aed; stroke-dasharray:2 3; }
 html[data-theme="dark"] .q-line{ stroke:#6d9bff; }
 .q-key{ display:inline-block; width:14px; height:3px; margin:0 4px 2px 8px; vertical-align:middle; }
+.q-keys > .q-key:first-child{ margin-left:0; }
 .q-k1{ background:var(--accent,#1a50d8); } .q-k2{ background:#b45309; } .q-k3{ background:#7c3aed; }
 .q-scatter{ display:block; width:100%; height:auto; max-width:640px; }
 #q-fund .q-scatter{ max-width:540px; }
@@ -131,7 +138,7 @@ html[data-theme="dark"] .q-line{ stroke:#6d9bff; }
 .q-heat canvas{ display:block; }
 .q-heatg{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(150px,calc(50% - 3px)),1fr)); gap:6px; }   /* two to a line on the narrowest phones too */
 .q-hc{ padding:8px 10px; border-radius:8px; font-size:12.5px; color:var(--text,#0c1831); min-width:0; }
-.q-hc span{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.q-hc span{ display:block; line-height:1.3; overflow-wrap:break-word; }   /* v1.3.7: whole names here too */
 .q-hc b{ display:block; font-size:15px; font-variant-numeric:tabular-nums; }
 .q-hc small{ color:var(--text2,#1e3a5f); }
 .q-hist{ display:flex; align-items:flex-end; gap:3px; height:120px; padding:6px 0 0; border-bottom:1px solid var(--border2,rgba(37,99,235,.2)); }
@@ -147,8 +154,8 @@ html[data-theme="dark"] .q-line{ stroke:#6d9bff; }
 .q-chips{ display:flex; flex-wrap:wrap; gap:6px; flex:1 1 100%; }
 .q-search input{ min-height:40px; padding:0 12px; border-radius:10px; border:1px solid var(--border3,#8aa0c8); background:var(--ink,#fff); color:var(--text,#0c1831); font:inherit; font-size:16px; width:14rem; max-width:100%; }
 .q-csv{ min-height:40px; }
-.q-sheet .q-name{ position:sticky; left:0; z-index:1; background:var(--ink2,#fff); min-width:11rem; max-width:15rem; }
-.q-sheet thead button{ border:0; background:none; padding:0; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; }
+.q-sheet .q-name{ position:sticky; left:0; z-index:1; background-color:var(--ink2,#fff); min-width:11rem; max-width:15rem; }
+.q-sheet thead button{ border:0; background:none; padding:0; text-align:inherit; font:inherit; color:inherit; letter-spacing:inherit; text-transform:inherit; cursor:pointer; }
 .q-nm{ display:block; border:0; background:none; padding:0; text-align:left; font:inherit; font-weight:650; color:var(--accent,#1a50d8); text-decoration:underline; text-decoration-thickness:1px; text-decoration-color:rgba(26,80,216,.38); text-underline-offset:3px; cursor:pointer; min-height:28px; }
 .q-nm:hover, .q-nm:focus-visible{ text-decoration-color:currentColor; }
 html[data-theme="dark"] .q-nm{ text-decoration-color:rgba(157,188,255,.45); }
@@ -246,12 +253,13 @@ html.q2-open{ overflow:hidden; }
 .q2-nav{ display:flex; gap:6px; flex:0 0 auto; }
 .q2-nav button{ min-width:40px; min-height:40px; border-radius:10px; border:1px solid var(--border3,#8aa0c8); background:var(--ink2,#fff); color:var(--text2,#1e3a5f); font:inherit; font-size:15px; cursor:pointer; }
 .q2-nav button:focus-visible, .q2-tabs button:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; }
-.q2-tabs{ position:sticky; top:var(--q2-dh,0); z-index:1; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:4px 0 10px; background:var(--ink,#f5f8ff); border-bottom:0.5px solid var(--border,rgba(37,99,235,.14)); margin-bottom:14px; }
+.q2-tabs{ position:sticky; top:var(--q2-dh,0); z-index:1; display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; padding:4px 4px 10px; background:var(--ink,#f5f8ff); border-bottom:0.5px solid var(--border,rgba(37,99,235,.14)); margin:0 -4px 14px; }   /* 4px each side: the first tab's focus ring was cut off */
 .q2-tabs::-webkit-scrollbar{ display:none; }
 .q2-tabs button{ flex:0 0 auto; min-height:36px; padding:0 12px; border-radius:999px; border:1px solid var(--border3,#8aa0c8); background:var(--ink2,#fff); font:inherit; font-size:13.5px; font-weight:650; color:var(--text2,#1e3a5f); cursor:pointer; white-space:nowrap; }
 .q2-tabs button[aria-selected="true"]{ background:var(--accent,#1a50d8); border-color:var(--accent,#1a50d8); color:#fff; }
 @media (pointer:coarse){ .q2-tabs button, .q2-nav button{ min-height:44px; min-width:44px; } }
 .q2-pane .q-tearbox{ padding:0; border:0; background:none; }
+.q2-pane .q-t .q-bar{ width:33px; }   /* the largest companies' lakh-crore figures pushed the four-year table past the sheet */
 @media (max-width:640px){ .q2-panel{ padding:0 14px 40px; } .q2-dh h2{ font-size:19px; } }
 @media print{ .q2-dos{ display:none !important; } }
 .q2-nav .ret-x{ position:static; inset:auto; margin:0; transform:none; display:inline-grid; place-items:center; font-size:20px; line-height:1; }
@@ -376,6 +384,7 @@ html[data-theme="dark"] .q-fl-on .q-flc{ background:rgba(252,211,77,.14); color:
 html[data-theme="dark"] .q-flagl li.q-fl-on{ background:rgba(252,211,77,.05); border-color:rgba(252,211,77,.35); }
 /* Stress tests: a card per scenario, the portfolio's fall over the index's */
 .q-scns{ display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:12px; }
+@media (min-width:601px){ .q-scns:has(> :nth-child(4):last-child){ grid-template-columns:repeat(2,minmax(0,1fr)); } }   /* v1.3.7: MultiAsset has four, so two and two */
 .q-scn{ min-width:0; padding:14px 16px 12px; border-radius:14px; border:0.5px solid var(--border2,rgba(37,99,235,.2)); background:linear-gradient(180deg,rgba(37,99,235,.05),rgba(37,99,235,.012)); }
 .q-scn-bt{ border-style:dashed; }
 html[data-theme="dark"] .q-scn{ background:linear-gradient(180deg,rgba(131,170,255,.08),rgba(131,170,255,.025)); }
@@ -385,7 +394,7 @@ html[data-theme="dark"] .q-scn{ background:linear-gradient(180deg,rgba(131,170,2
 .q-scn-t small, .q-scn-v small{ display:block; margin-top:2px; font-size:12px; font-weight:500; color:var(--text3,#475569); }
 .q-scn-v{ flex:0 0 auto; text-align:right; font-size:18px; line-height:1.25; font-weight:750; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .q-pb{ display:grid; grid-template-columns:minmax(0,8.5rem) minmax(0,1fr) 4.4rem; align-items:center; gap:10px; padding:3px 0; font-size:13px; }
-.q-pbl{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text2,#1e3a5f); }
+.q-pbl{ line-height:1.3; overflow-wrap:break-word; color:var(--text2,#1e3a5f); }
 .q-pbt{ position:relative; display:block; height:10px; border-radius:999px; background:rgba(37,99,235,.07); overflow:hidden; }
 .q-pbf{ position:absolute; left:0; top:0; bottom:0; border-radius:999px; }
 .q-pbf-you{ background:#b42318; } .q-pbf-idx{ background:#94a3b8; }
@@ -427,6 +436,21 @@ html[data-theme="dark"] .q-tag{ background:rgba(252,211,77,.14); color:#fcd34d; 
 .q-sz0{ background:#0f3a9e; } .q-sz1{ background:#2f6fe0; } .q-szt > .q-sz2, .q-sz2{ background:#a9c1f5; color:#0c1831; }
 .q-legend{ display:flex; flex-wrap:wrap; gap:4px 18px; margin:8px 0 0; font-size:12.5px; color:var(--text3,#475569); }
 .q-legend b{ color:var(--text,#0c1831); }
+/* v1.3.7 — MultiAsset by asset class: one colour per class, wherever it is drawn (the hues of the dashboard's own asset split:
+   blue, violet, cyan, amber, grey), stepped so a colour-blind reader can tell neighbours apart; the table names each one too */
+.q-ac-in{ background:#1a50d8; } .q-ac-us{ background:#a78bfa; } .q-ac-bd{ background:#0c7f9e; } .q-ac-gd{ background:#cf8a00; } .q-ac-sv{ background:#7f8b9c; } .q-ac-cs{ background:#cbd5e1; }
+html[data-theme="dark"] .q-ac-in{ background:#3566e8; } html[data-theme="dark"] .q-ac-bd{ background:#0f97a8; } html[data-theme="dark"] .q-ac-sv{ background:#8a96a8; }
+.q-mixt{ gap:2px; background:none; }
+.q-szt > .q-ac-us, .q-szt > .q-ac-gd, .q-szt > .q-ac-sv, .q-szt > .q-ac-cs, html[data-theme="dark"] .q-szt > .q-ac-bd{ color:#0c1831; }
+.q-acn{ display:inline-flex; align-items:center; gap:8px; }
+.q-acn i{ flex:none; width:10px; height:10px; border-radius:3px; }
+.q-mixtb th[scope="row"] small{ display:block; margin:2px 0 0 18px; font-size:12px; font-weight:500; line-height:1.4; color:var(--text3,#475569); white-space:normal; }
+.q-mixtb th[scope="row"] small.q-nar{ display:none; }   /* the phone's line; the rule above would show it on every screen */
+@media (max-width:600px){ .q-mixtb th[scope="row"] small.q-nar{ display:block; } }
+/* an upright iPad: a wide table's headings take two or three lines before its last columns go out of sight */
+@media (min-width:601px) and (max-width:1100px){ #q-root .q-t thead th, #q-root .q-t thead th button{ white-space:normal; vertical-align:bottom; line-height:1.3; } .q-mixtb th[scope="row"]{ min-width:10.6rem; } }
+@media (min-width:601px) and (max-width:800px){ #q-root .q-t th, #q-root .q-t td{ padding-left:6px; padding-right:6px; } .q-mixtb th[scope="row"]{ min-width:9rem; } }
+.q-mixtb tfoot th, .q-mixtb tfoot td{ border-top:1px solid var(--border2,rgba(37,99,235,.2)); font-weight:650; }
 .q-legend i{ display:inline-block; width:10px; height:10px; margin-right:6px; border-radius:3px; vertical-align:-1px; }
 /* Tax: the term as a pill */
 .q-term{ display:inline-block; padding:1px 8px; border-radius:999px; font-size:12px; font-weight:650; white-space:nowrap; }
@@ -483,6 +507,7 @@ html[data-theme="dark"] .q2-more{ color:#9dbcff; }
   .q-nostack th:last-child, .q-nostack td:last-child{ padding-right:0; }
   #q-root .q-nostack thead th{ white-space:normal; vertical-align:bottom; letter-spacing:.03em; font-size:11px; }
   .q-nostack thead .q-nar{ display:inline; margin:0; font:inherit; color:inherit; }
+  .q-note .q-nar{ display:inline; margin:0; font:inherit; color:inherit; }
   .q-nostack td .q-nar{ display:inline; margin:0; font:inherit; color:inherit; white-space:nowrap; }   /* "<0.01%" in a figure's own type */
   .q-fundt th[scope="row"] small{ display:block; margin:1px 0 0; }
   .q-fundt tr.q-grp th{ padding-left:0; }

@@ -292,6 +292,11 @@ FUND = (('pe', 'pe_ratio', 'h'), ('pef', 'pe_forward', 'h'), ('pb', 'pb_ratio', 
         ('peg', 'peg_ratio', 'q'), ('roce', 'roce', 'q'), ('nm', 'net_margin', 'q'), ('de', 'debt_to_equity', 'q'),
         ('ic', 'interest_coverage', 'q'), ('rg', 'revenue_growth', 'q'), ('egm', 'earnings_growth', 'q'))
 MULTIPLES = ('pe', 'pef', 'pb', 'eveb', 'peg')
+# v1.3.7: a lender's deposits and loans run through its cash flow and its debt, so these five say nothing about one and
+# bent the averages (the Smallcap 250's free-cash-flow yield read -2.4% with lenders in it, 0.7% without). Financial
+# companies are left out of them here, in the market's medians and in the Quant view (NOFIN in mfc-quant.js).
+NOFIN = ('eveb', 'fcf', 'roce', 'de', 'ic')
+FIN = 'Financial Services'
 
 
 def _fnum(v):
@@ -319,7 +324,8 @@ def fund_stats(pairs):
     pairs = [(r, w / tw) for r, w in pairs]
     out = {'n': len(pairs)}
     for k, f, how in FUND:
-        have = [(v, w) for v, w in ((_fnum(r.get(f)), w) for r, w in pairs) if v is not None]
+        have = [(v, w) for v, w in ((_fnum(r.get(f)), w) for r, w in pairs
+                                    if not (k in NOFIN and r.get('sector') == FIN)) if v is not None]
         ws = sum(w for _, w in have)
         if how == 'q':
             out[k] = r2(_wq(have, 0.5), 2)
@@ -349,7 +355,8 @@ def market_medians(snap):
     """The median listed company on each measure (valuation multiples over positive values only)."""
     out = {'n': len(snap)}
     for k, f, _ in FUND + (('roe', 'roe', 'q'),):
-        v = [x for x in (_fnum(r.get(f)) for r in snap.values()) if x is not None and (x > 0 or k not in MULTIPLES)]
+        v = [x for x in (_fnum(r.get(f)) for r in snap.values() if not (k in NOFIN and r.get('sector') == FIN))
+             if x is not None and (x > 0 or k not in MULTIPLES)]
         v.sort()
         out[k] = r2((v[len(v) // 2] + v[(len(v) - 1) // 2]) / 2, 2) if len(v) >= 50 else None
     out['eg'] = out.get('egm')

@@ -168,8 +168,23 @@ def full_day(d):
     return None
 
 
+def rebase(L, splits):
+    """v1.3.7: NSE's file prints the previous close as it traded, so on an ex-date a 1:1 bonus read as a share that
+    "opened 50% away from the previous close", and the same jump went into its spread and illiquidity estimates. Every
+    price before an ex-date is put on the footing after it, with the factors quant_data.py found. (NSE restates that
+    previous close itself for a consolidation: then the ex-date's own row is right as it stands.)"""
+    for ex, f in splits or []:
+        was = [r[5] for r in L if r[0] < ex and r[5]][-1:]
+        L = [r if r[0] > ex or (r[0] == ex and was and r[1] and abs(r[1] / was[0] - 1) > 0.25) else
+             (r[0], r[1] / f if r[1] else r[1]) + (tuple(v / f if v else v for v in r[2:6]) if r[0] < ex else r[2:6]) + r[6:]
+             for r in L]
+    return L
+
+
 def trading(sessions, closes):
-    days = sessions[-N_FULL:]
+    # v1.3.7: weekdays only. The weekend sessions quant_data.py now counts are mostly one hour long (Diwali), and an
+    # hour says nothing about a normal day's delivery, spread or turnover
+    days = [d for d in sessions if date.fromisoformat(d).weekday() < 5][-N_FULL:]
     rows = {}                                   # sym -> list of (date, prev, open, high, low, close, deliv%, turnover lacs)
     got = 0
     for d in days:
@@ -188,10 +203,10 @@ def trading(sessions, closes):
     log(f'  delivery + OHLC: {got} of {len(days)} sessions')
     out = {}
     for sym, L in rows.items():
-        L.sort()
+        L = rebase(sorted(L), (closes.get(sym) or {}).get('x'))
         dl = [x[6] for x in L[-20:] if x[6] is not None]
-        gaps = [(abs(x[2] / x[1] - 1), x[0]) for x in L if x[1] and x[2]]
-        g = max(gaps) if gaps else (None, None)
+        gaps = [(x[2] / x[1] - 1, x[0]) for x in L if x[1] and x[2]]
+        g = max(gaps, key=lambda y: abs(y[0])) if gaps else (None, None)      # signed: below or above, the page says which
         cs = []
         for a, b in zip(L, L[1:]):
             if not (a[3] and a[4] and b[3] and b[4]) or a[4] <= 0 or b[4] <= 0:
@@ -342,6 +357,21 @@ def relatives(closes, syms):
 
 
 # ── events ────────────────────────────────────────────────────────────────────────────────────────────────────────
+def ca_text(t):
+    """NSE's own words for a corporate action, in plain ones: 'Bonus 3:1', 'Face Value Split (Sub-Division) - From
+    Rs 10/- Per Share To Rs 2/- Per Share'."""
+    t = re.sub(r'\s+', ' ', t or '').strip()
+    m = re.search(r'split.*?from r[se]\.? ?([\d.]+).*?to r[se]\.? ?([\d.]+)', t, re.I)
+    if m and float(m.group(2)) > 0:
+        n = float(m.group(1)) / float(m.group(2))
+        if n > 1 and abs(n - round(n)) < 1e-6:
+            return f'split, each share becomes {round(n)}'
+    m = re.fullmatch(r'bonus (?:issue )?(\d+) ?: ?(\d+)', t, re.I)
+    if m:
+        return f'bonus, {m.group(1)} new share{"" if m.group(1) == "1" else "s"} for every {m.group(2)} held'
+    return t[:70]
+
+
 def events(prev):
     today = date.today()
     up, res, deals, ok = {}, {}, {}, {'board': False, 'ca': False, 'deals': False}
@@ -373,7 +403,7 @@ def events(prev):
         for r in j:
             s, d = (r.get('symbol') or '').strip(), iso(r.get('exDate'))
             if s and d and (r.get('series') or 'EQ') in ('EQ', 'BE', 'BZ', 'SM', 'ST'):
-                up.setdefault(s, []).append([d, 'ex', 'Ex-date: ' + re.sub(r'\s+', ' ', r.get('subject') or '')[:70]])
+                up.setdefault(s, []).append([d, 'ex', 'Ex-date: ' + ca_text(r.get('subject'))])
     for kind, opt in (('bulk', 'bulk_deals'), ('block', 'block_deals')):
         for k in range(13):
             a, b = today - timedelta(days=7 * (k + 1)), today - timedelta(days=7 * k)

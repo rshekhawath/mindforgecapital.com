@@ -569,12 +569,12 @@
     nm = String(nm).replace(/\s+/g, ' ').trim().replace(/[\s,]+(?:Ltd\.?|Limited)$/i, '');
     return nm && /[a-z]/.test(nm) && nm.toUpperCase() !== t.toUpperCase() ? nm : '';
   }
-  function shares(n) { return n + ' share' + (n === 1 ? '' : 's'); }
+  function shares(n) { return Number(n).toLocaleString('en-IN') + ' share' + (n === 1 ? '' : 's'); }
   function chip(o, placed) {
     var lp = limitOn() ? limitOf(o) : 0, nm = coName(o);
     if (nm) return '<li class="sx-o sx-o-nm' + (placed ? ' is-done' : '') + '"><b title="' + esc(nm) + '">' + esc(nm) + '</b> <span>' +
       (o.qty > 0 ? shares(o.qty) : '?') + (lp ? ' @ ' + esc(px(lp)) : '') + '</span> <small class="sx-tk">' + esc(o.ticker) + '</small></li>';
-    return '<li class="sx-o' + (placed ? ' is-done' : '') + '"><b>' + esc(o.ticker) + '</b> <span>' + (o.qty > 0 ? o.qty : '?') +
+    return '<li class="sx-o' + (placed ? ' is-done' : '') + '"><b>' + esc(o.ticker) + '</b> <span>' + (o.qty > 0 ? Number(o.qty).toLocaleString('en-IN') : '?') +
       (lp ? ' @ ' + esc(px(lp)) : '') + '</span></li>';
   }
   /* A broker without a basket (Groww, Upstox, a bank's broker, any other): each order is a line with its exact
@@ -585,7 +585,7 @@
     var ctl = fn('_osRowControl') ? W._osRowControl(o, line) : '';
     var nm = coName(o);
     return '<li class="sx-r' + (placed ? ' is-done' : '') + '"><span class="sx-r-t"><b' + (nm ? ' title="' + esc(nm) + '">' + esc(nm) : '>' + esc(o.ticker)) + '</b> <span>' +
-      (o.qty > 0 ? o.qty + ' share' + (o.qty === 1 ? '' : 's') : 'the shares you hold') + (lp ? ' &middot; limit ' + esc(px(lp)) : '') + '</span>' +
+      (o.qty > 0 ? shares(o.qty) : 'the shares you hold') + (lp ? ' &middot; limit ' + esc(px(lp)) : '') + '</span>' +
       (nm ? ' <small class="sx-tk">' + esc(o.ticker) + '</small>' : '') + '</span>' + ctl +
       '<label class="sx-tick"><input type="checkbox" data-okey="' + esc(k) + '"' + (placed ? ' checked' : '') +
       ' onchange="toggleSheetOrder(this)" aria-label="' + esc((o.side === 'SELL' ? 'Sold: ' : 'Placed: ') + line) + '"><span>' +

@@ -1020,7 +1020,12 @@
 // mfc-account.js 2, mfc-perf.js 2).
 // v1.3.6 (mfc-v201): the sign-up page is three plain steps (portfolio, months, your details); no free month on SmallMicro or
 // LargeMidcap and no invite reward; MultiAsset stays free. index.html and login.html are precached.
-const CACHE = 'mfc-v201';
+// v1.3.7 (mfc-v202): the Quant report prints from an iPhone or iPad with no blank page after each page; MultiAsset's Quant view
+// has its asset mix, risk by class, market and tax cards, and a page of its own in the PDF; a bonus or split inside a list
+// is restated instead of reading as a loss; risk figures count NSE's Sunday sessions; phone tables, pickers and symbols
+// tidied (mfc-quant.js 14, mfc-quant2.js 11, mfc-quant.css 10, mfc-quant-report.js 4, mfc-simple.js 12, mfc-simple.css 7,
+// mfc-ret.js 5, mfc-ret.css 3, mfc-orders.js 4, mfc-orders.css 3, mfc-mine.js 2, mfc-ambient.css 143, mfc-dash.js 010177ce).
+const CACHE = 'mfc-v202';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

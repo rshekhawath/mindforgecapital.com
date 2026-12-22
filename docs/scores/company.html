@@ -1104,7 +1104,7 @@ html[data-theme="dark"] .pe-line{stroke:var(--accent3);}
   var S = { sym:null, snap:null, range:"1d", series:null, cache:{}, raf:0 };
 
   function el(id){ return document.getElementById(id); }
-  function rupee(v){ return "₹"+Number(v).toLocaleString("en-IN",{maximumFractionDigits:2}); }
+  function rupee(v){ return "₹"+Number(v).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}); }
   function yfmt(v){ return Number(v).toLocaleString("en-IN",{maximumFractionDigits:(Math.abs(v)<100?2:0)}); }
   function dfmt(ts,range){
     var d=new Date(ts*1000),o;
@@ -1281,8 +1281,9 @@ function mfcShortName(n){return String(n||"").replace(/\s+(Limited|Ltd\.?|Corpor
 function mfcTitle(name,sym){const s=mfcShortName(name);
   return (s&&s.toUpperCase()!==sym?`${s} (${sym})`:sym)+" Integrity Score & Fundamentals — MindForge Capital";}
 
-const fmtI=(v,p="")=>v==null?"—":`${p}${Number(v).toLocaleString("en-IN",{maximumFractionDigits:2})}`;
-const fmtN=(v,d=2)=>v==null?"—":Number(v).toFixed(d);
+const fmtI=(v,p="")=>v==null?"—":`${Number(v)<0?"−":""}${p}${Math.abs(Number(v)).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2})}`;   // v1.3.7 — two decimals always, and the minus before the ₹
+const neg=t=>String(t).replace(/^-/,"−");   // v1.3.7 — a true minus, as in the tables below
+const fmtN=(v,d=2)=>v==null?"—":neg(Number(v).toFixed(d));
 // Sign sits OUTSIDE the currency ("−₹1.40L Cr", not "₹-1.40L Cr"), and a value
 // that rounds to zero never prints as "−₹0 Cr".
 const fmtCr=v=>{if(!v&&v!==0)return"—";const c=v/1e7,a=Math.abs(c);let s=c<0?"−":"";if(a>=1e5)return`${s}₹${(a/1e5).toFixed(2)}L Cr`;if(a>=1000)return`${s}₹${(a/1000).toFixed(2)}K Cr`;if(a.toFixed(0)==="0")s="";return`${s}₹${a.toFixed(0)} Cr`;};
@@ -1299,7 +1300,7 @@ const fmtCr=v=>{if(!v&&v!==0)return"—";const c=v/1e7,a=Math.abs(c);let s=c<0?"
    scheme-less value would silently resolve as a RELATIVE link. */
 const esc=v=>String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const safeUrl=v=>{const u=String(v==null?"":v).trim();return /^https?:\/\//i.test(u)?esc(u):"";};
-const fmtPct=v=>v==null?"—":`${v>=0?"+":""}${Number(v).toFixed(2)}%`;
+const fmtPct=v=>v==null?"—":`${v>=0?"+":""}${neg(Number(v).toFixed(2))}%`;
 const clsPct=v=>v>0?"kpi-pos":v<0?"kpi-neg":"";
 const tone=(v,kind)=>{if(v==null)return"";if(kind==="q")return v>=25?"v-strong":v>=15?"v-good":v>=0?"":"v-bad";if(kind==="pe")return v<0?"v-bad":v<=18?"v-good":v<=35?"":v<=60?"v-weak":"v-bad";if(kind==="div")return v>=4?"v-strong":v>=2?"v-good":"";return"";};
 function gradeCls(s){const g=MFCScores.grade(s).cls;return g==="v-strong"?"gp-strong":g==="v-good"?"gp-good":g==="v-weak"?"gp-weak":g==="v-bad"?"gp-bad":g==="na"?"gp-na":"gp-fair";}
@@ -1337,7 +1338,7 @@ function mfcSEO(D, sym){
   try{
     const name=D.name||sym, sector=D.sector||"", px=D.current_price;
     const canon="https://mindforgecapital.com/scores/company.html?symbol="+encodeURIComponent(sym);
-    const desc=`${name} (${sym})${sector?" · "+sector:""} — NSE stock${px?" at ₹"+Number(px).toLocaleString("en-IN"):""}. Integrity Score, valuation, profitability, growth and a full factor scorecard on MindForge Capital.`;
+    const desc=`${name} (${sym})${sector?" · "+sector:""} — NSE stock${px?" at "+fmtI(px,"₹"):""}. Integrity Score, valuation, profitability, growth and a full factor scorecard on MindForge Capital.`;
     const setMeta=(q,a,k,v)=>{let e=document.head.querySelector(q);if(!e){e=document.createElement("meta");e.setAttribute(a,k);document.head.appendChild(e);}e.setAttribute("content",v);};
     setMeta('meta[name="description"]',"name","description",desc);
     setMeta('meta[property="og:title"]',"property","og:title",mfcTitle(name,sym));
@@ -1452,12 +1453,12 @@ function renderHero(){
   document.getElementById("companyName").textContent=D.name||SYMBOL;
   document.getElementById("companySymbol").textContent=SYMBOL;
   const p=D.current_price;
-  document.getElementById("currentPrice").textContent=p?`₹${Number(p).toLocaleString("en-IN",{maximumFractionDigits:2})}`:"₹—";
+  document.getElementById("currentPrice").textContent=p?fmtI(p,"₹"):"₹—";
   const ch=D.day_change;
   if(ch!=null){const cls=ch>=0?"chg-pos":"chg-neg";document.getElementById("priceChange").innerHTML=`<span class="${cls}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(2)}% today</span>`;}
   // V40.2 — the averages read in the same line as the price, so they take the
   // price's own en-IN grouping ("₹1,281.86", not "₹1281.86")
-  const px2=v=>`₹${Number(v).toLocaleString("en-IN",{maximumFractionDigits:2})}`;
+  const px2=v=>fmtI(v,"₹");
   document.getElementById("sma50").textContent=D.sma_50?px2(D.sma_50):"—";
   document.getElementById("sma200").textContent=D.sma_200?px2(D.sma_200):"—";
   document.getElementById("companyMeta").innerHTML=[
@@ -1849,7 +1850,7 @@ function factorRow(f){
 function formatRaw(f){
   if(f.raw==null)return"—";
   const d=f.d==null?1:f.d;
-  let s=Number(f.raw).toLocaleString("en-IN",{maximumFractionDigits:d,minimumFractionDigits:0});
+  let s=neg(Number(f.raw).toLocaleString("en-IN",{maximumFractionDigits:d,minimumFractionDigits:f.unit?d:0}));
   if(f.unit==="%")return s+"%";
   if(f.unit==="x")return s+"×";
   return s;
@@ -1903,16 +1904,16 @@ function renderPriceTrend(){
        SMA still paints nothing, which is the honest state. */
     const floor=halfPct>0?"min-width:2px;":"";
     const style=up?`left:50%;width:${halfPct}%;${floor}background:linear-gradient(90deg,rgba(5,150,105,.4),var(--green))`:`right:50%;width:${halfPct}%;${floor}background:linear-gradient(270deg,rgba(220,38,38,.35),var(--red))`;
-    return`<div class="trend-line"><div class="tl-label">${label}</div><div class="trend-track"><div class="trend-mid"></div><div class="trend-bar" style="${style}"></div></div><div class="trend-val ${up?'pos-val':'neg-val'}">${up?"+":""}${pct.toFixed(1)}%</div></div>`;
+    return`<div class="trend-line"><div class="tl-label">${label}</div><div class="trend-track"><div class="trend-mid"></div><div class="trend-bar" style="${style}"></div></div><div class="trend-val ${up?'pos-val':'neg-val'}">${up?"+":""}${neg(pct.toFixed(1))}%</div></div>`;
   }
   function trendBadge(label,above){if(above==null)return`<span class="tbadge flat">${label}: N/A</span>`;return`<span class="tbadge ${above?"up":"down"}">${above?"▲":"▼"} ${above?"Above":"Below"} ${label}</span>`;}
   const fromHigh=D["52w_from_high_pct"],fromLow=D["52w_from_low_pct"];
   el.innerHTML=`
-    <div class="pt-price"><div class="pt-now">${cur?"₹"+Number(cur).toLocaleString("en-IN",{maximumFractionDigits:2}):"₹—"}</div><div class="pt-chg ${chCls}">${chTxt}</div></div>
+    <div class="pt-price"><div class="pt-now">${cur?"₹"+Number(cur).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}):"₹—"}</div><div class="pt-chg ${chCls}">${chTxt}</div></div>
     <div class="trend-row">${bar("Price vs SMA 50",D.sma_50)}${bar("Price vs SMA 200",D.sma_200)}</div>
     <div class="trend-badges">
       ${trendBadge("50-DMA",D.above_sma50)}${trendBadge("200-DMA",D.above_sma200)}
-      ${fromHigh!=null?`<span class="tbadge ${fromHigh<=0?'down':'flat'}">${Number(fromHigh).toFixed(1)}% from 52W high</span>`:""}
+      ${fromHigh!=null?`<span class="tbadge ${fromHigh<=0?'down':'flat'}">${neg(Number(fromHigh).toFixed(1))}% from 52W high</span>`:""}
       ${fromLow!=null?`<span class="tbadge up">+${Number(fromLow).toFixed(1)}% from 52W low</span>`:""}
       ${D.beta!=null?`<span class="tbadge flat">β ${Number(D.beta).toFixed(2)}</span>`:""}
     </div>`;

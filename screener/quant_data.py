@@ -5,20 +5,26 @@ Writes
                                  says what is on a list:
       {"c": [adjusted official closes, aligned to quant-base.json's "sessions", null where it did not trade],
        "s": [its return in each stress window, null where it was not listed or no history was found],
+       "p": [ETFs only: what the fund tracks returned in each stress window, in rupees (ETF_TRACKS)],
+       "x": [[ex-date, new shares per old share]] for each split or bonus of the last few years, when there was one: the
+             page puts an older fill on the same footing as "c" with it, and tells a bonus from new shares sold (v1.3.7),
        "f": [characteristics, in the order of quant-base.json's "fcols"]}
   docs/screener/quant-base.json  the sessions, the benchmarks' TRI, the style and size series, each benchmark's
                                  constituents with weights, the reference statistics for style tilts, industry peers,
                                  the stress windows and the risk-free rate.
 
-ADJUSTED CLOSES WITHOUT A SECOND SOURCE. NSE's UDiFF bhavcopy carries PrvsClsgPric, and on an ex-date NSE sets it to the
-previous close ADJUSTED for the split, bonus or rights issue. So ClsPric / PrvsClsgPric - 1 is the session's return with
-the corporate action taken out, and chaining those returns back from the last close gives a split-adjusted series.
+ADJUSTED CLOSES. A day's return is its close over the last close before it, so on an ex-date it includes the split or
+bonus. NSE's list of corporate actions gives every ex-date with its terms (corporate_actions()), and chaining the returns
+back from the last close with those taken out gives the adjusted series. A name with no action keeps NSE's own closes.
 (Dividends are not added back: these are price returns, and the benchmarks below are TRI, so the comparison is
 slightly conservative for the portfolio.)
 
 THE STRESS WINDOWS (Q9) need history from 2008 onwards, which the bhavcopy archive here does not keep. `--stress`
-fetches each name's weekly adjusted closes from Yahoo once (about 15 minutes) into screener/data/quant-stress.json;
-the daily build only reads that file. A name with no history there is replayed from its beta, and the page says so.
+fetches each name's daily adjusted closes from Yahoo once (about 5 minutes) into screener/data/quant-crash.json; the
+daily build only reads that file. A name with no history there is replayed from its beta, and the page says so.
+v1.3.7: DAILY closes, on the window's own two dates. The first version (quant-stress.json) read weekly bars, and a bar
+dated Monday 23 March 2020 closes on Friday 27 March: every holding's fall ran a few days past the low its index was
+measured to, which flattered each book against its index (Nifty BeES -30% beside the Nifty 50's -37%).
 
 IP: nothing here is a model factor. The characteristics are textbook ones on public data, and where a model input
 uses a window, the statistic here uses a different standard one (checked against IP/).
@@ -65,6 +71,15 @@ WINDOWS = [
     {'k': 'rate', 'label': 'The 2022 rate shock',    'from': '2022-01-17', 'to': '2022-06-17'},
     {'k': 'small', 'label': 'The 2024–25 small-cap fall', 'from': '2024-09-24', 'to': '2025-02-28'},
 ]
+# v1.3.7: what each ETF tracks, for a stress window from before it was listed (MultiAsset's funds are young): an NSE
+# total-return index, or a US index or metal in dollars turned into rupees. 'flat': a bond or cash fund. No public daily
+# bond index reaches back that far here, so it is taken as unchanged, and the page says so.
+ETF_TRACKS = {
+    'NIFTYBEES': ('tri', 'NIFTY 50'), 'JUNIORBEES': ('tri', 'NIFTY NEXT 50'), 'MID150BEES': ('tri', 'NIFTY MIDCAP 150'),
+    'HDFCSML250': ('tri', 'NIFTY SMALLCAP 250'), 'MON100': ('usd', '^NDX'), 'MAFANG': ('usd', '^NDX'),
+    'GOLDBEES': ('usd', 'GC=F'), 'SILVERBEES': ('usd', 'SI=F'),
+    'GILT5YBEES': ('flat', ''), 'EBBETF0431': ('flat', ''), 'LIQUIDBEES': ('flat', ''),
+}
 FCOLS = ['size', 'ey', 'bp', 'roe', 'growth', 'mom12', 'vol120', 'liq', 'de', 'dy', 'beta']
 
 
@@ -129,12 +144,14 @@ def fetch_day(day):
 
 
 def load_sessions(n):
+    # v1.3.7: every day, weekends too. NSE traded on Sunday 1 February 2026 (the Budget) and Sunday 8 November 2026
+    # (Diwali), and counting weekdays alone dropped that day's move from every name: the next file's previous close is
+    # the Sunday's. Silver lost an 11.9% fall that way, and its year read -8.9% where NSE's own closes say -23.5%.
     got, day, checked = [], date.today(), 0
     while len(got) < n and checked < int(n * 1.6) + 20:
-        if day.weekday() < 5:
-            b = fetch_day(day)
-            if b:
-                got.append((day.isoformat(), b))
+        b = fetch_day(day)
+        if b:
+            got.append((day.isoformat(), b))
         checked += 1
         day -= timedelta(days=1)
     got.reverse()
@@ -163,9 +180,87 @@ def split_factor(prev, close):
     return best if bm <= tol else None
 
 
-def adjusted(sessions, sym):
-    """Adjusted closes for one symbol, aligned to the sessions, None where it did not trade; the splits found
-    [(session, factor)]; and the moves beyond ±35% no factor explains (DP5)."""
+# ── v1.3.7: the corporate actions themselves, from NSE's own list ────────────────────────────────────────────────
+# The factor used to be read from the price alone: any fall past 25% was taken for the nearest "nice" ratio. That hid a
+# real 36% fall (a regulator's paper, taken for a 1:2 bonus), gave nine splits the wrong ratio (1:10 read as 8, so a real
+# -20% day vanished) and left a 1:3 bonus in as a 25% crash. NSE publishes every ex-date with its terms, so a factor now
+# needs an action behind it, and a fall without one is a fall.
+def ca_parse(subject, face):
+    """One line of NSE's list: ('n', new shares per old one) for a split, bonus or consolidation; ('r', new, held, price)
+    for a rights issue; ('d',) for a demerger; None for the rest, and for bonus preference shares, warrants and the like."""
+    t = re.sub(r'\s+', ' ', subject or '').strip().lower()
+    if re.search(r'ncrps|ccps|preference|debenture|warrant', t):
+        return None
+    m = re.search(r'\bbonus (\d+) ?: ?(\d+)', t)
+    if m and int(m.group(2)):
+        return ('n', (int(m.group(1)) + int(m.group(2))) / int(m.group(2)))
+    m = re.search(r'(?:split|sub-division|consolidation).*?from r[se]\.? ?([\d.]+).*?to r[se]\.? ?([\d.]+)', t)
+    if m and float(m.group(2)) > 0:
+        return ('n', float(m.group(1)) / float(m.group(2)))
+    m = re.search(r'\brights (\d+) ?: ?(\d+) ?@ ?premium (?:r[se]\.? ?)?([\d.]+)', t)
+    if m and int(m.group(2)):
+        return ('r', int(m.group(1)), int(m.group(2)), float(m.group(3)) + (num(face) or 0))
+    return ('d',) if 'demerger' in t else None
+
+
+def corporate_actions(first, last, need):
+    """({symbol: [(ex-date, action)]}, sure): NSE's corporate actions between two dates, a month at a time, kept in
+    quant-ca.json. This month and the last are asked for again on every run. `sure` is False when a month from `need`
+    on, the first session here, never came."""
+    import requests
+    p = os.path.join(CACHE, 'quant-ca.json')
+    have = json.load(open(p)) if os.path.exists(p) else {}
+    s, a, sure = None, date.fromisoformat(first).replace(day=1), True
+    end = date.fromisoformat(last)
+    while a <= end:
+        b = (a + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+        k = f'{a:%Y-%m}'
+        if k not in have or (end - b).days < 32:
+            got = None
+            for attempt in range(3):
+                try:
+                    if s is None:
+                        s = requests.Session()
+                        s.headers.update(UA)
+                        s.get('https://www.nseindia.com/', timeout=20)
+                        time.sleep(1)
+                    r = s.get('https://www.nseindia.com/api/corporates-corporateActions?index=equities'
+                              f'&from_date={a:%d-%m-%Y}&to_date={min(b, end):%d-%m-%Y}', timeout=30)
+                    if r.status_code == 200 and isinstance(r.json(), list):
+                        got = [[x.get('symbol'), x.get('exDate'), x.get('subject'), x.get('faceVal')] for x in r.json()]
+                        break
+                except Exception:
+                    pass
+                s = None
+                time.sleep(2 * (attempt + 1))
+            if got is not None:
+                have[k] = [x for x in got if ca_parse(x[2], x[3])]
+                time.sleep(0.4)
+            elif k not in have:
+                sure = sure and k < need[:7]
+                log(f'  corporate actions {k}: no answer')
+        a = b + timedelta(days=1)
+    if not DRY:
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump(have, f, separators=(',', ':'))
+    out, seen = {}, set()
+    for rows in have.values():
+        for sym, ex, subject, face in rows:
+            try:
+                d = datetime.strptime(ex, '%d-%b-%Y').date().isoformat()
+            except Exception:
+                continue
+            x = ca_parse(subject, face)
+            if x and (sym, d, subject) not in seen:     # by its words: a 1:1 bonus and a 10-to-5 split on one day are two
+                seen.add((sym, d, subject))
+                out.setdefault(sym, []).append((d, x))
+    return out, sure
+
+
+def adjusted(sessions, sym, acts, sure=True):
+    """Adjusted closes for one symbol, aligned to the sessions, None where it did not trade; the splits and bonuses
+    [(session, new shares per old one)]; and the moves beyond ±35% nothing explains (DP5). A rights issue is adjusted
+    to its theoretical ex-rights price; the day of a demerger counts as flat, since the part that left is not in the price."""
     n = len(sessions)
     raw = [s[1].get(sym) for s in sessions]
     idx = [i for i in range(n) if raw[i]]
@@ -176,16 +271,35 @@ def adjusted(sessions, sym):
     last = idx[-1]
     out[last] = raw[last][0]
     for a, b in zip(reversed(idx[:-1]), reversed(idx[1:])):
-        cb = raw[b][0]
-        pb = raw[b][1] if raw[b][1] > 0 else raw[a][0]
-        k = split_factor(pb, cb)
-        if k:
-            splits.append((sessions[b][0], round(k, 4)))
-            r = cb * k / pb - 1
-        else:
-            r = cb / pb - 1
-            if abs(r) > 0.35:
-                odd.append((sessions[b][0], round(r, 3)))
+        # v1.3.7: the last close in our own files, not the previous close the file prints: with a session missing, that
+        # one belongs to the missing day, and its move was lost. They differ only where NSE restates it for a
+        # consolidation (CCAVENUE, 19 Oct 2026: 13.83 printed as 138.30), 1 of 525,837 pairs in a year.
+        cb, pb = raw[b][0], raw[a][0]
+        due = [x for ex, x in acts.get(sym, ()) if sessions[a][0] < ex <= sessions[b][0]]
+        if raw[b][1] > 0 and abs(raw[b][1] / pb - 1) > 0.25:
+            splits.append((sessions[b][0], round(pb / raw[b][1], 6)))
+            pb, due = raw[b][1], [x for x in due if x[0] != 'n']
+        k = 1.0
+        for x in due:
+            if x[0] == 'n':
+                k *= x[1]
+        if k != 1 and abs(cb * k / pb - 1) > 0.4 > 0.25 > abs(cb / pb - 1):
+            log(f'    {sym}: NSE lists a factor of {k:g} for {sessions[b][0]}, the price did not move — left alone')
+            k = 1.0
+        if k != 1:
+            splits.append((sessions[b][0], round(k, 6)))
+        for x in due:
+            if x[0] == 'r':
+                ex_price = (x[2] * pb + x[1] * x[3]) / (x[1] + x[2])
+                k *= pb / ex_price if ex_price < pb else 1
+        r = 0.0 if ('d',) in due else cb * k / pb - 1
+        if not due and not sure and abs(r) > 0.25:      # NSE's list could not be read: the old guess, for this run only
+            g = split_factor(pb, cb)
+            if g:
+                log(f'    {sym}: {sessions[b][0]} read as a factor of {g:g} from the price alone')
+                r = cb * g / pb - 1
+        if abs(r) > 0.35:
+            odd.append((sessions[b][0], round(r, 3)))
         out[a] = out[b] / (1 + r)
     return [None if x is None else round(x, 4 if x < 10 else 2) for x in out], splits, odd
 
@@ -281,14 +395,63 @@ def constituents(fn):
 
 
 # ── Yahoo, once: each name's return in each stress window ───────────────────────────────────────────────────────
+def window_ret(pts, w):
+    """The return from the last close on or before w['from'] to the last on or before w['to'], or None when the name was
+    not trading then: listed later, or no close within ten days of either date (suspended). Also None when one step
+    inside the window is under 0.58x or over 1.55x: Yahoo's older histories miss some splits and demergers (one name
+    read +4,935% in 2008), and no price fall in these windows moved a share that far in a day, bar one bank's in 2020."""
+    a = [q for q in pts if q[0] <= w['from']]
+    b = [q for q in pts if q[0] <= w['to']]
+    if not a or not b or a[-1][1] <= 0:
+        return None
+    gap = lambda d, q: (date.fromisoformat(d) - date.fromisoformat(q[0])).days
+    if gap(w['from'], a[-1]) > 10 or gap(w['to'], b[-1]) > 10:
+        return None
+    path = [a[-1]] + [q for q in b if q[0] > w['from']]
+    if any(not 0.58 <= y[1] / x[1] <= 1.55 for x, y in zip(path, path[1:])):
+        return None
+    return round(b[-1][1] / a[-1][1] - 1, 4)
+
+
+def tracks_windows():
+    """{ETF: [what it tracks, in rupees, over each window]} for ETF_TRACKS."""
+    import warnings
+    warnings.filterwarnings('ignore')
+    import yfinance as yf
+    usd = sorted({v[1] for v in ETF_TRACKS.values() if v[0] == 'usd'})
+    d = yf.download(usd + ['INR=X'], start='2007-12-15', end='2025-04-01', interval='1d', auto_adjust=True,
+                    progress=False, group_by='ticker', threads=True)
+    ser = lambda t: [(ix.strftime('%Y-%m-%d'), float(v)) for ix, v in d[t]['Close'].dropna().items() if float(v) > 0]
+    fx, out, tri = ser('INR=X'), {}, {}
+    for etf, (kind, name) in ETF_TRACKS.items():
+        r = []
+        for w in WINDOWS:
+            if kind == 'flat':
+                r.append(0.0)
+            elif kind == 'usd':
+                a, b = window_ret(ser(name), w), window_ret(fx, w)
+                r.append(None if a is None or b is None else round((1 + a) * (1 + b) - 1, 4))
+            else:
+                k = (name, w['k'])
+                if k not in tri:
+                    a, b = date.fromisoformat(w['from']), date.fromisoformat(w['to'])
+                    got = fetch_tri(name, a - timedelta(days=9), a) | fetch_tri(name, b - timedelta(days=9), b)
+                    tri[k] = window_ret(sorted(got.items()), w)
+                r.append(tri[k])
+        out[etf] = r
+        log(f'  {etf} tracks {name or "no index, taken as flat"}: {r}')
+    return out
+
+
 def stress_fetch(symbols):
-    """Each name's return in each stress window, from Yahoo's weekly adjusted closes through yfinance (which keeps
+    """Each name's return in each stress window, from Yahoo's daily adjusted closes through yfinance (which keeps
     the session cookie Yahoo now wants). Batches of 60; a name Yahoo does not know is remembered as empty."""
     import warnings
     warnings.filterwarnings('ignore')
     import yfinance as yf
-    p = os.path.join(CACHE, 'quant-stress.json')
+    p = os.path.join(CACHE, 'quant-crash.json')
     have = json.load(open(p)) if os.path.exists(p) else {}
+    have['_tracks'] = tracks_windows()
     want = [s for s in symbols if s not in have or (time.time() - have[s].get('t', 0)) > 120 * 86400]
     t0 = time.time()
     for i in range(0, len(want), 60):
@@ -297,7 +460,7 @@ def stress_fetch(symbols):
         d = None
         for attempt in range(3):
             try:
-                d = yf.download(list(tick), start='2007-12-01', end='2025-04-01', interval='1wk', auto_adjust=True,
+                d = yf.download(list(tick), start='2007-12-15', end='2025-04-01', interval='1d', auto_adjust=True,
                                 progress=False, group_by='ticker', threads=True)
                 break
             except Exception as e:
@@ -309,10 +472,9 @@ def stress_fetch(symbols):
                 s = (d[t]['Close'] if len(tick) > 1 else d['Close']).dropna()
                 pts = [(ix.strftime('%Y-%m-%d'), float(v)) for ix, v in s.items() if float(v) > 0]
                 for w in WINDOWS:
-                    a = [x for dd, x in pts if dd <= w['from']]
-                    b = [x for dd, x in pts if dd <= w['to']]
-                    if a and b and pts[0][0] <= w['from']:
-                        rec['w'][w['k']] = round(b[-1] / a[-1] - 1, 4)
+                    r = window_ret(pts, w)
+                    if r is not None:
+                        rec['w'][w['k']] = r
             except Exception:
                 pass
             have[sym] = rec
@@ -440,7 +602,7 @@ def main():
     universe = sorted(set(by) | set(MA_ETFS))
 
     if '--stress' in sys.argv:
-        log(f'stress windows: {len(universe)} names from Yahoo, weekly adjusted closes')
+        log(f'stress windows: {len(universe)} names from Yahoo, daily adjusted closes')
         stress_fetch(universe)
 
     log('sessions: fetching the bhavcopy (cached after the first run)')
@@ -458,17 +620,25 @@ def main():
     except FileNotFoundError:
         pass
 
-    closes, nsplit, odd = {}, 0, {}
+    # from the April four years back: the accounts compare share counts across year-ends, and Yahoo's latest one is not
+    # always restated for a split (three companies' splits of Oct-Nov 2025 read as "new shares issued")
+    acts, sure = corporate_actions(f'{int(dates[-1][:4]) - 4}-04-01', dates[-1], dates[0])
+    log(f'  corporate actions: {sum(len(v) for v in acts.values())} splits, bonuses, rights and demergers on NSE’s list'
+        + ('' if sure else ' (INCOMPLETE: a move past 25% falls back to the guess)'))
+    closes, splits, nsplit, odd = {}, {}, 0, {}
     for sym in universe:
-        c, sp, od = adjusted(sessions, sym)
+        c, sp, od = adjusted(sessions, sym, acts, sure)
         if any(x is not None for x in c):
             closes[sym] = c
         nsplit += len(sp)
+        old = [(ex, round(x[1], 6)) for ex, x in acts.get(sym, ()) if x[0] == 'n' and ex <= dates[0]]
+        if sp or old:
+            splits[sym] = sorted(old + sp)
         if od:
             odd[sym] = od
     cover = sum(1 for s in by if s in closes) / max(1, len(by))
     log(f'  closes for {len(closes)} names; {cover:.1%} of the snapshot; {nsplit} splits or bonuses adjusted; '
-        f'{len(odd)} names with a move beyond ±35% that no factor explains')
+        f'{len(odd)} names with a move beyond ±35% that no corporate action explains')
     for s, od in list(odd.items())[:12]:
         log(f'    {s}: {od}')
     if cover < 0.95:
@@ -565,6 +735,7 @@ def main():
         if not ser:
             log(f'  TRI {k}: none — the page falls back to the price index')
             continue
+        ser = {d: v for d, v in ser.items() if d <= dates[-1]}      # never past the stocks' last session (an evening run)
         ds = sorted(ser)
         al, j, last = [], 0, None
         for d in dates:
@@ -591,7 +762,7 @@ def main():
             style[k] = {'name': name, 'etf': etf, 'c': closes[etf]}
 
     stress = {}
-    sp = os.path.join(CACHE, 'quant-stress.json')
+    sp = os.path.join(CACHE, 'quant-crash.json')
     if os.path.exists(sp):
         stress = json.load(open(sp))
     nstress = 0
@@ -599,8 +770,8 @@ def main():
     base = {
         'generated_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'as_of': dates[-1],
-        'basis': 'Official NSE closes from the daily bhavcopy, adjusted for splits, bonuses and rights with NSE’s own '
-                 'adjusted previous close. Benchmarks are NSE Indices total-return indices (niftyindices.com).',
+        'basis': 'Official NSE closes from the daily bhavcopy, adjusted for splits, bonuses, rights issues and demergers from '
+                 'NSE’s list of corporate actions. Benchmarks are NSE Indices total-return indices (niftyindices.com).',
         'sessions': dates,
         'rf': {'pct': RF_PCT, 'set': RF_SET, 'name': '91-day T-bill'},
         'bench': bench,
@@ -625,6 +796,10 @@ def main():
         if any(v is not None for v in s):
             nstress += 1
         doc = {'c': c, 's': s, 'f': feats.get(sym)}
+        if sym in (stress.get('_tracks') or {}):
+            doc['p'] = stress['_tracks'][sym]
+        if sym in splits:
+            doc['x'] = splits[sym]
         fn = safe_name(sym) + '.json'
         keep.add(fn)
         with open(os.path.join(QX, fn), 'w', encoding='utf-8') as f:

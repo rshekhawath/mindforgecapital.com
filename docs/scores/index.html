@@ -413,7 +413,7 @@ html[data-theme="dark"] .hp-seg:focus-visible{outline-color:#0c1831}   /* dark s
 .qv-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .qv-title{font-size:15px;font-weight:800;color:var(--white);letter-spacing:-.01em}
 .qv-title .qv-x{color:var(--accent2)}
-.qv-sub{font-size:12.5px;color:var(--text3);margin-top:3px;max-width:520px;line-height:1.5}
+.qv-sub{text-wrap:pretty;font-size:12.5px;color:var(--text3);margin-top:3px;max-width:520px;line-height:1.5}
 /* V31.1 — THE KEY IS NOW DERIVED FROM THE BANDS, NOT HAND-WRITTEN BESIDE THEM.
    It used to be three fixed spans — "High score" #047857, "Mid" #1a50d8, "Low"
    #dc2626 — sitting next to a cloud whose dots are filled by MFCScores.color(),
@@ -484,6 +484,8 @@ html[data-theme="dark"] .hp-seg:focus-visible{outline-color:#0c1831}   /* dark s
    background:var(--ink2) — so naming the same token makes the two agree by
    construction in both themes (light --ink2 is #fff, i.e. no visual change). */
 .qv-dot-label{font-size:5px;font-weight:800;paint-order:stroke;stroke:var(--ink2,#fff);stroke-width:1.4px;stroke-linejoin:round}
+/* v1.3.7 — 5 units is 15px on a phone and 26px on a tablet or desktop, larger than the chart's own title */
+@media(min-width:700px){.qv-dot-label{font-size:3.1px;stroke-width:1px}}
 /* V11.3 — premium scatter: the cloud of dots blooms up the first time the panel
    scrolls into view, and the 3 leader markers carry a soft expanding pulse-ring.
    Bulletproof like the site's reveal layer: the hidden/animated states live only
@@ -1027,7 +1029,7 @@ html[data-theme="dark"] .scr-s1{stop-color:#28bcd8}
 </style>
 <style id="mf-v120-mine">
 /* v1.2.0 — S4: "Your companies" (assets/mfc-mine.js) */
-.mfc-mine{ margin:8px 0 18px; min-width:0; }
+.mfc-mine{ margin:8px 0 18px; min-width:0; padding:0 !important; }   /* v1.3.7 — a phone rule for page sections put 36px above and below */
 .mfc-mine h2{ margin:0 0 8px; font-size:19px; font-weight:750; color:var(--text,#0c1831); }
 .mfc-mine h2 small{ font-size:13px; font-weight:500; color:var(--text3,#475569); }
 .mfc-mine-l{ margin:0; font-size:14.5px; } .mfc-mine a{ color:var(--ink-link,#0951c6); font-weight:650; text-decoration:underline; text-underline-offset:2px; }
@@ -1039,6 +1041,10 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
 .mfc-mine-t th small{ display:block; font-size:12px; font-weight:500; color:var(--text3,#475569); } .mfc-mine-t .n{ text-align:right; }
 .mfc-mine-n{ font-size:13px; color:var(--text3,#475569); }
 .mfc-mine-t tbody th, .mfc-mine-t tbody th a{ text-transform:none; letter-spacing:0; font-size:14px; font-weight:650; }
+/* v1.3.7 — on phones the industry sits under the name, so the scores show without scrolling sideways */
+.mfc-mine-i{ display:none; } .mfc-mine-t tbody th{ min-width:150px; } .mfc-mine-t td:nth-child(2){ white-space:normal; }
+@media (max-width:600px){ .mfc-mine-t thead th:nth-child(2), .mfc-mine-t td:nth-child(2){ display:none; } .mfc-mine-i{ display:block; }
+  .mfc-mine-t thead th{ white-space:normal; vertical-align:bottom; letter-spacing:.02em; } .mfc-mine-t th, .mfc-mine-t td{ padding:9px 6px; } .mfc-mine-t th:first-child{ padding-left:12px; } }
 </style>
 </head>
 <body>
@@ -1119,7 +1125,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
     <div class="qv-head">
       <div>
         <div class="qv-title">Quality <span class="qv-x">×</span> Value landscape</div>
-        <div class="qv-sub">Every scored stock plotted by its two pillars, each a 0&ndash;100 percentile against the whole universe. The sweet spot is the top-right &mdash; strong businesses that are still cheaply priced.</div>
+        <div class="qv-sub">Every scored stock plotted by its two pillars, each a 0&ndash;&#8288;100 percentile against the whole universe. The sweet spot is the top-right &mdash; strong businesses that are still cheaply priced.</div>
       </div>
       <!-- Filled by renderQuadrant() from BANDS, so the key can never name a
            different set of colours than the cloud paints. See the .qv-key CSS. -->
@@ -1141,7 +1147,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
         <span class="qv-tick x" style="left:53.333%" aria-hidden="true">50</span>
         <span class="qv-tick y" style="top:48.333%" aria-hidden="true">50</span>
       </div>
-      <div class="qv-caption"><span>Stronger <b>Quality</b> to the right →</span><span>↑ Better <b>Value</b> (cheaper) higher up</span><span>Dot size ∝ <b>Growth</b></span></div>
+      <div class="qv-caption"><span>Stronger <b>Quality</b> to the right →</span><span>↑ Better <b>Value</b> (cheaper) higher up</span><span>Dot size: <b>Growth</b></span></div>
     </div>
   </div>
 
@@ -1150,7 +1156,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
     <div class="list-title">All scored stocks<small id="listMeta">Ranked by market cap — largest companies first</small></div>
     <div class="list-actions">
       <button class="btn btn-ghost" id="btnMethod" type="button">ⓘ How scores work</button>
-      <button class="btn btn-ghost" id="btnCSV" type="button">⬇ CSV</button>
+      <button class="btn btn-ghost" id="btnCSV" type="button">↓ CSV</button>
     </div>
   </div>
 
@@ -1382,12 +1388,12 @@ function overallCell(d){
 function intrinsicCell(d){
   const g=d.graham_number;
   if(!scNum(g)||g<=0)return`<span class="na">—</span>`;
-  const px=`₹${Number(g).toLocaleString("en-IN",{maximumFractionDigits:2})}`;
+  const px=`₹${scPx(g)}`;
   const iv=d._iv;
   if(iv==null)return`<span class="iv-num">${px}</span>`;
   const cls=iv>=20?"iv-strong":iv>=0?"iv-good":iv>-30?"iv-weak":"iv-bad";
-  const sign=iv>0?"+":"";
-  return`<div class="iv-cell"><span class="iv-num">${px}</span><span class="iv-mos ${cls}">${sign}${iv.toFixed(0)}% vs price</span></div>`;
+  const rv=Math.round(iv), sign=rv>0?"+":rv<0?"−":"";
+  return`<div class="iv-cell"><span class="iv-num">${px}</span><span class="iv-mos ${cls}">${sign}${Math.abs(rv)}% vs price</span></div>`;
 }
 
 // ── V14.9: inline professional scorecard (expandable row detail) ──
@@ -1399,7 +1405,8 @@ function scFmtRaw(v,unit,dec){
   return unit==="%"?s+"%":unit==="x"?s+"×":unit==="d"?s+"d":s;
 }
 function scCr(v){return scNum(v)?"₹"+Number(v).toLocaleString("en-IN",{maximumFractionDigits:0})+" Cr":"—";}
-function scPx(v){return Number(v).toLocaleString("en-IN",{maximumFractionDigits:2});}
+const PXF=new Intl.NumberFormat("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});   // v1.3.7 — a price always has two decimals
+function scPx(v){return PXF.format(Number(v));}
 function scPillar(name,score,factors){
   const c=score!=null?MFCScores.color(score):"var(--text3)";
   const facs=(factors||[]).map(f=>{
@@ -1548,7 +1555,7 @@ function priceCell52(d){
   const px=d.current_price;
   if(!scNum(px)) return `<span class="na">—</span>`;
   const chg=pxChgHtml(d.day_change);
-  const val=`<span class="px-line"><span class="num">₹${Number(px).toLocaleString("en-IN",{maximumFractionDigits:2})}</span>${chg}</span>`;
+  const val=`<span class="px-line"><span class="num">₹${scPx(px)}</span>${chg}</span>`;
   const lo=d["52w_low"], hi=d["52w_high"];
   if(!scNum(lo)||!scNum(hi)||!(hi>lo)) return val;
   const pct=Math.max(0,Math.min(100,(px-lo)/(hi-lo)*100));
@@ -1650,7 +1657,7 @@ function rowAria(d){
     .filter(x=>n(x[1])!=null).map(x=>x[0]+" "+Math.round(x[1]));
   if(pil.length) parts.push(pil.join(", "));
   const pr=n(d.current_price);
-  if(pr!=null) parts.push("price \u20b9"+Number(pr).toLocaleString("en-IN",{maximumFractionDigits:2}));
+  if(pr!=null) parts.push("price \u20b9"+scPx(pr));
   return parts.join(". ")+". Expand scorecard.";
 }
 
@@ -1673,7 +1680,7 @@ function renderTable(){
   document.getElementById("tableHead").innerHTML=`<tr>${COLUMNS.map(c=>{
     const on=c.key===sortKey, tt=c.title?` title="${scEsc(c.title)}"`:"";
     if(c.nosort) return `<th scope="col" class="nosort"${tt}>${c.label}</th>`;
-    return `<th scope="col" class="${on?"sorted":""}"${tt} role="button" tabindex="0" aria-sort="${on?(sortDir>0?"ascending":"descending"):"none"}" onclick="sortBy('${c.key}')">${c.label.replace(/ (?=\(|\S*$)/g,"&nbsp;")}&nbsp;<span class="th-arrow" aria-hidden="true">${on?(sortDir>0?"↑":"↓"):"↕"}</span></th>`;
+    return `<th scope="col" class="${on?"sorted":""}"${tt} role="button" tabindex="0" aria-sort="${on?(sortDir>0?"ascending":"descending"):"none"}" onclick="sortBy('${c.key}')">${c.label.replace(/ (?=\(|\S*$)/g,"&nbsp;")}&nbsp;<span class="th-arrow" aria-hidden="true">${on?(sortDir>0?"↑":"↓"):"↕︎"}</span></th>`;
   }).join("")}</tr>`;
   const _ms=document.getElementById("mobSort");
   if(_ms) _ms.innerHTML=`<span class="ms-lbl">Sort</span>`+COLUMNS.filter(c=>!c.nosort).map(c=>`<button type="button" class="ms-chip${c.key===sortKey?" on":""}" aria-pressed="${c.key===sortKey}" onclick="sortBy('${c.key}')">${c.label}${c.key===sortKey?`<i aria-hidden="true">${sortDir>0?"↑":"↓"}</i>`:""}</button>`).join("");
@@ -1789,7 +1796,7 @@ function setBandFilter(i,opts){
     const h=document.querySelector(".list-head");
     if(h)h.scrollIntoView({behavior:"smooth",block:"start"});
   }
-  if(next!=null)showToast(`${BANDS[next].lbl} band — ${allResults.length} stocks`,"info",2200);
+  if(next!=null)showToast(`${BANDS[next].lbl} band — ${allResults.length.toLocaleString("en-IN")} stock${allResults.length===1?"":"s"}`,"info",2200);
 }
 // Delegated so the JS-rendered segments/chips need no per-node listeners, and
 // one shared tooltip node follows whichever segment is hovered or focused.
@@ -2741,6 +2748,6 @@ html[data-theme="dark"] .px52-mark{ border-color:var(--accent2); box-shadow:0 1p
   }catch(e){}
 })();
 </script>
-<script src="/assets/mfc-mine.js?v=1" defer></script>
+<script src="/assets/mfc-mine.js?v=2" defer></script>
 </body>
 </html>

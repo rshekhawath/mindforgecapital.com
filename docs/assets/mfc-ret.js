@@ -249,7 +249,7 @@
       GOALS.map(function (o) { return '<label><input type="radio" name="gk" value="' + o[0] + '"' + (g.k === o[0] ? ' checked' : '') + '><span>' + esc(o[1]) + '</span></label>'; }).join('') + '</div></fieldset>' +
       '<div class="ret-row ret-gwrap"><label>Amount<span class="s2-amt-box"><span aria-hidden="true">₹</span><input name="amt" inputmode="numeric" autocomplete="off" value="' + (g.amt ? Number(g.amt).toLocaleString('en-IN') : '') + '" placeholder="50,00,000"></span></label>' +
       '<label>By<select name="yr">' + yrs + '</select></label>' +
-      '<label>Adding each month <span class="s2-sub">(optional)</span><span class="s2-amt-box"><span aria-hidden="true">₹</span><input name="add" inputmode="numeric" autocomplete="off" value="' + (g.add ? Number(g.add).toLocaleString('en-IN') : '') + '" placeholder="10,000"></span></label></div>' +
+      '<label><span>Adding each month <span class="s2-sub">(optional)</span></span><span class="s2-amt-box"><span aria-hidden="true">₹</span><input name="add" inputmode="numeric" autocomplete="off" value="' + (g.add ? Number(g.add).toLocaleString('en-IN') : '') + '" placeholder="10,000"></span></label></div>' +
       '<div class="s2-act"><button type="submit" class="s2-btn s2-pri">Save</button><button type="button" class="s2-btn" data-r="goal-x">Not now</button></div>' +
       '<p class="s2-note">Kept with your holdings. It shows what the goal needs; it assumes no return.</p></form>';
   }
@@ -337,7 +337,7 @@
     if (!on('KNOW') || !x.done) return '';
     var keys = Object.keys(x.H).filter(function (t) { return Number(x.H[t].q) > 0 && /^[A-Z0-9&\-]+$/.test(t); }).sort();
     if (!keys.length || x.k === 'ma') return '';
-    var t = keys[isoWeek(new Date()) % keys.length], c = need('co:' + t, '/screener/co/' + encodeURIComponent(t) + '.json');
+    var t = keys[isoWeek(new Date()) % keys.length], c = need('co:' + t, '/screener/co/' + String(t).replace(/[^A-Za-z0-9._-]/g, '_') + '.json');
     if (!c) return '';
     var ind = String(c.industry || '').trim(), sec = String(c.sector || '').trim(), facts = [];
     if (c.market_cap_cr) facts.push(['Market value', '₹' + Math.round(c.market_cap_cr).toLocaleString('en-IN') + ' crore']);
@@ -385,25 +385,31 @@
   }
 
   /* ── P5 · the ended page: the holdings, read only, at the last official closes ──────────────────────── */
+  function px(v) { return v > 0 ? '₹' + Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; }
   function ended(el, r) {
     if (!on('KEEP') || !el || !r) return;
-    var all = jget('mfc_hold_v1') || {}, want = String(r.strategy || '').replace(/ /g, ' ').trim(), H = null;
-    Object.keys(all).forEach(function (k) { if (k.indexOf('demo::') !== 0 && k.replace(/ /g, ' ').trim() === want) H = (all[k] || {}).h; });
+    var all = jget('mfc_hold_v1') || {}, want = String(r.strategy || '').replace(/ /g, ' ').trim(), H = null, at = NaN;
+    Object.keys(all).forEach(function (k) { if (k.indexOf('demo::') !== 0 && k.replace(/ /g, ' ').trim() === want) { H = (all[k] || {}).h; at = Date.parse((all[k] || {}).t || ''); } });
     var keys = H ? Object.keys(H).filter(function (t) { return Number(H[t].q) > 0; }).sort() : [];
     if (!keys.length) return;
     var box = D.getElementById('ret-ended');
     if (!box) { box = D.createElement('section'); box.id = 'ret-ended'; box.className = 's2-card ret-card ret-ended'; box.setAttribute('aria-labelledby', 'ret-ended-h'); el.parentNode.insertBefore(box, el.nextSibling); }
     box.innerHTML = '<div class="s2-top"><h2 id="ret-ended-h">Your holdings</h2><span class="s2-sub">Read only</span></div><p class="s2-p">Loading the last closes…</p>';
-    Promise.all(keys.map(function (t) {
-      return fetch('/screener/qx/' + encodeURIComponent(t) + '.json').then(function (x) { return x.ok ? x.json() : null; }).catch(function () { return null; });
-    })).then(function (qs) {
-      var tot = 0, inv = 0, day = '', rows = keys.map(function (t, i) {
+    // v1.3.7: the date of those closes is in the shared base file; it was looked for in each stock's own, which has none, so it never showed
+    Promise.all(['quant-base'].concat(keys.map(function (t) { return 'qx/' + t.replace(/[^A-Za-z0-9._-]/g, '_'); })).map(function (f) {
+      return fetch('/screener/' + f + '.json').then(function (x) { return x.ok ? x.json() : null; }).catch(function () { return null; });
+    })).then(function (all) {
+      var qs = all.slice(1), day = ((all[0] || {}).sessions || []).slice(-1)[0] || '', tot = 0, inv = 0, rows = keys.map(function (t, i) {
         var h = H[t], q = Number(h.q) || 0, p = Number(h.p) || 0, c = qs[i] && qs[i].c, last = 0;
         if (c) for (var j = c.length - 1; j >= 0; j--) if (c[j] != null) { last = c[j]; break; }
-        if (qs[i] && qs[i].d && qs[i].d > day) day = qs[i].d;
+        ((qs[i] && qs[i].x) || []).forEach(function (z) {                 // v1.3.7: the closes are in today's shares, so a holding saved before a split or bonus is too
+          if (h.sp && h.sp >= z[0] || !(z[1] > 0)) return;
+          var old = p > 0 && last > 0 && Math.abs(Math.log(p / (last * z[1]))) < Math.abs(Math.log(p / last));
+          if (at < Date.parse(z[0] + 'T09:15:00+05:30') || !at && old) { q = Math.floor(q * z[1] + 1e-6); p = p / z[1]; }
+        });
         var v = q * (last || p); tot += v; inv += q * p;
         return '<tr><td><a class="s2-co" href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener"><span class="s2-nm">' + esc(h.n || t) + '</span><span class="s2-tk">' + esc(t) + '</span></a></td>' +
-          '<td class="s2-num">' + q.toLocaleString('en-IN') + '</td><td class="s2-num">' + (p ? inr(p) : '—') + '</td><td class="s2-num">' + (last ? '₹' + last.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—') + '</td><td class="s2-num">' + inr(v) + '</td></tr>';
+          '<td class="s2-num s2-c2" data-l="Shares">' + q.toLocaleString('en-IN') + '</td><td class="s2-num s2-c2" data-l="Paid">' + px(p) + '</td><td class="s2-num s2-c2" data-l="' + (day ? esc(dayMon(day + 'T12:00:00+05:30')) : 'Last close') + '">' + px(last) + '</td><td class="s2-num s2-c1">' + inr(v) + '</td></tr>';
       }).join(''), g = Math.round(tot) - Math.round(inv);
       box.innerHTML = '<div class="s2-top"><h2 id="ret-ended-h">Your holdings</h2><span class="s2-sub">Read only' + (day ? ' · closes to ' + esc(dayMon(day + 'T12:00:00+05:30')) : '') + '</span></div>' +
         '<p class="s2-p">This page stays open: your ' + keys.length + ' names at the last official closes.' + (inv > 0 ? ' Worth <b>' + inr(tot) + '</b> on the ' + inr(inv) + ' they cost: ' + signed(g) + '.' : '') + '</p>' +
