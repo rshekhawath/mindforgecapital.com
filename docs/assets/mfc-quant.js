@@ -308,6 +308,9 @@
     });
     var tot = m.names.reduce(function (a, x) { return a + x.val; }, 0);
     m.value = tot;
+    /* v1.3.7: the rupees every risk figure is worked out on: what the holdings are worth. With nothing bought yet, the amount
+       typed under "Investing". It was always that amount, so raising it before placing the orders multiplied the loss shown. */
+    m.amt = m.src === 'model' ? (m.amount || tot) : tot;
     m.names.forEach(function (x) { x.w = tot > 0 ? x.val / tot : 1 / m.names.length; });
     m.names.sort(function (a, z) { return z.w - a.w; });
     var n = m.names.length; if (!n) { m.fail = 'No holdings to analyse yet.'; return m; }
@@ -606,7 +609,7 @@
       '<p class="q-p">' + what + '</p><p class="q-p"><b>Members see this on their own money.</b></p><div class="q-act"><a class="s2-btn s2-pri" href="/signup.html" data-q="lock" data-l="' + id + '">Get started</a></div></section>';
   }
   function tiles(m) {
-    var amt = m.amount || m.value, v = m.vars[0], ma = m.b === 'ma';
+    var amt = m.amt, v = m.vars[0], ma = m.b === 'ma';
     var T = [['Volatility', pc(m.vol), 'Index ' + pc(m.bvol), 'vol'], ['Beta', f1(m.beta, 2), 'to the ' + shortB(m), 'beta'], ['Tracking error', pc(m.te), 'a year', 'te'],
              [ma ? 'Explained by the index' : 'How much is the market', pc(m.r2, 0), 'R² with the ' + shortB(m), ma ? 'r2ma' : 'r2'], ['1-day VaR (95%)', inr(v.hist * amt), pc(v.hist) + ' of ' + lakh(amt), 'var'], ['Max drawdown', pc(m.mdd), 'Index ' + pc(m.bmdd), 'mdd']]
       .concat(ma ? [['Average correlation', f1(m.avgCorr, 2), 'between the funds', 'corr'], ['Diversification ratio', f1(m.dr, 2), 'spreading takes out ' + pc(1 - 1 / m.dr, 0) + ' of the swings', 'dr']]   // v1.3.7: "stock-specific" and "days to exit" say nothing about index funds
@@ -640,13 +643,13 @@
     return 'The top 3 ' + (m.b === 'ma' ? 'funds' : 'names') + ' carry <b>' + pc(m.top3, 0) + '</b> of the risk. The ' + (m.b === 'ma' ? 'Nifty 50 explains <b>' + pc(m.r2, 0) + '</b> of the daily moves; the rest comes from the other asset classes.' : 'market explains <b>' + pc(m.r2, 0) + '</b> of the daily moves; the rest is styles and the companies’ own.');
   }
   function q1(m) {
-    var amt = m.amount || m.value;
+    var amt = m.amt;
     return card('q-risk', 'Risk at a glance', tiles(m) + '<p class="q-note q-replay">' + replayNote(m) + '</p>' + q2(m),
       { stamp: stamp(m), reading: (m.r2 < 0.5 ? 'When the ' + esc(shortB(m)) + ' moves 1%, this has moved about <b>' + f1(m.beta, 1) + '%</b> the same way on average, but the index explains only <b>' + pc(m.r2, 0) + '</b> of its moves' : 'Moves about <b>' + f1(m.beta, 2) + '×</b> the ' + esc(shortB(m))) +
         '. On about 1 day in 20 it has lost more than <b>' + pc(m.vars[0].hist) + '</b>: ' + inr(m.vars[0].hist * amt) + ' on ' + lakh(amt) + '.' });
   }
   function q2(m) {
-    var amt = m.amount || m.value, V = m.V, U = under(V);
+    var amt = m.amt, V = m.V, U = under(V);
     var dd = m.dds.map(function (x) { return '<tr><td>' + day(m.ses[x.pk]) + '</td><td>' + day(m.ses[x.tr]) + '</td><td>' + (x.rec != null ? day(m.ses[x.rec]) : 'not yet') + '</td><td class="q-n q-neg">' + pc(x.d) + '</td><td class="q-n">' + (x.tr - x.pk) + '</td></tr>'; }).join('');
     var vr = m.vars.map(function (v) { return '<tr><th scope="row">' + Math.round(v.p * 100) + '%</th><td class="q-n">' + pc(v.hist) + '<small>' + inr(v.hist * amt) + '</small></td><td class="q-n">' + pc(v.norm) + '</td><td class="q-n">' + pc(v.cf) + '</td><td class="q-n">' + pc(v.histM) + '<small>' + inr(v.histM * amt) + '</small></td><td class="q-n">' + pc(v.es) + '<small>' + inr(v.es * amt) + '</small></td></tr>'; }).join('');
     var rs = m.names.slice().sort(function (a, z) { return z.rs - a.rs; });
@@ -921,7 +924,7 @@
     });
   }
   function q7(m) {
-    var amt = m.amount || m.value, maxPos = 0, in1 = 0, wExit = 0, any = false;
+    var amt = m.amt, maxPos = 0, in1 = 0, wExit = 0, any = false;
     m.names.forEach(function (x) { if (ok(x.posAdv)) { any = true; maxPos = Math.max(maxPos, x.posAdv); wExit += x.w * x.exit20; if (x.exit20 <= 1) in1 += x.w; } });
     var flags = m.names.filter(function (x) { return x.series && x.series !== 'EQ'; });
     var buckets = { Large: 0, Mid: 0, Small: 0 }, bb = { Large: 0, Mid: 0, Small: 0 }; m.names.forEach(function (x) { if (buckets[x.size] != null) buckets[x.size] += x.w; });
@@ -1072,11 +1075,11 @@
       : 'Through the portfolio’s measured sensitivities; each range is one standard deviation of a month of the moves that sensitivity does not explain. The last row moves one name and holds the rest still.');
   }
   function stressRead(m) {
-    var big = m.stress.slice().sort(function (a, z) { return a.r - z.r; })[0], amt = m.amount || m.value, bn = shortB(m); if (!big) return '';
+    var big = m.stress.slice().sort(function (a, z) { return a.r - z.r; })[0], amt = m.amt, bn = shortB(m); if (!big) return '';
     return 'A repeat of ' + esc(big.label.replace(/^The /, 'the ')) + ' would cost about <b>' + lakh(Math.abs(big.r * amt)) + '</b> (' + pc(big.r) + '). The ' + esc(bn) + (ok(big.back) ? ' took ' + took(big.back) + ' to recover.' : ' has not recovered from it yet.');
   }
   function q9(m) {
-    var amt = m.amount || m.value, bn = shortB(m), SD = stressData(m), all = SD.all, sh = SD.sh;
+    var amt = m.amt, bn = shortB(m), SD = stressData(m), all = SD.all, sh = SD.sh;
     var mx = Math.max.apply(null, all.map(function (x) { return Math.max(ok(x.r) ? Math.abs(x.r) : 0, ok(x.b) ? Math.abs(x.b) : 0); }).concat([0.01]));
     var pbar = function (lab, v, cls) { return '<div class="q-pb"><span class="q-pbl">' + lab + '</span><span class="q-pbt"><span class="q-pbf ' + cls + (ok(v) && v > 0 ? ' q-pbf-up' : '') + '" style="width:' + (ok(v) ? Math.max(1.5, Math.min(100, Math.abs(v) / mx * 100)) : 0).toFixed(1) + '%"></span></span><span class="q-pbv ' + sg(v) + '">' + (ok(v) ? spc(v) : '—') + '</span></div>'; };
     var cards = all.map(function (x) {
@@ -1133,7 +1136,7 @@
     turn /= 2;
     var cost = costs(m), L = orders(m), sf = 0, base2 = 0, nF = 0;   // v1.3.7: a fill over 35% from the list's price is a split not on file yet, or a slip of the keyboard: left out
     L.forEach(function (r) { var lp = Number(r[5]), fp = Number(r[4]), q = Number(r[3]); if (!(lp > 0 && fp > 0 && q > 0) || Math.abs(fp / lp - 1) > 0.35) return; var sd2 = r[2] === 'S' ? 1 : -1; sf += q * (fp - lp) * sd2; base2 += q * lp; nF++; });
-    var held = m.src === 'held', trade = cost ? (cost.buy + cost.sell) / 2 / m.value : 0;   // v1.3.7: turnover is what the orders trade. It printed the drift in weights: "2%" beside ₹307 of sales
+    var held = m.src === 'held', trade = cost ? Math.min(cost.buy, cost.sell) / m.value : 0;   // v1.3.7: turnover is what the orders swap: the lesser of buys and sells, as funds report it, so money added is not turnover. It printed the drift in weights: "2%" beside ₹307 of sales
     return card('q-rebal', 'The rebalance', '<ul class="q-facts"><li>' + (!held ? 'No holdings recorded yet: all <b>' + inn.length + '</b> on the list are to buy' : held && !inn.length && !out.length && !rez ? 'Your shares match the list' + (turn >= 0.005 ? '. Prices have moved <b>' + pc(turn, 0) + '</b> of the weights since' : '') : 'One-way turnover <b>' + (held ? (trade < 0.0005 ? 'under 0.1%' : pc(trade, trade < 0.1 ? 1 : 0)) : '—') + '</b>' + (held ? ' · ' + inn.length + ' in, ' + out.length + ' out, ' + rez + ' resized' : '')) + '</li>' +
       (cost ? '<li>' + seps('Estimated costs <b>' + inr(cost.ch + cost.imp) + '</b> (' + bpw(cost.bps) + ') · buys ' + inr(cost.buy) + ', sells ' + inr(cost.sell) + ' · cash ' + (cost.buy > cost.sell ? 'needed ' + inr(cost.buy - cost.sell) : 'freed ' + inr(cost.sell - cost.buy))) + '</li>' : '<li>Nothing to trade against the list.</li>') +
       '<li>Your fills against the list’s prices ' + tip('shortfall', 'this figure') + ': ' + (nF ? fillWord(sf, base2) + ' over ' + nF + ' recorded fill' + (nF === 1 ? '' : 's') : 'shows once you record what went through') + '</li></ul>',
@@ -1351,7 +1354,7 @@
     if (m.fail) { root.innerHTML = '<section class="q-card"><p class="q-p">' + esc(m.fail) + '</p><div class="q-act"><button type="button" class="s2-btn" data-q="retry">Try again</button></div></section>'; return; }
     if (!m.demo) m.realised = lots(m);
     var secs = m.b === 'ma' ? MA_SECS : SECS, s = S();
-    var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amount || m.value) + '</h1>' +
+    var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amt) + '</h1>' +
       '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : m.src === 'model' ? '<b>This month’s list, as if you had placed it:</b> no holdings are recorded yet. ' : '') + (m.liveN ? 'Values at today’s prices · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated after the close on most trading days.') + '</p></div>' +
       '<div class="q-act"><button type="button" class="s2-btn" data-q="print">Quant report (PDF)</button></div></div>';
     var out = '';
@@ -1434,7 +1437,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=4'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=5'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};

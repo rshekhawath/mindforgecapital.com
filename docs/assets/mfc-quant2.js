@@ -258,7 +258,7 @@
   }
   function capCard(m) {
     var h = H(); if (m.b === 'ma') return '';
-    var base = m.amount || m.value;
+    var base = m.amt;
     return h.card('q2-cap', 'If the portfolio were bigger', '<label class="q2-rng"><span>Amount <b id="q2-capv">' + h.lakh(base) + '</b></span><input type="range" id="q2-capr" min="0" max="100" value="' + Math.round(Math.log(base / 1e5) / Math.log(1e4) * 100) + '" aria-label="Amount to test"></label>' +
       '<div id="q2-capo"></div><p class="q-note">Each holding at its weight, sold at no more than 20% of its average daily trading; the impact is the square-root estimate traders use. An estimate, not a quote.</p>', { stamp: 'Average daily trading, 20 sessions' });
   }
@@ -271,7 +271,7 @@
   function capFill(m) {
     var h = H(), el = D.getElementById('q2-capr'); if (!el) return;
     function draw(e) {                         // v1.3.5: opens at the book's own amount; the slider's nearest step was ₹14.45 lakh for ₹15 lakh
-      var amt = e ? 1e5 * Math.pow(1e4, el.value / 100) : (m.amount || m.value), z = capAt(m, amt), worst = z.worst, wn = z.wn, slow = z.slow, imp = z.imp;
+      var amt = e ? 1e5 * Math.pow(1e4, el.value / 100) : m.amt, z = capAt(m, amt), worst = z.worst, wn = z.wn, slow = z.slow, imp = z.imp;
       D.getElementById('q2-capv').textContent = h.lakh(amt);
       D.getElementById('q2-capo').innerHTML = '<ul class="q-facts"><li>Slowest exit <b>' + h.dx(worst) + ' days</b> (' + h.esc(wn) + ')</li><li><b>' + h.pc(slow, 0) + '</b> of the portfolio needs more than a day</li><li>Estimated cost of moving the whole portfolio <b>' + h.pc(imp, 2) + '</b> (' + h.inr(imp * amt) + ')</li></ul>';
     }

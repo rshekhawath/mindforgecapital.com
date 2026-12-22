@@ -1025,7 +1025,9 @@
 // is restated instead of reading as a loss; risk figures count NSE's Sunday sessions; phone tables, pickers and symbols
 // tidied (mfc-quant.js 14, mfc-quant2.js 11, mfc-quant.css 10, mfc-quant-report.js 4, mfc-simple.js 12, mfc-simple.css 7,
 // mfc-ret.js 5, mfc-ret.css 3, mfc-orders.js 4, mfc-orders.css 3, mfc-mine.js 2, mfc-ambient.css 143, mfc-dash.js 010177ce).
-const CACHE = 'mfc-v202';
+// v1.3.7 (follow-up, mfc-v203): the Quant view's rupee risk is worked out on what the holdings are worth, not on the amount typed
+// under "Investing"; turnover leaves out money added (mfc-quant.js 15, mfc-quant2.js 12, mfc-quant-report.js 5).
+const CACHE = 'mfc-v203';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
