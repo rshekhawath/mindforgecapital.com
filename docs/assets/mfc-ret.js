@@ -77,6 +77,13 @@
       .catch(function () { data.acct = false; });
     return null;
   }
+  /* v1.3.8 — what this plan costs the member a month: their own price where the owner set one, and a longer plan's discount.
+     0 = nothing to pay. null = not known (the account has not answered), and then no fee is shown rather than a wrong one. */
+  function feeNow() {
+    var k = book(); if (!FEE[k]) return 0;
+    var a = acct(); if (!a || a.book !== k) return null;
+    return typeof a.total === 'number' ? (a.months > 0 ? Math.round(a.total / a.months) : 0) : FEE[k];
+  }
   // the goal and the "if it falls" answer from another device, when newer (the same capital:: key as the holdings)
   function pullServer() {
     if (asked.prog) return; asked.prog = 1;
@@ -174,12 +181,13 @@
   /* ── D2 + D3 · since you started, and against the fund you'd otherwise hold ──────────────────────────── */
   function sinceHTML(x) {
     if (!on('SINCE') || !x.done || !x.w.live || !(x.w.cost > 0)) return '';
-    var a = acct(), started = a && a.started ? a.started : '', fee = FEE[x.k] || 0, val = x.w.val, fund = Math.round(val * FUND_PCT / 100 / 12), li = [];
+    var a = acct(), started = a && a.started ? a.started : '', fee = feeNow(), val = x.w.val, fund = Math.round(val * FUND_PCT / 100 / 12), li = [];
     li.push('Your shares cost <b>' + inr(x.w.cost) + '</b> and are worth <b>' + inr(val) + '</b> today: ' + signed(x.w.g) + '.');
-    if (x.k === 'ma') li.push('Your plan is free. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money this month.');
+    if (fee === 0) li.push('Your plan is free. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money this month.');
+    else if (fee == null) {}                     // still loading, or it did not answer
     else if (fee <= fund) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money each month.');
     else if (fee <= fund * 1.1) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month, slightly more than the <b>' + inr(fund) + '</b> a ' + FUND_PCT + '% fund would take from the same money. It stays the same as your money grows.');
-    else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '. ' + (x.k === 'sm' ? 'LargeMidcap (₹699) or MultiAsset (free) fit this amount better.' : 'MultiAsset (free) fits this amount better.'));
+    else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '. ' + (x.k === 'sm' && fee > FEE.lm ? 'LargeMidcap (₹699) or MultiAsset (free) fit this amount better.' : 'MultiAsset (free) fits this amount better.'));
     if (x.lists && x.counted) li.push('Time so far: <b>' + x.lists + ' list' + (x.lists === 1 ? '' : 's') + ', ' + Math.max(1, x.min) + ' minute' + (x.min <= 1 ? '' : 's') + '</b>.');
     return '<div class="s2-top"><h2 id="ret-since-h">Since you started</h2><span class="s2-sub">' + (started ? esc(dayMon(started, true)) : '') + '</span></div>' +
       '<ul class="s2-facts">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + vsFund(x, started);
@@ -196,8 +204,8 @@
     for (var i = 0; i < P.dates.length; i++) if (P.dates[i] >= iso && pick.v[i] != null) { i0 = i; break; }
     for (i = P.dates.length - 1; i >= 0; i--) if (pick.v[i] != null) { i1 = i; break; }
     if (i0 < 0 || i1 <= i0) return '';
-    var fr = (pick.v[i1] / pick.v[i0] - 1) * 100, me = (x.w.g - (FEE[x.k] || 0)) / x.w.cost * 100;
-    return '<p class="s2-p ret-vs">Your shares: <b class="' + (me < 0 ? 's2-neg' : 's2-pos') + '">' + pc(me) + '</b> on what they cost, after a month’s fee. ' +
+    var fee = feeNow(), fr = (pick.v[i1] / pick.v[i0] - 1) * 100, me = (x.w.g - (fee || 0)) / x.w.cost * 100;
+    return '<p class="s2-p ret-vs">Your shares: <b class="' + (me < 0 ? 's2-neg' : 's2-pos') + '">' + pc(me) + '</b> on what they cost' + (fee > 0 ? ', after a month’s fee' : '') + '. ' +
       esc(pick.n) + ' (direct): <b class="' + (fr < 0 ? 's2-neg' : 's2-pos') + '">' + pc(fr) + '</b> since ' + esc(dayMon(P.dates[i0] + 'T12:00:00+05:30')) + '.</p>' +
       '<p class="s2-note">Your figure counts from what each holding cost; names already sold aren’t in it yet. The fund’s is its NAV, to ' + esc(dayMon(P.dates[i1] + 'T12:00:00+05:30')) + '.</p>';
   }
@@ -327,7 +335,7 @@
   /* ── P7 · a longer plan, at the right moment ─────────────────────────────────────────────────────────── */
   function upHTML(x) {
     if (!on('RENEW') || !x.done || x.lists < 2 || x.red || x.renew || !FEE[x.k] || gone('up', 91)) return '';
-    var a = acct(); if (!a || Number(a.months) !== 1 || !a.plans || !a.plans[12]) return '';
+    var a = acct(); if (!a || Number(a.months) !== 1 || !a.plans || !a.plans[12] || !(a.plans[12].save > 0)) return '';
     return '<p class="s2-p ret-up">You’ve done this ' + (x.lists === 2 ? 'twice' : x.lists + ' times') + (x.min ? ' in ' + x.min + ' minutes' : '') + '. <a href="/account/#plan" data-r="up-go">Make it a year and save ' + inr(a.plans[12].save) + ' →</a> <button type="button" class="ret-x ret-x-in" data-r="up-x" aria-label="Not now">×</button></p>';
   }
 
@@ -638,5 +646,5 @@
   })();
 
   W.mfcQR = QR;
-  W.mfcRet = { render: render, ended: ended, goalLine: goalLine, calFile: calFile };
+  W.mfcRet = { render: render, ended: ended, goalLine: goalLine, calFile: calFile, fee: feeNow };
 })();

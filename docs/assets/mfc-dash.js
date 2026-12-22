@@ -1964,11 +1964,9 @@ function renderDashboard(sub, stocks) {
   const consumed = knowTerm ? Math.min(cycleDays, Math.max(0, cycleDays - daysLeft)) : 0;
   const progPct = knowTerm ? (consumed / cycleDays) * 100 : 0;
   const expiryStr = mfDate(expiry, {day:'numeric',month:'short',year:'numeric'});
-  // v1.1.0 — a one-month SmallMicro or LargeMidcap plan renews from its own card once the next list is out (W15)
-  const renewBtn = (_subIsPinned(sub) && !_subIsFree(sub)) ? '' : _subIsFree(sub) ? _freeRenewCta() :      // V39.1 — ₹0 needs no chat
-    '<a class="renew-cta" target="_blank" rel="noopener" href="https://wa.me/917601032082?text=' +
-    encodeURIComponent('Hi MindForge Capital — I would like to renew my subscription. Strategy: ' + (sub.strategy||'') + '. Email: ' + (sub.email||'') + '.') +
-    '"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true"><path d="M20.52 3.48A11.93 11.93 0 0 0 12.04 0C5.46 0 .12 5.34.12 11.92c0 2.1.55 4.15 1.6 5.95L0 24l6.27-1.64a11.9 11.9 0 0 0 5.77 1.47h.01c6.58 0 11.92-5.34 11.92-11.92 0-3.18-1.24-6.18-3.45-8.43z"/></svg>Renew on WhatsApp</a>';
+  // v1.1.0 — a one-month SmallMicro or LargeMidcap plan renews from its own card once the next list is out (W15).
+  // v1.3.8 — a longer one too: its card is on the page for the last 14 days, so a second "Renew on WhatsApp" up here is gone (and one with nothing to pay has nothing to discuss)
+  const renewBtn = _subIsFree(sub) ? _freeRenewCta() : '';      // V39.1 — ₹0 needs no chat
 
   // V35.2 — the "Subscription · N days left" tile was retired (see the stats-row
   // note), but the URGENCY it computed was never only its own: progClass and
@@ -7880,7 +7878,10 @@ function showExpired(name, rn){
   var nm = String(name || '').replace(/ /g, ' ').trim();
   var free = /multiasset/i.test(nm), box = document.getElementById('error-renew');
   if (rn && box && typeof window.mfcRenewInto === 'function') {       // v1.1.0 — W15: their own facts, and three equal ways on
-    showError('Your month with ' + nm.replace(/^MindForge /, '').replace(/ (\d+)$/, '\u00A0$1') + ' has ended', 'It stopped by itself, as it said it would. Nothing renews or charges on its own, and your shares stay in your own account.');
+    // v1.3.8: a plan can be any length to 12 months, or one day's look
+    var mo = rn.months == null ? 1 : Number(rn.months), bk = nm.replace(/^MindForge /, '').replace(/ (\d+)$/, '\u00A0$1');
+    showError('Your ' + (!mo ? 'look at ' + bk + ' has' : mo === 1 ? 'month with ' + bk + ' has' : mo === 12 ? 'year with ' + bk + ' has' : mo + ' months with ' + bk + ' have') + ' ended',
+      !mo ? 'It was open for a day, as your e-mail said. Nothing renews or charges on its own.' : 'It stopped by itself, as it said it would. Nothing renews or charges on its own, and your shares stay in your own account.');
     window.mfcRenewInto(box, rn);
     return;
   }

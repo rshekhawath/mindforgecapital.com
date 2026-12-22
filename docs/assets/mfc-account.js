@@ -9,7 +9,7 @@
   var root = D.getElementById('acc-root'); if (!root) return;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function inr(n) { return '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN'); }
-  function day(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }); }
+  function day(iso) { var d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep'); }
   function on(v) { return v === true || v === 'on' || v === 1 || v === '1'; }
   function track(e, l) { try { if (W.mfcTrack) W.mfcTrack(e, l); } catch (x) {} }
   function cookie(n) { var m = D.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
@@ -59,20 +59,24 @@
   }
   function draw() {
     var paid = A.book === 'sm' || A.book === 'lm', P = A.plans || {}, exp = new Date(A.expires_at), left = Math.ceil((exp - Date.now()) / 864e5);
-    var book = esc((A.strategy || '').replace(/^MindForge\s+/, ''));
+    var book = esc((A.strategy || '').replace(/^MindForge\s+/, '')), mo = had(), free = paid && !(Number(A.price) > 0), nothing = paid && !!(A.deal && A.deal.free);
     var h = '';
     // 1 · the plan
     h += '<section class="dp-sec acc-card" id="plan" aria-labelledby="acc-plan-h"><h2 id="acc-plan-h">Your plan</h2><dl class="acc-dl">' +
       '<div><dt>Portfolio</dt><dd>' + book + '</dd></div>' +
-      '<div><dt>Plan</dt><dd>' + (paid ? (A.months > 1 ? A.months + ' months' : 'One month at a time') : 'Free') + '</dd></div>' +
+      '<div><dt>Plan</dt><dd>' + (!paid ? 'Free' : !mo ? 'A one-day look' : mo > 1 ? mo + ' months' : 'One month at a time') + '</dd></div>' +
       '<div><dt>' + (A.active ? 'Active until' : 'Ended') + '</dt><dd>' + esc(day(A.expires_at)) + (A.active && left >= 0 ? ' <small>' + left + ' day' + (left === 1 ? '' : 's') + ' left</small>' : '') + '</dd></div>' +
-      (paid ? '<div><dt>Your price</dt><dd>' + inr(A.price) + ' a month</dd></div>' : '') +
+      (paid ? '<div><dt>Your price</dt><dd>' + priceRow() + '</dd></div>' : '') +
       (A.started ? '<div><dt>With us since</dt><dd>' + esc(day(A.started)) + '</dd></div>' : '') + '</dl>';
-    if (paid) {
+    if (free) {
+      var nm = near(mo);
+      h += '<div class="acc-act"><button type="button" class="acc-btn acc-pri" data-a="renew" data-m="' + nm + '">Ask for ' + (nm === 1 ? 'another month' : nm === 12 ? 'another year' : nm + ' more months') + '<small>Free</small></button></div>' +
+        '<p class="acc-note">There’s nothing to pay. Sagar opens it by hand, and you get an e-mail.</p>';
+    } else if (paid) {
       h += '<div class="acc-act">';
       [1, 3, 6, 12].forEach(function (m) {
         var p = P[m] || {}; if (!p.price) return;
-        h += '<button type="button" class="acc-btn' + (m === 12 ? ' acc-pri' : '') + '" data-a="renew" data-m="' + m + '">' + (m === 1 ? 'Renew early: one month' : m === 12 ? 'Make it a year' : m + ' months') +
+        h += '<button type="button" class="acc-btn' + (m === 12 ? ' acc-pri' : '') + '" data-a="renew" data-m="' + m + '">' + (m === 1 ? (!A.active ? 'Renew: one month' : mo ? 'Renew early: one month' : 'Stay on: one month') : m === 12 ? (mo === 12 ? 'Another year' : 'Make it a year') : m + ' months') +
           '<small>' + inr(p.price) + (p.save ? ' · save ' + inr(p.save) : '') + '</small></button>';
       });
       h += '</div><p class="acc-note">Nothing auto-debits. Choose one and Sagar sends the payment details on WhatsApp; payments are checked at ' + esc((A.pay_times || ['9 am', '1 pm', '8 pm']).join(', ')) + '. ' +
@@ -89,7 +93,7 @@
           return '<tr><td>' + esc(r.no) + '<small>' + esc(day(r.issued_at)) + '</small></td><td>' + esc(day(r.from)) + ' – ' + esc(day(r.to)) + '<small>' + (r.months > 1 ? r.months + ' months' : 'one month') + '</small></td>' +
             '<td class="acc-n">' + inr(r.amount) + '</td><td><button type="button" class="acc-link" data-a="pdf" data-no="' + esc(r.no) + '">PDF</button></td></tr>';
         }).join('') + '</tbody></table></div>'
-        : '<p>No receipts yet. ' + (paid ? 'One is made for each payment, and it shows here.' : 'The free plan has nothing to pay.') + '</p>') + '</section>';
+        : '<p>No receipts yet. ' + (nothing ? 'Your plan has nothing to pay.' : paid ? 'One is made for each payment, and it shows here.' : 'The free plan has nothing to pay.') + '</p>') + '</section>';
     // 3 · notifications
     h += '<section class="dp-sec acc-card" id="notify" aria-labelledby="acc-nt-h"><h2 id="acc-nt-h">E-mails and messages</h2><ul class="acc-sws">' +
       sw('notify', 'When the list is out', 'An e-mail on the 1st, with the orders', A.notify) +
@@ -104,6 +108,17 @@
     root.innerHTML = h;
   }
 
+  /* v1.3.8 — the price the owner gave them (₹0 included), and any length from a day's look to 12 months */
+  function near(m) { return !(m > 1) ? 1 : m <= 4 ? 3 : m <= 8 ? 6 : 12; }                       // the plan nearest theirs
+  function priceRow() {
+    var m = had(), d = A.deal, small = function (t) { return ' <small>' + t + '</small>'; }, then = 'then ' + inr(A.price) + ' a month';
+    if (!m) return Number(A.price) > 0 ? inr(A.price) + ' a month' + small('if you stay on') : 'Free';
+    if (d && d.free) return d.keep ? 'Free' : 'Free for this plan' + small(then);
+    var total = d ? d.price : typeof A.total === 'number' ? A.total : 0;
+    if (!d) return m > 1 && total ? inr(total) + ' for ' + m + ' months' + small(inr(total / m) + ' a month') : inr(A.price) + ' a month';
+    return inr(total) + (m > 1 ? ' for ' + m + ' months' : d.keep ? ' a month' : ' for this month') + small((d.pct ? d.pct + '% off ' : 'instead of ') + inr(d.list) + (d.keep ? '' : ', ' + then));
+  }
+  function had() { return A.months == null ? 1 : Number(A.months); }
   function setSwitch(b, val) { b.setAttribute('aria-checked', val ? 'true' : 'false'); }
   root.addEventListener('click', function (e) {
     var b = e.target.closest('button'); if (!b || !A) return;
@@ -131,7 +146,8 @@
     var box = D.getElementById('acc-confirm');
     if (a === 'renew' || a === 'off' || a === 'stop' || a === 'credit') {
       var m = Number(b.getAttribute('data-m')) || 1, P = (A.plans || {})[m] || {};
-      var q = a === 'renew' ? 'Book ' + (m > 1 ? m + ' months' : 'the next month') + ' for ' + inr(P.price || A.price) + '?'
+      var none = a === 'renew' && !(Number(A.price) > 0);
+      var q = none ? 'Ask Sagar to renew it? There’s nothing to pay.' : a === 'renew' ? 'Book ' + (m > 1 ? m + ' months' : 'the next month') + ' for ' + inr(P.price || A.price) + '?'
         : a === 'off' ? 'Take next month off? Your shares stay where they are.'
         : a === 'credit' ? 'Use your free month for the next list?'
         : 'Stop after this plan? Nothing is charged, and your shares stay in your own account.';
@@ -145,7 +161,9 @@
       var c = b.getAttribute('data-c'), mm = Number(b.getAttribute('data-m')) || 1; b.disabled = true;
       post({ action: 'renew', token: T, choice: c, months: mm }).then(function () {
         track('renew', c + ':' + mm + ':account');
-        box.innerHTML = c === 'ask'
+        box.innerHTML = c === 'ask' && !(Number(A.price) > 0)
+          ? '<p><b>Done.</b> Sagar opens it by hand, and you’ll get an e-mail. There’s nothing to pay.</p>'
+          : c === 'ask'
           ? '<p><b>Booked.</b> Sagar will message you on WhatsApp with the payment details. <a href="https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’ve booked ' + (mm > 1 ? mm + ' months' : 'the next month') + ' of ' + (A.strategy || 'MindForge').replace(/ /g, ' ') + ' from my account page.') + '" target="_blank" rel="noopener noreferrer">Message him now</a></p>'
           : c === 'off' ? '<p><b>Done.</b> Next month is off.</p>'
           : c === 'credit' ? '<p><b>Done.</b> Your free month is booked for the next list.</p>'

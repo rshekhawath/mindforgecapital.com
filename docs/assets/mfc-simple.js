@@ -700,48 +700,59 @@
      the longer plans in rupees under it, a free month from an invite, and a quiet
      "Not now" (a month off, MultiAsset, LargeMidcap where the flat fee costs more) beside "Stop here", one tap away.
      After "I've paid": the times the owner checks payments by hand (Q4, P3). Off: the v1.1.0 card, renewOld(). */
+  /* v1.3.8 — a member can have their own price (₹0 included) and any length from a day's look to 12 months, set by the owner in
+     admin.html. r.price and r.plans are already theirs, r.months is what they had, and r.own says how the price is theirs. */
+  function planNear(m) { m = m == null ? 1 : Number(m); return !(m > 1) ? 1 : m <= 4 ? 3 : m <= 8 ? 6 : 12; }      // the plan offered first: the one nearest what they had
+  function askedHTML(r, m, mo, back) {
+    return Number(r.price) > 0
+      ? '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, m)) + '">Open WhatsApp again</a></div>' + back
+      : '<p class="s2-lead">You’ve asked for it, and there’s nothing to pay. I’ll open ' + mo + '’s list and e-mail you. Sagar</p>' + back;
+  }
   function renewHTML(r) {
     if (!ret('RENEW')) return renewOld(r);
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), pp = !!paper();
-    var mine = [1, 3, 6, 12].indexOf(Number(r.months)) >= 0 ? Number(r.months) : 1, P = r.plans || {};
+    var had = r.months == null ? 1 : Number(r.months), mine = planNear(had), P = r.plans || {}, free = !(Number(r.price) > 0);
     function pm(m) { return (P[m] && Number(P[m].price)) || (m === 1 ? Number(r.price) : 0); }
+    function fee(m) { return free ? 'free' : inr(pm(m)); }
     function span(m) { return m === 12 ? 'a year' : m === 1 ? 'one month' : m + ' months'; }
     var ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var book = String(r.strategy || strat() || '').replace(/^MindForge /, '').replace(/\u00a0/g, ' ');
-    var h = '<h2 class="s2-big">' + (mine > 1 && !r.expired && until ? 'Your ' + (mine === 12 ? 'year' : mine + ' months') + ' with ' + esc(book) + ' ends on ' + esc(until) + '.' :
+    var h = '<h2 class="s2-big">' + (had > 1 && !r.expired && until ? 'Your ' + (had === 12 ? 'year' : had + ' months') + ' with ' + esc(book) + (had === 12 ? ' ends on ' : ' end on ') + esc(until) + '.' :
       r.out === false ? mo + '’s list comes out on ' + esc(wd(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
     if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
     if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e-mail you. Sagar</p>' + back();
-    if (a === 'ask') return h + '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, rn.m || mine)) + '">Open WhatsApp again</a></div>' + back();
+    if (a === 'ask') return h + askedHTML(r, rn.m || mine, mo, back());
     if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off. This page stays open with your holdings. Come back on any 1st, in one tap.</p>' + back('Changed your mind?');
     if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay. Your holdings page stays open. We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
     if (rn.step === 'pay' && r.pay) {
-      var m = rn.m || mine, fee = inr(pm(m));
+      var m = rn.m || mine, pay = inr(pm(m));
       var upi = 'upi://pay?pa=' + encodeURIComponent(r.pay.upi) + '&pn=' + encodeURIComponent(r.pay.name) + '&am=' + Number(pm(m)).toFixed(2) + '&cu=INR&tn=' + encodeURIComponent('MindForge ' + (r.month || '') + ' list' + (m > 1 ? ', ' + m + ' months' : ''));
       var qr = !touch() && typeof W.mfcQR === 'function' ? W.mfcQR(upi) : '';
-      return h + '<p class="s2-lead">Pay ' + fee + (m > 1 ? ' for ' + span(m) : '') + ', once. Nothing is saved, and nothing repeats.</p>' +
-        '<div class="s2-act"><a class="s2-btn s2-pri s2-upi" href="' + esc(upi) + '">Pay ' + fee + ' by UPI</a></div>' +
+      return h + '<p class="s2-lead">Pay ' + pay + (m > 1 ? ' for ' + span(m) : '') + ', once. Nothing is saved, and nothing repeats.</p>' +
+        '<div class="s2-act"><a class="s2-btn s2-pri s2-upi" href="' + esc(upi) + '">Pay ' + pay + ' by UPI</a></div>' +
         (qr ? '<figure class="s2-qr">' + qr + '<figcaption>On a laptop? Scan this with any UPI app on your phone.</figcaption></figure>' : '') +
         '<p class="s2-note">Or send it to <b>' + esc(r.pay.upi) + '</b> (' + esc(r.pay.name) + ') from any UPI app. <button type="button" class="s2-in-l" data-a="copy" data-copy="' + esc(r.pay.upi) + '">Copy</button></p>' +
         '<form class="s2-amt-f s2-paid" data-f="paid"><label for="s2-ref">Last 4 digits of the payment’s reference <span class="s2-sub">(optional, so Sagar can match it quickly)</span></label><span class="s2-amt-box"><input id="s2-ref" inputmode="numeric" maxlength="4" autocomplete="off"></span><button type="submit" class="s2-btn">I’ve paid</button></form>' + back();
     }
     var li = [], e = doneAll()[bookKey()] || {}, k = e.f && Array.isArray(e.l) ? e.l.length : 0, min = Math.round(spent(0) / 60);
-    var pi = MONTH.indexOf(String(r.month || '')), head = mine > 1 ? 'Your ' + (mine === 12 ? 'year' : mine + ' months') : pi >= 0 ? 'Your ' + MONTH[(pi + 11) % 12] : 'Your month';
+    var pi = MONTH.indexOf(String(r.month || '')), head = had > 1 ? 'Your ' + (had === 12 ? 'year' : had + ' months') : pi >= 0 ? 'Your ' + MONTH[(pi + 11) % 12] : 'Your month';
     if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '; it’s worth <b>' + inr(w.val) + '</b> today (' + pct(w.pc) + ').');
     if (!r.expired && (k || pp) && min >= 1) li.push(k ? '<b>' + k + ' list' + (k === 1 ? '' : 's') + '</b>, about ' + min + ' minute' + (min === 1 ? '' : 's') + ' in all.' : 'About ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page.');
-    if (amt > 0 && r.price) li.push(inr(r.price) + ' is <b>' + (r.price / amt * 100).toFixed(r.price / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
+    var each = pm(mine) / mine;                  // v1.3.8: a month of the plan on the button, so the two figures agree
+    if (amt > 0 && each > 0) li.push(inr(each) + (mine > 1 ? ' a month' : '') + ' is <b>' + (each / amt * 100).toFixed(each / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
     var gl = W.mfcRet && typeof W.mfcRet.goalLine === 'function' ? W.mfcRet.goalLine() : '';
     if (gl) li.push(gl);
     var next = r.changed != null && r.of ? (r.changed ? '<b>' + r.changed + ' of your ' + r.of + ' names change in ' + mo + '.</b> Without the list you won’t know which.' : 'None of your ' + r.of + ' names change in ' + mo + '.') :
       r.out === false ? mo + '’s list opens here the moment it’s out.' : '';
     var go = '<div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-go" data-m="' + mine + '">' + (r.out === false || mine > 1 ? 'Book ' : 'Continue: ') +
-      (mine > 1 ? (mine === 12 ? 'another year' : 'another ' + mine + ' months') + ' from ' + mo + '’s list' : mo + '’s list') + ', ' + inr(pm(mine)) + '</button></div>';
+      (mine > 1 ? (mine === 12 ? 'another year' : (mine === had ? 'another ' : '') + mine + ' months') + ' from ' + mo + '’s list' : mo + '’s list') + ', ' + fee(mine) + '</button></div>' +
+      (r.own && !free ? '<p class="s2-note s2-own">Your own price' + (/off$/.test(r.own) ? ', ' + esc(r.own) : '') + '.</p>' : '');
     var longer = [1, 3, 6, 12].filter(function (x) { return x !== mine && pm(x) > 0; }).map(function (x) {
       var s = P[x] && Number(P[x].save);
       return '<button type="button" class="s2-in-l" data-a="rn-go" data-m="' + x + '">' + span(x) + ' ' + inr(pm(x)) + (s > 0 ? ' (save ' + inr(s) + ')' : '') + '</button>';
     });
-    var smLow = r.book === 'sm' && amt > 0 && amt < 1390000;   // v1.3.5: where ₹1,199 a month passes a 0.94% fund by more than a tenth
+    var smLow = r.book === 'sm' && amt > 0 && pm(1) > 699 && pm(1) > amt * 0.0094 / 12 * 1.1;   // where what they pay a month passes a 0.94% fund by more than a tenth
     var not = rn.not
       ? '<div class="s2-three s2-not" id="s2-not"><button type="button" class="s2-btn" data-a="rn-off">Take a month off<small>Your holdings page stays open</small></button>' +
         '<button type="button" class="s2-btn" data-a="rn-free">Move to MultiAsset<small>Free</small></button>' +
@@ -753,7 +764,7 @@
       (Number(r.credit) > 0 ? '<p class="s2-note s2-credit">You have <b>a free month</b> from an invite. <button type="button" class="s2-in-l" data-a="rn-credit">Use it for ' + mo + '</button></p>' : '') +
       '<p class="s2-note s2-quiet"><button type="button" class="s2-in-l" data-a="rn-not" aria-expanded="' + (rn.not ? 'true' : 'false') + '" aria-controls="s2-not">Not now ›</button> · <button type="button" class="s2-in-l" data-a="rn-stop">Stop here</button></p>' + not +
       '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') +
-      ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.</p>';
+      (free ? '' : ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.') + '</p>';
     function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
   }
   function touch() { try { return W.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
@@ -774,10 +785,10 @@
   }
   function renewOld(r) {
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), li = [], pp = !!paper();
-    var fee = inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
+    var free = !(Number(r.price) > 0), fee = free ? 'Free' : inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var h = '<h2 class="s2-big">' + (r.out === false ? mo + '’s list comes out on ' + esc(dm(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
     if (a === 'paid') return h + '<p class="s2-lead">Thank you. It opens here as soon as the payment shows up, and we’ll e-mail you.</p>' + back('Not paid yet?');
-    if (a === 'ask') return h + '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r)) + '">Open WhatsApp again</a></div>' + back();
+    if (a === 'ask') return h + askedHTML(r, 1, mo, back());
     if (a === 'stop') return h + '<p class="s2-lead">You’ve stopped here, and that’s fine. Your shares stay in your own account' + (until && !r.expired ? ', and your list stays open until ' + esc(until) : '') + '. We won’t ask again.</p>' + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
     if (rn.step === 'pay' && r.pay) {
@@ -791,12 +802,12 @@
     if (r.changed != null && r.of) li.push(r.changed ? '<b>' + r.changed + ' of your ' + r.of + '</b> names changed. ' + r.stayed + ' stay.' : 'None of your ' + r.of + ' names changed.');
     var e = doneAll()[bookKey()] || {}, min = Math.round(spent(0) / 60);
     if (!r.expired && (e.f || pp) && min >= 1) li.push('You spent about <b>' + min + ' minute' + (min === 1 ? '' : 's') + '</b> on this page all month.');
-    if (amt > 0) li.push(fee + ' is <b>' + (r.price / amt * 100).toFixed(r.price / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
+    if (amt > 0 && !free) li.push(fee + ' is <b>' + (r.price / amt * 100).toFixed(r.price / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
     return h + (li.length ? '<ul class="s2-facts"><li>' + li.join('</li><li>') + '</li></ul>' : '') +
       '<div class="s2-three"><button type="button" class="s2-btn" data-a="rn-go">' + (r.out === false ? 'Book ' : 'Open ') + mo + '’s list<small>' + fee + '</small></button>' +
       '<button type="button" class="s2-btn" data-a="rn-free">Move to MultiAsset<small>Free</small></button>' +
       '<button type="button" class="s2-btn" data-a="rn-stop">Stop here<small>Nothing to pay</small></button></div>' +
-      '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') + ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.</p>';
+      '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') + (free ? '' : ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.') + '</p>';
     function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
   }
   // no e-mail or name in the link: the owner already has this request, with the member's details, in their own queue
@@ -1025,9 +1036,10 @@
     else if (a === 'real') { endPaper(); render(); var r2 = D.getElementById('s2-rebal'); if (r2) try { r2.scrollIntoView({ block: 'start' }); } catch (x) {} toast('These are the orders for the list, for real.'); }
     else if (a === 'paper-on') { startPaper(paper()); render(); toTop(); toast('Following the new list, on paper.'); }
     else if (a === 'rn-go') {
-      var ra = W._mfRenew || {}, rm = Number(b.getAttribute('data-m')) || Number(ra.months) || 1;
-      rn.m = rm; if (rm > (Number(ra.months) || 1)) track('plan_upgrade', String(rm));
-      if (ra.pay) { rn.step = 'pay'; redraw(); track('renew', 'open'); } else { W.open(renewWa(ra, rm), '_blank', 'noopener'); renewSend('ask', '', rm); }
+      var ra = W._mfRenew || {}, rm = Number(b.getAttribute('data-m')) || planNear(ra.months);
+      rn.m = rm; if (rm > planNear(ra.months)) track('plan_upgrade', String(rm));
+      if (!(Number(ra.price) > 0)) renewSend('ask', '', rm);         // v1.3.8: nothing to pay, so no UPI and no WhatsApp: straight to the owner's queue
+      else if (ra.pay) { rn.step = 'pay'; redraw(); track('renew', 'open'); } else { W.open(renewWa(ra, rm), '_blank', 'noopener'); renewSend('ask', '', rm); }
     }
     else if (a === 'rn-not') { rn.not = !rn.not; redraw(); var nb = D.querySelector('[data-a="rn-off"]'); if (rn.not && nb) try { nb.focus(); } catch (x) {} }
     else if (a === 'rn-off') { renewSend('off'); track('month_off'); }
@@ -1066,11 +1078,11 @@
   function num(v) { return Number(String(v == null ? '' : v).replace(/[,\s₹]/g, '')); }
   function onSubmit(f) {
     var k = f.getAttribute('data-f');
-    if (k === 'paid') { renewSend('paid', String((f.querySelector('input') || {}).value || '').replace(/\D/g, '').slice(-4), rn.m || Number((W._mfRenew || {}).months) || 1); return; }
+    if (k === 'paid') { renewSend('paid', String((f.querySelector('input') || {}).value || '').replace(/\D/g, '').slice(-4), rn.m || planNear((W._mfRenew || {}).months)); return; }
     if (k === 'add') {                         // v1.2.0 — D7
       var add = Math.floor(num(D.getElementById('s2-add-in').value));
       if (!(add > 0)) { toast('Enter the rupees you’re adding, such as 50,000'); return; }
-      var nv = amount() + add, fee = /smallmicro/i.test(strat()) ? 1199 : /largemidcap/i.test(strat()) ? 699 : 0;
+      var nv = amount() + add, fee = W.mfcRet && typeof W.mfcRet.fee === 'function' ? W.mfcRet.fee() : 0;      // v1.3.8: what this member pays a month
       call('setCapital', nv); W._capEntered = true; call('_capPush', strat(), nv);
       render();
       toast(fee ? inr(fee) + ' is now ' + (fee / nv * 100).toFixed(2) + '% of your ' + inr(nv) + ' a month.' : 'The buys are now sized to ' + inr(nv) + '.');

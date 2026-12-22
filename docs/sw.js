@@ -1028,7 +1028,10 @@
 // v1.3.7 (follow-up, mfc-v203): the Quant view's rupee risk is worked out on what the holdings are worth, not on the amount typed
 // under "Investing"; turnover leaves out money added (mfc-quant.js 15, mfc-quant2.js 12, mfc-quant-report.js 5).
 // v1.3.7 (follow-up 2, mfc-v204): the report's cover on an iPhone keeps every point there is room for (mfc-quant-report.js 6).
-const CACHE = 'mfc-v204';
+// v1.3.8 (mfc-v205): the owner can give a member their own price (₹0, a discount or an amount) and any plan length from 0 to 12
+// months; the dashboard and the account page show that price and length everywhere (mfc-dash.js 0d28faba, mfc-simple.js 13,
+// mfc-simple.css 8, mfc-ret.js 6, mfc-account.js 4).
+const CACHE = 'mfc-v205';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
