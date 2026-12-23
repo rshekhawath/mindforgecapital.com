@@ -1169,7 +1169,8 @@ def main() -> int:
         day = off_day
     else:
         off_px = None
-    hwritten = 0
+    import splits
+    hwritten = restated = 0
     for s in stocks:
         sym = s.get("symbol")
         px = s.get("current_price")
@@ -1193,6 +1194,7 @@ def main() -> int:
         else:
             pts.append(row)
         pts = pts[-120:]
+        restated += splits.restate_hist(sym, pts)   # v1.3.9 (split fix): older rows on today's share basis
         with open(fp, "w", encoding="utf-8") as f:
             json.dump(pts, f, separators=(",", ":"), allow_nan=False)
         hwritten += 1
@@ -1261,7 +1263,8 @@ def main() -> int:
     print(f"  Data through: {latest_update or '(unknown)'}")
     print(f"  Wrote {OUT_PATH}  ({size_mb:.2f} MB)")
     print(f"  Wrote {lite_path}  ({lite_mb:.2f} MB, -{(1-lite_mb/size_mb)*100:.0f}%)")
-    print(f"  History: {hwritten} per-symbol files (day {day}, cap 120)")
+    print(f"  History: {hwritten} per-symbol files (day {day}, cap 120)"
+          + (f"; {restated} restated for a split or bonus" if restated else ""))
     print(f"  Directory: {len(dir_urls)} pages under {os.path.join(OUT_DIR, 'stocks')}")
     print(f"  Sitemap: {smap_path}  ({n_urls} URLs — directory + screener + scores)")
     return 0

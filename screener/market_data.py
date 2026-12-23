@@ -47,6 +47,8 @@ failure keeps the previous file rather than writing a partial one.
 import csv, io, json, math, os, re, sys, time, zipfile, html as _html
 from datetime import date, datetime, timedelta, timezone
 
+import splits
+
 ROOT  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS  = os.path.join(ROOT, 'docs')
 SCR   = os.path.join(DOCS, 'screener')
@@ -579,7 +581,7 @@ def build_closes(sessions, syms, as_of):
         if sum(1 for x in v if x is not None) >= max(10, len(use) // 2):
             rows[s] = v
     return {'as_of': as_of, 'dates': [d for d, _ in use], 'rows': rows,
-            'source': 'NSE bhavcopy: official closing prices (not adjusted for corporate actions).'}
+            'source': 'NSE bhavcopy: official closing prices, restated for splits and bonuses.'}
 
 
 def build_signals(snap, sessions, as_of):
@@ -722,6 +724,9 @@ def main():
         return
     as_of = sessions[-1][0]
     log(f'bhavcopy: {len(sessions)} sessions, {sessions[0][0]} → {as_of}')
+    # v1.3.9 (split fix) — NSE's file is never adjusted, so a 1:1 bonus read as a 50% fall in its industry's month, and a member's
+    # restated price was set against an unrestated close. Every close below is on today's share basis.
+    sessions = splits.adjust_sessions(sessions)
 
     ycl = {}
     try:

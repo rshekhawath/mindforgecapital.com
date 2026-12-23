@@ -202,12 +202,22 @@ SPLIT_TOL = 0.01
 BIG_MOVE = 0.35
 
 
-def split_factor(ref: float, rec: float) -> float | None:
+def nse_factor(yahoo: str, base) -> tuple:
+    """The factor of NSE's own splits and bonuses for a pick since the baseline day, or ()."""
+    try:
+        import splits
+        k = splits.factor(yahoo.replace(".NS", ""), str(base)[:10], date.today().isoformat())
+        return (k,) if k > 1.05 else ()
+    except Exception:
+        return ()
+
+
+def split_factor(ref: float, rec: float, extra=()) -> float | None:
     """The factor separating a reference price from Yahoo's close for the same
     session, or None when the gap does not look like a corporate action. Above 1 is
     a split or bonus (Yahoo reads lower); below 1 is a consolidation."""
     gap = ref / rec
-    for f in SPLIT_FACTORS:
+    for f in (*SPLIT_FACTORS, *extra):
         if abs(gap / f - 1.0) <= SPLIT_TOL:
             return f
         if f >= 2 and abs(gap * f - 1.0) <= SPLIT_TOL:
@@ -419,7 +429,8 @@ def main() -> None:
             if ref:
                 checked += 1
                 if abs(rec / ref - 1.0) > BASE_TOL:
-                    factor = split_factor(ref, rec)
+                    # v1.3.9 (split fix): NSE's own terms too, for a factor the list above does not hold (a 10:1 bonus is 11)
+                    factor = split_factor(ref, rec, nse_factor(r["yahoo"], base))
                     if factor:
                         print(f"  ↺  {key}: {r['yahoo']} Yahoo's {base} close {rec:.2f} and {src} "
                               f"{ref:.2f} differ by a factor of {factor:g}, a split or bonus; "

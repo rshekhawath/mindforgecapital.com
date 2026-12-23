@@ -10,6 +10,8 @@ import yfinance as yf
 import sqlite3, json, os, math, time
 from datetime import datetime, timedelta
 
+import splits
+
 app = Flask(__name__)
 CORS(app)
 
@@ -485,6 +487,24 @@ def fetch_stock_info(symbol, force=False):
         bs_row = latest_col(getattr(ticker, "balance_sheet", None))
         cf_row = latest_col(getattr(ticker, "cashflow", None))
         is_row = latest_col(getattr(ticker, "income_stmt", None))
+
+        # v1.3.9 (split fix) — a split or bonus Yahoo has not finished restating: corrected here, before
+        # anything is derived, so P/B, market cap, ROCE, Graham and the rest all follow.
+        try:
+            def _newest_equity():      # (equity, share count) of the newest balance sheet
+                q = getattr(ticker, "quarterly_balance_sheet", None)
+                for _n in _FRAME_ALIASES["equity"]:
+                    if q is not None and not q.empty and _n in q.index:
+                        _v = q.loc[_n].dropna().sort_index(ascending=False)
+                        if len(_v):
+                            _s = q[_v.index[0]].get("Ordinary Shares Number")
+                            return float(_v.iloc[0]), _s
+                return None, None
+            _fixed = splits.fix_info(symbol, i, fv(bs_row, "equity"), _newest_equity)
+            if _fixed:
+                print(f"  ↺ {symbol}: restated for a split or an old share count: {', '.join(_fixed)}", flush=True)
+        except Exception as e:
+            print(f"  ! {symbol}: split check failed ({e}); Yahoo's figures kept", flush=True)
 
         # ── Reporting currency (V36.7) ──────────────────────────────────
         # See the note on fx_rate(). For the ~2 listings whose statements are in

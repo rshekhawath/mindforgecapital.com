@@ -45,6 +45,7 @@ import sys
 import time
 from datetime import datetime, timezone
 
+import splits
 import server  # for NIFTY_UNIVERSE + get_yf_symbol (Flask app object is unused)
 
 try:
@@ -194,6 +195,10 @@ def build_symbol(sym):
     if n:
         analyst["n_analysts"] = int(n)
 
+    # v1.3.9 (split fix) — on today's share basis: targets Yahoo has not restated, and years filed before a split
+    splits.fix_targets(sym, analyst)
+    splits.restate_years(sym, annual, splits.issued(sym))
+
     return {
         "symbol": sym,
         "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
@@ -203,8 +208,11 @@ def build_symbol(sym):
     }
 
 
-def _is_fresh(path):
+def _is_fresh(path, sym):
     try:
+        with open(path, encoding="utf-8") as f:   # v1.3.9 (split fix): a split since it was written makes it stale at once
+            if splits.factor(sym, json.load(f).get("updated") or "", datetime.now().date().isoformat()) != 1:
+                return False
         mtime = datetime.fromtimestamp(os.path.getmtime(path), tz=timezone.utc)
         return (datetime.now(timezone.utc) - mtime).days < FRESH_DAYS
     except Exception:
@@ -239,7 +247,7 @@ def main():
     t0 = time.time()
     for n, sym in enumerate(symbols, 1):
         out = os.path.join(OUT_DIR, _safe_name(sym) + ".json")
-        if not explicit and not force and _is_fresh(out):
+        if not explicit and not force and _is_fresh(out, sym):
             skip += 1
         else:
             try:
