@@ -410,7 +410,8 @@ def build_market(ycl, sessions, snap, rebal, as_of, prev, cons500):
     if len(vs) > 30:
         yr = [c for _, c in vs[-252:]]
         last = vs[-1][1]
-        vix = {'last': r2(last), 'pctile_1y': r2(100.0 * sum(1 for c in yr if c <= last) / len(yr), 0),
+        # v1.3.9: with its own date, like the indices (Yahoo had no 22 Dec bar, and the card printed 21 Dec's VIX as the 22nd's)
+        vix = {'as_of': vs[-1][0], 'last': r2(last), 'pctile_1y': r2(100.0 * sum(1 for c in yr if c <= last) / len(yr), 0),
                'lo_1y': r2(min(yr)), 'hi_1y': r2(max(yr)), 'm1': r2(pct(last, vs[-22][1] if len(vs) > 22 else None))}
 
     # breadth over the public snapshot, with a rolling daily history kept across runs

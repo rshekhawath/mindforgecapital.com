@@ -269,7 +269,7 @@
       var heavy = secs.filter(function (r) { return r.k !== 'Other sectors' && sT > 0 && r.v / sT > 0.25; });
       h.push('<section class="dp-sec mp-res" aria-labelledby="mp-h3"><h2 id="mp-h3">Your ' + plural(S, 'stock') + '</h2>' +
         '<h3>By size</h3>' + bars(sizes, sT, 'is-size') +
-        '<p class="dp-note">Size by today&rsquo;s market value, ranked among the ' + data.n.toLocaleString('en-IN') + ' NSE companies this site follows: the 100 largest are large cap, the next 150 mid cap, the next 250 small cap, the rest micro cap (the same rank bands as the fund categories; AMFI&rsquo;s half-yearly list can differ at the edges).</p>' +
+        '<p class="dp-note">Size by today&rsquo;s market value, ranked among the ' + data.n.toLocaleString('en-IN') + ' NSE companies this site has a market value for: the 100 largest are large cap, the next 150 mid cap, the next 250 small cap, the rest micro cap (the same rank bands as the fund categories; AMFI&rsquo;s half-yearly list can differ at the edges).</p>' +
         '<h3>By sector</h3>' + bars(secs, sT, 'is-sector') +
         (heavy.length ? '<p class="mp-note">' + heavy.map(function (r) { return esc(r.k) + ' is ' + pc(r.v / sT * 100) + ' of your stock money'; }).join('; ') + '.</p>' : '') +
         '<p class="dp-note">Sector names from the data provider; NSE&rsquo;s industry names differ.</p></section>');

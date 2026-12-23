@@ -61,13 +61,13 @@
         var inp = f.querySelector('input[type="email"]'), btn = f.querySelector('button'), msg = f.querySelector('.dp-fr-msg');
         var email = (inp && inp.value || '').trim();
         var say = function (t, cls) { if (msg) { msg.textContent = t; msg.className = 'dp-fr-msg' + (cls ? ' ' + cls : ''); } };
-        if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email)) { say('Please enter a valid e-mail address.', 'is-err'); if (inp) inp.focus(); return; }
+        if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(email)) { say('Please enter a valid e\u2011mail address.', 'is-err'); if (inp) inp.focus(); return; }
         if (btn) btn.disabled = true;
         say('Adding you…', '');
         post({ action: 'subscribe_fr', email: email, source: (location.pathname || '/').slice(0, 40) })
           .then(function (r) {
             if (r && r.status === 'ok') {
-              say(r.already ? 'You are already on the list.' : 'Done. A short welcome e-mail is on its way, with a one-click unsubscribe.', 'is-ok');
+              say(r.already ? 'You are already on the list.' : 'Done. A short welcome e\u2011mail is on its way, with a one-click unsubscribe.', 'is-ok');
               if (inp) inp.value = '';
               track('fr_subscribe', location.pathname);
             } else say((r && r.error) || 'That did not go through. Please try again in a minute.', 'is-err');
@@ -89,9 +89,9 @@
       .then(function (r) {
         box.textContent = (r && r.status === 'ok' && r.unsubscribed)
           ? 'Done: you are off the Factor Report list and nothing more will be sent.'
-          : 'That unsubscribe link did not match a subscription. If e-mails keep arriving, reply to one with “unsubscribe”.';
+          : 'That unsubscribe link did not match a subscription. If e\u2011mails keep arriving, reply to one with “unsubscribe”.';
       })
-      .catch(function () { box.textContent = 'That did not go through. Please open the link again in a minute, or reply to any of our e-mails with “unsubscribe”.'; });
+      .catch(function () { box.textContent = 'That did not go through. Please open the link again in a minute, or reply to any of our e\u2011mails with “unsubscribe”.'; });
   }
 
   // ── 5 · market weather (Learn hub) ────────────────────────────────────────
@@ -108,8 +108,8 @@
     getJSON('/screener/market.json').then(function (mk) {
       if (!mk || !mk.indices || !mk.indices.nifty50) return;
       var n = mk.indices.nifty50, rows = [];
-      if (n.vs200 != null) rows.push(['Trend', 'The Nifty 50 is <b>' + Math.abs(n.vs200).toFixed(1) + '% ' + (n.vs200 >= 0 ? 'above' : 'below') + '</b> its 200-day average.']);
-      if (mk.breadth) rows.push(['Breadth', '<b>' + Math.round(mk.breadth.above200) + '%</b> of ' + Number(mk.breadth.n).toLocaleString('en-IN') + ' NSE stocks are above their 200-day average, and ' + Math.round(mk.breadth.above50) + '% above their 50-day.']);
+      if (n.vs200 != null) rows.push(['Trend', 'The Nifty 50 is <b>' + Math.abs(n.vs200).toFixed(1) + '% ' + (n.vs200 >= 0 ? 'above' : 'below') + '</b> its 200\u2011day average.']);
+      if (mk.breadth) rows.push(['Breadth', '<b>' + Math.round(mk.breadth.above200) + '%</b> of ' + Number(mk.breadth.n).toLocaleString('en-IN') + ' NSE stocks are above their 200\u2011day average, and ' + Math.round(mk.breadth.above50) + '% above their 50\u2011day.']);
       if (mk.vix && mk.vix.last != null) rows.push(['Volatility', 'India VIX <b>' + mk.vix.last.toFixed(1) + '</b>, higher than ' + mk.vix.pctile_1y + '% of the past year’s readings.']);
       if (mk.flows) rows.push(['Flows', 'Over the last ' + mk.flows.days + ' sessions FIIs sold on <b>' + mk.flows.fii_sell_days + '</b> (net ' + crore(mk.flows.fii_net_cr) + ') and DIIs bought on <b>' + mk.flows.dii_buy_days + '</b> (net ' + crore(mk.flows.dii_net_cr) + ').']);
       var sc = mk.indices.smallcap250;
@@ -117,10 +117,10 @@
       var ss = (mk.styles || []).filter(function (x) { return x.m1 != null; }).sort(function (a, b) { return b.m1 - a.m1; });
       if (ss.length) rows.push(['Style', ss.map(function (x) { return esc(x.short) + ' <span class="' + tone(x.m1) + '">' + sgn(x.m1, 1) + '</span>'; }).join(' · ') + ' over the last month, through ETFs that track NSE’s factor indices.']);
       var key = mk.regime && mk.regime.key;
-      root.innerHTML = '<p>' + (mk.regime ? 'Today’s reading: <span class="dp-pill is-' + esc(key) + '">' + esc(mk.regime.label) + '</span> ' : '') + '<span class="dp-note">to the ' + day(mk.as_of, true) + ' close</span></p>' +
+      root.innerHTML = '<p>' + (mk.regime ? 'Today’s reading: <span class="dp-pill is-' + esc(key) + '">' + esc(mk.regime.label) + '</span> ' : '') + '<span class="dp-note">to the ' + day(mk.as_of, true) + ' close' + (n.as_of && n.as_of < mk.as_of ? ', index levels to ' + day(n.as_of, true) : '') + '</span></p>' +
         '<div class="dp-rows">' + rows.map(function (r) { return '<div class="dp-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('') + '</div>' +
         (key && LONG[key] ? '<p>' + LONG[key] + ' <span class="dp-note">General research, not a forecast.</span></p>' : '') +
-        '<p class="dp-note">Sources: NSE official closes and FII/DII provisional data; Yahoo Finance for index levels and India VIX; the MindForge stock snapshot for breadth. The label follows published rules: the trend is the Nifty 50 against its 200-session average, “nervous” is India VIX at or above its 70th percentile of the past year, and a rebound is the index at least 5% off a 3-month low after a fall of 8% or more.</p>';
+        '<p class="dp-note">Sources: NSE official closes and FII/DII provisional data; Yahoo Finance for index levels and India VIX; the MindForge stock snapshot for breadth. The label follows published rules: the trend is the Nifty 50 against its 200\u2011session average, “nervous” is India VIX at or above its 70th percentile of the past year, and a rebound is the index at least 5% off a 3-month low after a fall of 8% or more.</p>';
     });
   }
 

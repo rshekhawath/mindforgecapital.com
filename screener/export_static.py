@@ -70,6 +70,11 @@ def sanitize(obj):
 BUCKETS = ["0-9"] + [chr(c) for c in range(ord("A"), ord("Z") + 1)]
 
 
+def _shown(b: str) -> str:
+    """A bucket's name as it is printed: a range takes an en dash; the file name keeps its hyphen."""
+    return b.replace("-", "\u2013")
+
+
 def _bucket_of(sym: str) -> str:
     """First character of the ticker, folded into one of the 27 buckets."""
     c = (sym or "").strip().upper()[:1]
@@ -111,8 +116,9 @@ def _chg(v):
     if v > 0.049:
         return f"+{v:.2f}%", "up"
     if v < -0.049:
-        return f"{v:.2f}%", "dn"
-    return "0.00%", "fl"
+        return f"−{-v:.2f}%", "dn"   # v1.3.9: a true minus, as wide as the plus above it
+    # v1.3.9: a flat day still shows its own number (the Scanner and the Integrity Score do); it read "0.00%" for −0.04%
+    return (f"{'+' if v > 0 else '−'}{abs(v):.2f}%" if round(abs(v), 2) else "0.00%"), "fl"
 
 
 # ── V33.1 — THE STYLESHEET TOKEN IS NO LONGER A LITERAL IN THIS FILE ─────────
@@ -154,7 +160,7 @@ def _chg(v):
 # order rather than trusting one. The fallbacks stay as a last resort for the
 # case where none of the sources can be read at all.
 _ASSET_SOURCES = ("index.html", "login.html", "scores/index.html")
-_ASSET_FALLBACK = {"mfc-finish.css": "3400", "mfc-chrome.js": "3390"}
+_ASSET_FALLBACK = {"mfc-finish.css": "3400", "mfc-chrome.js": "3390", "mfc-offer.js": "4434"}
 
 
 def _asset_ver(name: str) -> str:
@@ -295,6 +301,7 @@ def _dir_page(title, desc, canon, h1, lede, body, crumb, day, extra_ld=None):
      revert these pages to a stylesheet the rest of the site has moved past. -->
 <link rel="stylesheet" href="/assets/mfc-dir.css?v=3560">
 <link rel="stylesheet" href="/assets/mfc-finish.css?v={_finish_ver()}">
+<script>getComputedStyle(document.documentElement).opacity</script>
 <!-- V29.2: this was the apply-only half of the site's theme script — it READ the
      saved preference but never built the nav toggle, so these 28 pages were the
      only ones on the site with no way to change theme. A visitor who arrived here
@@ -306,7 +313,7 @@ def _dir_page(title, desc, canon, h1, lede, body, crumb, day, extra_ld=None):
 (function(){{var D=document,R=D.documentElement;
 function get(){{try{{return localStorage.getItem('mfc-theme')==='dark'?'dark':'light';}}catch(e){{return'light';}}}}
 function apply(t){{var _d=t==='dark';R.setAttribute('data-theme',_d?'dark':'light');try{{var _m=D.querySelector('meta[name="theme-color"]');if(_m)_m.setAttribute('content',_d?'#080d1a':'#1a50d8');}}catch(e){{}}}}
-apply(get());
+apply(get());try{{if(/(?:^|;\\s*)mfc_dash_token=[^;]/.test(D.cookie)||localStorage.getItem('mfc_dash_token')){{var _s=D.createElement('style');_s.id='mfc-mem-pre';_s.textContent='#mfc-offer-bar .mfc-offer-inner,nav .nav-cta,#cv-back{{visibility:hidden}}';D.head.appendChild(_s);setTimeout(function(){{if(_s.parentNode)_s.remove();}},2500);}}}}catch(e){{}}
 var SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 var MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 function build(){{if(D.getElementById('mfc-theme-toggle'))return;
@@ -344,7 +351,7 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="/start/">Start here</a><a href="/learn/">Learn hub</a><a href="/faq/">FAQ &amp; team</a><a href="/methodology/">How a portfolio is built</a><a href="/risk/">Risks</a><a href="/compare/">Compare</a><a href="/fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group has-active"><summary>Tools</summary><div class="nav-group-menu"><a href="/factor-report/">Factor Report</a><a href="/fii-dii/">FII/DII activity</a><a href="/screener/" class="active">Stock Scanner</a><a href="/scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
       <a href="/login.html">Sign In</a>
-      <a href="/signup.html?strategy=multiasset" class="nav-cta">Start free</a>
+      <a href="/signup.html" class="nav-cta">Get started</a>
     </div>
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
   </div>
@@ -369,10 +376,12 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
 
 <footer class="dir-foot">
   Stock data is sourced from public filings for research and education only — <b>not investment advice</b> or a buy/sell recommendation. <b>Investment in securities market are subject to market risks. Read all the related documents carefully before investing.</b> Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.<br>
-  SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html">Disclosures &amp; Investor&nbsp;Charter</a><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br>
+  SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html">Disclosures &amp; Investor&nbsp;Charter</a><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone:&nbsp;<a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br>
   <span style="color:var(--text3)">Directory regenerated {day}.</span>
 </footer>
 
+<script>document.documentElement.classList.add('mfc-offer-off')</script>
+<script src="/assets/mfc-offer.js?v={_asset_ver('mfc-offer.js')}" defer></script>
 <script defer src="/assets/mfc-chrome.js?v={_asset_ver('mfc-chrome.js')}"></script>
 </body>
 </html>
@@ -397,12 +406,12 @@ def write_directory(stocks, out_dir, day):
         for b in BUCKETS:
             n = len(groups[b])
             if not n:
-                out.append(f'<span aria-disabled="true" title="No listings">{b}</span>')
+                out.append(f'<span aria-disabled="true" title="No listings">{_shown(b)}</span>')
             elif b == here:
-                out.append(f'<a class="here" href="{b.lower()}.html" aria-current="page">{b}</a>')
+                out.append(f'<a class="here" href="{b.lower()}.html" aria-current="page">{_shown(b)}</a>')
             else:
                 # Hub and letter pages share a directory, so the relative href is the same for both.
-                out.append(f'<a href="{b.lower()}.html" title="{n} companies starting with {b}">{b}</a>')
+                out.append(f'<a href="{b.lower()}.html" title="{n} companies starting with {_shown(b)}">{_shown(b)}</a>')
         out.append("</nav>")
         return "\n".join(out)
 
@@ -480,7 +489,7 @@ def write_directory(stocks, out_dir, day):
             continue
         first = ", ".join(_esc((s.get("name") or s["symbol"])) for s in groups[b][:3])
         hub_body.append(
-            f'<a class="dir-card" href="{b.lower()}.html"><h3>{b} — {n} companies</h3>'
+            f'<a class="dir-card" href="{b.lower()}.html"><h3>{_shown(b)} — {n} companies</h3>'
             f'<p>{first}{" and more" if n > 3 else ""}</p></a>')
     hub_body.append("</div></section>")
 
@@ -497,7 +506,7 @@ def write_directory(stocks, out_dir, day):
             h1="Every NSE-listed company, A to Z",
             lede=(f"A complete directory of the {total:,} companies listed on India's National Stock "
                   "Exchange. Each one links to a full research report — price, valuation, "
-                  "profitability, growth, balance-sheet health and a 0–100 "
+                  "profitability, growth, balance-sheet health and a 0\u2060–\u2060100 "
                   '<a href="/scores/">Integrity Score</a> — rebuilt daily from public filings. '
                   'Prefer to filter rather than browse? Use the '
                   '<a href="/screener/">Stock Scanner</a>.'),
@@ -519,7 +528,7 @@ def write_directory(stocks, out_dir, day):
         if not rows:
             continue
         canon = f"https://mindforgecapital.com/screener/stocks/{b.lower()}.html"
-        label = f"the digit {b}" if b == "0-9" else f"the letter {b}"
+        label = "a digit" if b == "0-9" else f"the letter {b}"
         body = [
             az_rail(here=b),
             '<section class="dir-sec">',
@@ -531,12 +540,12 @@ def write_directory(stocks, out_dir, day):
         written.append(canon)
         with open(os.path.join(dir_out, f"{b.lower()}.html"), "w", encoding="utf-8") as f:
             f.write(_dir_page(
-                title=f"NSE Stocks Starting With {b} — {len(rows)} Companies | MindForge Capital",
-                desc=(f"All {len(rows)} NSE-listed companies whose ticker starts with {b}. "
+                title=f"NSE Stocks Starting With {_shown(b)} — {len(rows)} Companies | MindForge Capital",
+                desc=(f"All {len(rows)} NSE-listed companies whose ticker starts with {_shown(b)}. "
                       "Share price, sector, market cap and a full research report for each, "
                       "refreshed daily."),
                 canon=canon,
-                h1=f"NSE stocks starting with {b}",
+                h1=f"NSE stocks starting with {_shown(b)}",
                 lede=(f"{len(rows)} companies listed on the National Stock Exchange of India with a "
                       f"ticker beginning with {label}. Every name links to its research report — "
                       "valuation, profitability, growth, balance sheet and Integrity Score. "
@@ -547,12 +556,12 @@ def write_directory(stocks, out_dir, day):
                      "item": "https://mindforgecapital.com/"},
                     {"@type": "ListItem", "position": 2, "name": "Stock Directory",
                      "item": "https://mindforgecapital.com/screener/stocks/"},
-                    {"@type": "ListItem", "position": 3, "name": f"Stocks starting with {b}",
+                    {"@type": "ListItem", "position": 3, "name": f"Stocks starting with {_shown(b)}",
                      "item": canon},
                 ],
                 day=day,
                 extra_ld={
-                    "@type": "ItemList", "name": f"NSE stocks starting with {b}",
+                    "@type": "ItemList", "name": f"NSE stocks starting with {_shown(b)}",
                     "numberOfItems": len(rows),
                     "itemListElement": [
                         {"@type": "ListItem", "position": i + 1,
@@ -978,6 +987,10 @@ def _write_company_files(bundle: dict, out_dir: str) -> None:
         json.dump(first, f, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
 
     kept_co = set()
+    # v1.3.9: about 1,470 companies have no multi-year financials (fetch_financials.py covers the larger ones). Saying so
+    # here saves each of their pages a request that can only fail. A file added later is picked up by the next export.
+    fin_dir = os.path.join(out_dir, "fin")
+    have_fin = set(os.listdir(fin_dir)) if os.path.isdir(fin_dir) else None
     for s in rows:
         sym = s.get("symbol")
         rec = scored.get(sym)
@@ -985,6 +998,9 @@ def _write_company_files(bundle: dict, out_dir: str) -> None:
             continue
         row = {k: s[k] for k in fields if k in s}
         row.update(rec)
+        # the same file name as fetch_financials._safe_name
+        if have_fin is not None and "".join(c if (c.isalnum() or c in "-_") else "_" for c in str(sym)).upper() + ".json" not in have_fin:
+            row["no_fin"] = True
         row["_meta"] = dict(meta, coverage=coverage)
         name = _safe_name(sym) + ".json"
         kept_co.add(name)
@@ -1143,6 +1159,8 @@ def main() -> int:
     hist_dir = os.path.join(OUT_DIR, "hist")
     os.makedirs(hist_dir, exist_ok=True)
     day = (latest_update or datetime.now(timezone.utc).isoformat())[:10]
+    built = day   # v1.3.9: the day this refresh ran. `day` below becomes the last official close's own date, and the
+    #               directory and the sitemap printed THAT as the day they were made: one to three days early since v1.2.0
     # v1.2.0 — DP6 (quant-view plan): a row used to be dated by the refresh (latest_update) while holding the
     # snapshot's price, which a morning refresh takes from the PREVIOUS session: 62% of rows were a session late.
     # Each row is now the official NSE close of the session it names, from the newest bhavcopy the refresh fetched.
@@ -1207,7 +1225,7 @@ def main() -> int:
     #    TOP of this sitemap at the highest priority. They are the crawl entry point
     #    for the per-stock URLs below them — the only place on the site where those
     #    4,250 pages have a real <a href> pointing at them.
-    dir_urls = write_directory(stocks, OUT_DIR, day)
+    dir_urls = write_directory(stocks, OUT_DIR, built)
 
     smap_path = os.path.join(OUT_DIR, "stocks-sitemap.xml")
     surfaces = [
@@ -1218,7 +1236,7 @@ def main() -> int:
         f.write('<?xml version="1.0" encoding="UTF-8"?>\n')
         f.write('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
         for u in dir_urls:
-            f.write(f"  <url><loc>{u}</loc><lastmod>{day}</lastmod>"
+            f.write(f"  <url><loc>{u}</loc><lastmod>{built}</lastmod>"
                     f"<changefreq>daily</changefreq><priority>0.8</priority></url>\n")
             n_urls += 1
         for base, prio in surfaces:
@@ -1227,7 +1245,7 @@ def main() -> int:
                 if not sym:
                     continue
                 f.write(f"  <url><loc>{base}{quote(str(sym))}</loc>"
-                        f"<lastmod>{day}</lastmod>"
+                        f"<lastmod>{built}</lastmod>"
                         f"<changefreq>daily</changefreq><priority>{prio}</priority></url>\n")
                 n_urls += 1
         f.write("</urlset>\n")

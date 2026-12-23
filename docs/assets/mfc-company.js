@@ -56,8 +56,13 @@
   // Treat "N/A" / blank as genuinely absent — the snapshot uses "N/A" as a
   // placeholder sector/industry (screener-data.js already filters it out).
   function clean(v) { if (v == null) return null; v = String(v).trim(); return (!v || v.toUpperCase() === "N/A" || v === "—") ? null : v; }
-  function fx(v, dp) { v = num(v); return v == null ? "—" : v.toFixed(dp == null ? 2 : dp); }
-  function pctS(v, dp) { v = num(v); return v == null ? "—" : v.toFixed(dp == null ? 1 : dp) + "%"; }
+  /* v1.3.9: the site's number style, as on the Scanner: a comma in the thousands, a true minus, and no "−0.0" */
+  function fx(v, dp) {
+    v = num(v); if (v == null) return "—";
+    dp = dp == null ? 2 : dp;
+    return v.toLocaleString("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp }).replace(/^-(?=[0.,]*$)/, "").replace("-", "\u2212");
+  }
+  function pctS(v, dp) { v = num(v); return v == null ? "—" : fx(v, dp == null ? 1 : dp) + "%"; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   // Negative amounts (net cash, negative working capital, a loss at some line of
   // the waterfall) carry the sign OUTSIDE the currency — "−₹96 Cr", never
@@ -560,7 +565,7 @@
     var strip = document.createElement("div");
     strip.className = "card mfx-strip";
     strip.id = "mfx-strip";
-    var desc = D.description ? esc(D.description) : "A detailed business description isn't available for this company in the current snapshot.";
+    var desc = D.description ? esc(D.description) : "A detailed business description isn’t available for this company in the current snapshot.";
     strip.innerHTML =
       '<div class="card-body">' +
         '<div class="mfx-eyebrow">What ' + esc(name) + ' does</div>' +
@@ -685,7 +690,7 @@
         "</div>" +
       "</div>") +
       // ══ V25.4: the quant lens ══════════════════════════════════════════
-      sec("Valuation", 3, "The valuation", "what today's price is asking of the business",
+      sec("Valuation", 3, "The valuation", "what today’s price is asking of the business",
       '<div class="card" id="mfxImpliedCard" style="display:none">' +
         '<div class="card-header"><span class="card-title">What this price implies</span><span class="mfx-src">reverse-DCF · arithmetic, not a forecast</span></div>' +
         '<div class="card-body"><p class="mfx-ql-lead" id="mfxImpliedLead"></p><div id="mfxImpliedHero"></div>' +
@@ -715,7 +720,7 @@
           '<p class="mfx-foot" id="mfxReRateFoot"></p></div>' +
       "</div>" +
       '<div class="card" id="mfxAnalystCard" style="display:none">' +
-        '<div class="card-header"><span class="card-title">The street\'s price targets</span><span class="mfx-src">third-party consensus · via Yahoo Finance</span></div>' +
+        '<div class="card-header"><span class="card-title">The street’s price targets</span><span class="mfx-src">third-party consensus · via Yahoo Finance</span></div>' +
         '<div class="card-body"><div class="mfx-an" id="mfxAnalystBody"></div>' +
           '<p class="mfx-foot">Aggregated <b>third-party</b> sell-side estimates published by Yahoo Finance — <b>not</b> MindForge Capital research, a price target, or investment advice. Coverage of Indian names is often thin; treat as one external data point.</p></div>' +
       "</div>") +
@@ -945,7 +950,7 @@
       }
     }
     var so = num(D.shares_outstanding);
-    if (so != null && so > 0) tile("Shares outstanding", (so / 1e7).toFixed(2) + " Cr", "Total shares issued");
+    if (so != null && so > 0) tile("Shares outstanding", (so / 1e7).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " Cr", "Total shares issued");
     var fl = num(D.float_pct), mc = num(D.market_cap_cr);
     if (fl != null && mc != null && fl > 0) tile("Free-float market cap", crStr(mc * fl / 100), fx(fl, 1) + "% of shares trade freely");
 
@@ -1132,7 +1137,7 @@
     if (ph != null && ph >= 50) U("<b>High promoter holding</b> at " + fx(ph, 1) + "% — founders retain a large stake.");
     if (cr != null && cr >= 1.5 && cr < 100) U("<b>Comfortable liquidity</b> — current ratio of " + fx(cr, 2) + ".");
     if (pe != null && pe > 0 && pe <= 15) U("<b>Modest earnings multiple</b> — P/E of " + fx(pe, 1) + "×.");
-    if (D.above_sma50 && D.above_sma200) U("<b>Above both moving averages</b> — trading over its 50- and 200-day lines.");
+    if (D.above_sma50 && D.above_sma200) U("<b>Above both moving averages</b> — trading over its 50- and 200\u2011day lines.");
 
     // watch-outs
     if (np != null && np < 0) W("<b>Loss-making</b> — " + crStr(Math.abs(np)) + " net loss over the last twelve months.");
@@ -1296,8 +1301,8 @@
         '<span class="mfx-hero-v t-' + tone + '">' + (spread >= 0 ? "+" : "\u2212") + fx(Math.abs(spread), 2) + "%</span>" +
         '<span class="mfx-hero-t">' +
           (spread >= 0
-            ? "more than a government bond pays. The company's earnings yield of <b>" + fx(ey, 2) + "%</b> sits above the " + fx(QL.RF_PCT, 2) + "% 10-year G-Sec — you are being paid something for taking equity risk."
-            : "<b>less</b> than a government bond pays. The company's earnings yield of <b>" + fx(ey, 2) + "%</b> sits below the " + fx(QL.RF_PCT, 2) + "% 10-year G-Sec, so the price implies all of the return has to come from growth.") +
+            ? "more than a government bond pays. The company’s earnings yield of <b>" + fx(ey, 2) + "%</b> sits above the " + fx(QL.RF_PCT, 2) + "% 10-year G-Sec — you are being paid something for taking equity risk."
+            : "<b>less</b> than a government bond pays. The company’s earnings yield of <b>" + fx(ey, 2) + "%</b> sits below the " + fx(QL.RF_PCT, 2) + "% 10-year G-Sec, so the price implies all of the return has to come from growth.") +
         "</span>" +
       "</div>";
 
@@ -1363,7 +1368,7 @@
     body.innerHTML = out.join("");
     var src = el("mfxPctSrc"); if (src) src.textContent = "percentile vs " + n.toLocaleString("en-IN") + " listed stocks";
     el("mfxPctFoot").innerHTML =
-      "Each marker is this company's position across every listed stock that reports the metric. " +
+      "Each marker is this company’s position across every listed stock that reports the metric. " +
       "For the multiples, further right means <b>more expensive</b>; for return on equity, further right means <b>higher quality</b>. " +
       "A cash cycle further right means <b>more days of working capital tied up</b>.";
     card.style.display = "";
@@ -1385,7 +1390,7 @@
       var share = (ebitda != null && ebitda > 0) ? (need / ebitda * 100) : null;
       cells.push('<div class="mfx-ql-cell"><div class="mfx-ql-cell-l">Grow sales ' + g + '%</div>' +
         '<div class="mfx-ql-cell-v' + (share != null && share > 100 ? " t-bad" : "") + '">' + crStr(need) + "</div>" +
-        '<div class="mfx-ql-cell-s">' + (share != null ? fx(share, 0) + "% of a year's EBITDA" : "of extra working capital") + "</div></div>");
+        '<div class="mfx-ql-cell-s">' + (share != null ? fx(share, 0) + "% of a year’s EBITDA" : "of extra working capital") + "</div></div>");
     });
     el("mfxWcGrid").innerHTML = cells.join("");
 
@@ -1398,7 +1403,7 @@
         '<span class="mfx-hero-t">' +
           (share50 == null
             ? "of extra working capital would be tied up to grow sales by half, on a " + fx(ccc, 0) + "-day cash cycle."
-            : "of a full year's EBITDA would be swallowed by working capital just to grow sales <b>50%</b> — " +
+            : "of a full year’s EBITDA would be swallowed by working capital just to grow sales <b>50%</b> — " +
               crStr(need50) + " locked up on a <b>" + fx(ccc, 0) + "-day</b> cash cycle" +
               (share50 > 100 ? ". Growth here consumes more than the business generates." : ".")) +
         "</span>" +
@@ -1444,12 +1449,12 @@
     }).join("");
 
     el("mfxReRateTable").innerHTML =
-      "<thead><tr><th>If it were valued at</th><th>P/E</th><th>Price on today's EPS</th><th>vs now</th></tr></thead><tbody>" + rows + "</tbody>";
+      "<thead><tr><th>If it were valued at</th><th>P/E</th><th>Price on today’s EPS</th><th>vs now</th></tr></thead><tbody>" + rows + "</tbody>";
     el("mfxReRateLead").innerHTML =
       "Holding earnings completely still at <b>₹" + fx(eps, 2) + "</b> per share, this is what the price would be at other points of the <b>" +
-      esc(sec) + "</b> sector's own P/E range. It isolates the multiple from the business.";
+      esc(sec) + "</b> sector’s own P/E range. It isolates the multiple from the business.";
     el("mfxReRateFoot").innerHTML =
-      "Today's earnings × another company's multiple. <b>Not a target price, forecast or recommendation</b> — " +
+      "Today’s earnings × another company’s multiple. <b>Not a target price, forecast or recommendation</b> — " +
       "earnings move too, and a stock can deserve to trade away from its sector for a long time.";
     card.style.display = "";
   }
@@ -1730,7 +1735,7 @@
     var ri = recMap[rec], out = [];
 
     out.push('<div class="mfx-an-top"><div><div class="mfx-an-up ' + (up >= 0 ? "up" : "dn") + '">' +
-      (up >= 0 ? "+" : "") + up.toFixed(1) + '%</div><div class="mfx-an-upl">' + (up >= 0 ? "upside" : "downside") +
+      (up >= 0 ? "+" : "") + fx(up, 1) + '%</div><div class="mfx-an-upl">' + (up >= 0 ? "upside" : "downside") +
       ' to the <b>₹' + fx(mean, 0) + "</b> mean target<br>from <b>₹" + fx(cur, 0) + "</b> today</div></div>" +
       (ri ? '<span class="mfx-an-rate"><i style="background:' + ri[1] + '"></i>Consensus: ' + esc(ri[0]) + "</span>" : "") + "</div>");
 
@@ -1782,7 +1787,8 @@
     // bar waits for BOTH it and the universe so the Financials/Valuation sections'
     // visibility is settled before the nav is built. The fin files are tiny static
     // JSON and the fetch is fail-soft (404 → null), so this adds no meaningful wait.
-    var finP = fetchFin(D.symbol).then(function (fin) {
+    // v1.3.9: the export marks a company that has no such file (no_fin), so its page does not ask for one.
+    var finP = (D.no_fin ? Promise.resolve(null) : fetchFin(D.symbol)).then(function (fin) {
       try { renderFinancials(D, fin); } catch (e) {}
       try { renderAnalyst(D, fin); } catch (e) {}
     }).catch(function () {});

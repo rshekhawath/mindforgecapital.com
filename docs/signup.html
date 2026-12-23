@@ -116,12 +116,14 @@ select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,0.10
 .btn-ghost{background:none;border:0.5px solid var(--border2);color:var(--text2);}
 .btn-ghost:hover{background:var(--ink3);border-color:var(--border2);transform:none;box-shadow:none;}
 .err-box{margin-top:12px;padding:12px 16px;border-radius:var(--r-sm);font-size:13px;background:rgba(220,38,38,0.06);border:0.5px solid rgba(220,38,38,0.25);color:#991b1b;display:none;}
+html[data-theme="dark"] .err-box{background:rgba(248,113,113,0.08);border-color:rgba(248,113,113,0.32);color:#fca5a5;}   /* v1.3.9: it was dark red on dark; the recovery page already had this */
 .hint{font-size:12px;color:var(--text3);margin-top:10px;text-align:center;}
 /* V37.8: display:inline-block + padding so the link's own hit box clears the
    24x24 WCAG 2.5.8 minimum this codebase already targets elsewhere (see the
    .cmp-crosslink comment on strategies.html) — measured 39x15 before, all of
    it under the "Already a subscriber?" line with no click response there. */
 .hint a{color:var(--accent);text-decoration:underline;cursor:pointer;display:inline-block;padding:5px 2px;margin:-5px -2px;}
+@media (pointer:coarse){ .hint a{ position:relative; } .hint a::after{ content:""; position:absolute; inset:-8px -8px; } }   /* v1.3.9: 44px to the touch */
 .divider{border:none;border-top:0.5px solid var(--border);margin:24px 0;}
 .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:6px;}
 @keyframes spin{to{transform:rotate(360deg);}}
@@ -338,7 +340,7 @@ input[type=email]:hover:not(:focus), input[type=text]:hover:not(:focus), input[t
 (function(){var D=document,R=D.documentElement;
 function get(){try{return localStorage.getItem('mfc-theme')==='dark'?'dark':'light';}catch(e){return'light';}}
 function apply(t){var _d=t==='dark';R.setAttribute('data-theme',_d?'dark':'light');try{var _m=D.querySelector('meta[name="theme-color"]');if(_m)_m.setAttribute('content',_d?'#080d1a':'#1a50d8');}catch(e){}}
-apply(get());
+apply(get());try{if(/(?:^|;\s*)mfc_dash_token=[^;]/.test(D.cookie)||localStorage.getItem('mfc_dash_token')){var _s=D.createElement('style');_s.id='mfc-mem-pre';_s.textContent='#mfc-offer-bar .mfc-offer-inner,nav .nav-cta,#cv-back{visibility:hidden}';D.head.appendChild(_s);setTimeout(function(){if(_s.parentNode)_s.remove();},2500);}}catch(e){}
 var SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 var MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
 function build(){if(D.getElementById('mfc-theme-toggle'))return;
@@ -349,7 +351,8 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="assets/mfc-finish.css?v=4431">
+<link rel="stylesheet" href="assets/mfc-finish.css?v=4432">
+<script>getComputedStyle(document.documentElement).opacity</script>
 <link rel="stylesheet" href="assets/mfc-ambient.css?v=143">
 <!-- V25.7: this page had no structured data at all, so Google had
      nothing to build a breadcrumb trail from and rendered the bare URL. -->
@@ -517,7 +520,7 @@ html[data-theme="dark"] .card::after{
      the body on purpose and a head link loses every equal-specificity tie
      to the page's own body styles. Measured — moving it to the head took
      .vfy-card on the dashboard from 16px to 18px of phone padding. -->
-<link rel="stylesheet" href="assets/mfc-chrome.css?v=10">
+<link rel="stylesheet" href="assets/mfc-chrome.css?v=11">
 <!-- ============================================================================
      V29.5 — THE 16px RULE: MOBILE SAFARI ZOOMS INTO ANY FIELD SMALLER THAN THIS.
      ----------------------------------------------------------------------------
@@ -661,7 +664,7 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="start/">Start here</a><a href="learn/">Learn hub</a><a href="faq/">FAQ &amp; team</a><a href="methodology/">How a portfolio is built</a><a href="risk/">Risks</a><a href="compare/">Compare</a><a href="fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group"><summary>Tools</summary><div class="nav-group-menu"><a href="factor-report/">Factor Report</a><a href="fii-dii/">FII/DII activity</a><a href="screener/">Stock Scanner</a><a href="scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
       <a href="login.html" style="color:var(--text2);">Sign In</a>
-      <a href="signup.html?strategy=multiasset" class="nav-cta">Start free</a>
+      <a href="signup.html" class="nav-cta">Get started</a>
     </div>
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
   </div>
@@ -698,7 +701,7 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
           <input type="text" id="reg-name" name="full_name" autocomplete="name" enterkeyhint="next" required>
         </div>
         <div class="form-group">
-          <label for="reg-email">E-mail</label>
+          <label for="reg-email">E&#8209;mail</label>
           <input type="email" id="reg-email" name="email" autocomplete="email" inputmode="email" enterkeyhint="next" autocapitalize="off" spellcheck="false" aria-describedby="h-email" required>
           <p class="phone-hint" id="h-email">Your dashboard link comes here.</p>
         </div>
@@ -723,7 +726,7 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
         <button class="btn" id="reg-btn" type="submit">Sign up&nbsp;&rarr;</button>
         <div class="err-box" id="reg-error" role="alert"></div>
       </form>
-      <p class="su-under" id="su-under">Nothing auto-debits&nbsp;· renew only if you want to</p>
+      <p class="su-under" id="su-under">Nothing auto&#8209;debits&nbsp;· renew only if you want to</p>
 
       <p class="su-face"><img src="assets/team/Sagar_Shekhawath.jpg?v=c5bfc11e" width="44" height="44" alt="" decoding="async"><span><b>Stuck? <a id="su-wa" href="https://wa.me/917601032082?text=Hi%20Sagar%2C%20I%E2%80%99m%20stuck%20on%20the%20sign-up%20page." target="_blank" rel="noopener noreferrer">Message me</a></b><small>Sagar Shekhawath&nbsp;· SEBI-registered Research&nbsp;Analyst <span class="su-nw">INH000032179&nbsp;· <button type="button" class="mp-link" data-mp="check">check&nbsp;it</button></span></small></span></p>
 
@@ -748,7 +751,7 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
       <p class="desc" id="ok-p" role="status"></p>
 
       <form id="ok-code" novalidate hidden>
-        <label for="code-in">Your 6-digit code</label>
+        <label for="code-in">Your 6&#8209;digit code</label>
         <input type="text" id="code-in" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" enterkeyhint="go" placeholder="&middot;&middot;&middot;&middot;&middot;&middot;" oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,6)">
         <button class="btn" id="code-btn" type="submit">Open my list&nbsp;&rarr;</button>
         <div class="err-box" id="code-err" role="alert"></div>
@@ -782,10 +785,10 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
 </div>
 
 <footer>
-  <p><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br><span class="mfc-mr-warn" style="display:inline-block;margin-top:6px;opacity:.9;max-width:32em;">Investment in securities market are subject to market risks. Read all the related documents carefully before investing. Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.</span><br>© 2026 MindForge Capital · <a href="privacy.html" style="color:var(--ink-link);">Privacy</a> · <a href="terms.html" style="color:var(--ink-link);">Terms</a></p>
+  <p><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone:&nbsp;<a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br><span class="mfc-mr-warn" style="display:inline-block;margin-top:6px;opacity:.9;max-width:32em;">Investment in securities market are subject to market risks. Read all the related documents carefully before investing. Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.</span><br>© 2026 MindForge Capital · <a href="privacy.html" style="color:var(--ink-link);">Privacy</a> · <a href="terms.html" style="color:var(--ink-link);">Terms</a></p>
 </footer>
 
-<script src="assets/mfc-plan.js?v=4"></script>
+<script src="assets/mfc-plan.js?v=5"></script>
 <script>
 var WHATSAPP_NUMBER = '917601032082';
 var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxOAkgF6naSDlx8q4mt1n3vJvd1gywpYT_iiYvt94ddYeqaniNI4ggM7idJTJHhA6RH8w/exec';
@@ -1078,7 +1081,9 @@ function mfcValidMobile(d){
 </script>
 
 
-<script defer src="assets/mfc-chrome.js?v=4496"></script>
+<script>document.documentElement.classList.add('mfc-offer-off')</script>
+<script src="assets/mfc-offer.js?v=4434" defer></script>
+<script defer src="assets/mfc-chrome.js?v=4497"></script>
 
 
 </body>

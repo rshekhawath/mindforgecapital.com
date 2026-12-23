@@ -14,9 +14,14 @@
   function track(e, l) { try { if (W.mfcTrack) W.mfcTrack(e, l); } catch (x) {} }
   function cookie(n) { var m = D.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : ''; }
   function token() { var t = cookie('mfc_dash_token'); if (!t) { try { t = localStorage.getItem('mfc_dash_token') || ''; } catch (e) {} } return t; }
+  // v1.3.9: a member only ever reads a sentence written for them (ours, or the backend's). A browser's own words are not:
+  // a lost connection is "Load failed" in Safari, and a server's error page is "Unexpected token '<'".
+  function said(m) { var e = new Error(m); e.said = 1; return e; }
+  function why(e) { return e && e.said ? e.message : 'That did not go through. Please try again in a minute.'; }
   function post(body) {
-    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); })
-      .then(function (d) { if (!d || d.status !== 'ok') throw new Error((d && (d.error || d.message)) || 'That did not go through.'); return d; });
+    return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); }, function () { throw said('Check your connection and try again.'); })
+      .then(function (d) { if (!d || d.status !== 'ok') throw said((d && (d.error || d.message)) || 'That did not go through. Please try again in a minute.'); return d; });
   }
   function toast(msg) {
     var t = D.getElementById('acc-toast'); if (!t) return;
@@ -24,15 +29,15 @@
   }
   var T = token(), A = null;
   if (!T) {
-    root.innerHTML = '<section class="dp-sec acc-card"><h2>Sign in to see your account</h2><p>This page shows your plan, your receipts and your e-mail switches once you’re signed in on this device.</p>' +
+    root.innerHTML = '<section class="dp-sec acc-card"><h2>Sign in to see your account</h2><p>This page shows your plan, your receipts and your e\u2011mail switches once you’re signed in on this device.</p>' +
       '<p><a class="acc-btn acc-pri" href="/login.html">Sign in</a></p><p class="acc-note">Not a member yet? <a href="/start/">See how it works</a>.</p></section>';
     return;
   }
   root.innerHTML = '<section class="dp-sec acc-card" aria-busy="true"><p class="acc-note">Loading your account…</p></section>';
   post({ action: 'get_account', token: T }).then(function (d) { A = d.account || {}; draw(); track('account_view', A.book || ''); })
     .catch(function (e) {
-      root.innerHTML = '<section class="dp-sec acc-card"><h2>Your account didn’t load</h2><p>' + esc(/fetch|network/i.test(e.message) ? 'Check your connection and try again.' : e.message) +
-        '</p><p><button type="button" class="acc-btn" onclick="location.reload()">Try again</button> <a class="acc-btn" href="/dashboard.html">Open my dashboard</a></p></section>';
+      root.innerHTML = '<section class="dp-sec acc-card"><h2>Your account didn’t load</h2><p>' + esc(why(e)) +
+        '</p><div class="acc-act"><button type="button" class="acc-btn" onclick="location.reload()">Try again</button><a class="acc-btn" href="/dashboard.html">Open my dashboard</a></div></section>';
     });
 
   /* the calendar: a monthly event at the time the member picks; the file is made on the device */
@@ -71,7 +76,7 @@
     if (free) {
       var nm = near(mo);
       h += '<div class="acc-act"><button type="button" class="acc-btn acc-pri" data-a="renew" data-m="' + nm + '">Ask for ' + (nm === 1 ? 'another month' : nm === 12 ? 'another year' : nm + ' more months') + '<small>Free</small></button></div>' +
-        '<p class="acc-note">There’s nothing to pay. Sagar opens it by hand, and you get an e-mail.</p>';
+        '<p class="acc-note">There’s nothing to pay. Sagar opens it by hand, and you get an e\u2011mail.</p>';
     } else if (paid) {
       h += '<div class="acc-act">';
       [1, 3, 6, 12].forEach(function (m) {
@@ -79,7 +84,7 @@
         h += '<button type="button" class="acc-btn' + (m === 12 ? ' acc-pri' : '') + '" data-a="renew" data-m="' + m + '">' + (m === 1 ? (!A.active ? 'Renew: one month' : mo ? 'Renew early: one month' : 'Stay on: one month') : m === 12 ? (mo === 12 ? 'Another year' : 'Make it a year') : m + ' months') +
           '<small>' + inr(p.price) + (p.save ? ' · save ' + inr(p.save) : '') + '</small></button>';
       });
-      h += '</div><p class="acc-note">Nothing auto-debits. Choose one and Sagar sends the payment details on WhatsApp; payments are checked at ' + esc((A.pay_times || ['9 am', '1 pm', '8 pm']).join(', ')) + '. ' +
+      h += '</div><p class="acc-note">Nothing auto\u2011debits. Choose one and Sagar sends the payment details on WhatsApp; payments are checked at ' + esc((A.pay_times || ['9 am', '1 pm', '8 pm']).join(', ').replace(/(\d) (?=[ap]m)/g, '$1\u00a0').replace(/, ([^,]*)$/, ' and $1')) + '. ' +
         'Your first paid month is <a href="/terms.html#refunds">refundable for ' + (A.refund_days || 7) + ' days</a>.</p>' +
         (Number(A.credit) > 0 ? '<p class="acc-note acc-credit">You have <b>a free month</b> from an invite. <button type="button" class="acc-link" data-a="credit">Use it for the next list</button></p>' : '');
     }
@@ -90,15 +95,15 @@
     h += '<section class="dp-sec acc-card" id="receipts" aria-labelledby="acc-rc-h"><h2 id="acc-rc-h">Receipts</h2>' +
       (R.length ? '<div class="acc-tw"><table class="acc-t"><thead><tr><th scope="col">Receipt</th><th scope="col">Period</th><th scope="col" class="acc-n">Amount</th><th scope="col"><span class="sr-only">Download</span></th></tr></thead><tbody>' +
         R.map(function (r) {
-          return '<tr><td>' + esc(r.no) + '<small>' + esc(day(r.issued_at)) + '</small></td><td>' + esc(day(r.from)) + ' – ' + esc(day(r.to)) + '<small>' + (r.months > 1 ? r.months + ' months' : 'one month') + '</small></td>' +
+          return '<tr><td>' + esc(r.no) + '<small>' + esc(day(r.issued_at)) + '</small></td><td><span class="acc-d">' + esc(day(r.from)) + ' –</span> <span class="acc-d">' + esc(day(r.to)) + '</span><small>' + (r.months > 1 ? r.months + ' months' : 'one month') + '</small></td>' +
             '<td class="acc-n">' + inr(r.amount) + '</td><td><button type="button" class="acc-link" data-a="pdf" data-no="' + esc(r.no) + '">PDF</button></td></tr>';
         }).join('') + '</tbody></table></div>'
         : '<p>No receipts yet. ' + (nothing ? 'Your plan has nothing to pay.' : paid ? 'One is made for each payment, and it shows here.' : 'The free plan has nothing to pay.') + '</p>') + '</section>';
     // 3 · notifications
     h += '<section class="dp-sec acc-card" id="notify" aria-labelledby="acc-nt-h"><h2 id="acc-nt-h">E-mails and messages</h2><ul class="acc-sws">' +
-      sw('notify', 'When the list is out', 'An e-mail on the 1st, with the orders', A.notify) +
+      sw('notify', 'When the list is out', 'An e\u2011mail on the 1st, with the orders', A.notify) +
       sw('letter', 'The founder’s letter', 'Once a month: what changed and why', A.letter) +
-      sw('digest', 'The weekly e-mail', 'Saturday morning: your week in one page', A.digest) +
+      sw('digest', 'The weekly e\u2011mail', 'Saturday morning: your week in one page', A.digest) +
       sw('wa', 'WhatsApp on the 1st', 'One message when the list is out', A.wa) + '</ul></section>';
     // 4 · calendar and tax
     h += '<section class="dp-sec acc-card" id="calendar" aria-labelledby="acc-cal-h"><h2 id="acc-cal-h">A reminder in your calendar</h2><p>A repeating event, made on this device. Pick the time that suits you:</p><div class="acc-act">' +
@@ -140,7 +145,7 @@
         var bin = atob(d.b64), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
         var x = D.createElement('a'); x.href = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })); x.download = d.name || (no + '.pdf'); D.body.appendChild(x); x.click(); x.remove();
         track('receipt_pdf', 'account');
-      }).catch(function (er) { toast(er.message || 'That did not go through.'); }).then(function () { b.disabled = false; b.textContent = 'PDF'; });
+      }).catch(function (er) { toast(why(er)); }).then(function () { b.disabled = false; b.textContent = 'PDF'; });
       return;
     }
     var box = D.getElementById('acc-confirm');
@@ -162,13 +167,13 @@
       post({ action: 'renew', token: T, choice: c, months: mm }).then(function () {
         track('renew', c + ':' + mm + ':account');
         box.innerHTML = c === 'ask' && !(Number(A.price) > 0)
-          ? '<p><b>Done.</b> Sagar opens it by hand, and you’ll get an e-mail. There’s nothing to pay.</p>'
+          ? '<p><b>Done.</b> Sagar opens it by hand, and you’ll get an e\u2011mail. There’s nothing to pay.</p>'
           : c === 'ask'
           ? '<p><b>Booked.</b> Sagar will message you on WhatsApp with the payment details. <a href="https://wa.me/917601032082?text=' + encodeURIComponent('Hi Sagar, I’ve booked ' + (mm > 1 ? mm + ' months' : 'the next month') + ' of ' + (A.strategy || 'MindForge').replace(/ /g, ' ') + ' from my account page.') + '" target="_blank" rel="noopener noreferrer">Message him now</a></p>'
           : c === 'off' ? '<p><b>Done.</b> Next month is off.</p>'
           : c === 'credit' ? '<p><b>Done.</b> Your free month is booked for the next list.</p>'
           : '<p><b>Noted.</b> Your plan ends on ' + esc(day(A.expires_at)) + '. You can come back any month.</p>';
-      }).catch(function (er) { b.disabled = false; toast(er.message || 'That did not go through.'); });
+      }).catch(function (er) { b.disabled = false; toast(why(er)); });
     }
   });
 })();

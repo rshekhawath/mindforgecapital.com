@@ -273,7 +273,7 @@
     function draw(e) {                         // v1.3.5: opens at the book's own amount; the slider's nearest step was ₹14.45 lakh for ₹15 lakh
       var amt = e ? 1e5 * Math.pow(1e4, el.value / 100) : m.amt, z = capAt(m, amt), worst = z.worst, wn = z.wn, slow = z.slow, imp = z.imp;
       D.getElementById('q2-capv').textContent = h.lakh(amt);
-      D.getElementById('q2-capo').innerHTML = '<ul class="q-facts"><li>Slowest exit <b>' + h.dx(worst) + ' days</b> (' + h.esc(wn) + ')</li><li><b>' + h.pc(slow, 0) + '</b> of the portfolio needs more than a day</li><li>Estimated cost of moving the whole portfolio <b>' + h.pc(imp, 2) + '</b> (' + h.inr(imp * amt) + ')</li></ul>';
+      D.getElementById('q2-capo').innerHTML = '<ul class="q-facts"><li>Slowest exit <b>' + h.dx(worst) + ' days</b> (' + h.esc(wn) + ')</li><li><b>' + h.pc(slow, 0) + '</b> of the portfolio needs more than a day</li><li>Estimated cost of moving the whole portfolio <b>' + h.pcTiny(imp) + '</b> (' + h.inr(imp * amt) + ')</li></ul>';
     }
     el.addEventListener('input', draw); draw();
   }
@@ -411,7 +411,7 @@
     var h = H(), r = xr(x.t) || {}, nb = r.nb || [], names = {};
     m.names.forEach(function (y) { names[y.t] = 1; });
     return '<ul class="q-facts"><li>Delivery <b>' + (h.ok(r.d20) ? h.f1(r.d20, 1) + '%' : '—') + '</b> of traded shares, 20 sessions (market median ' + h.f1(data.xe.d20_median, 0) + '%)</li>' +
-      '<li>Daily traded <b>' + h.cr(x.adv) + '</b> · your position <b>' + h.pc(x.posAdv, 2) + '</b> of a day · <b>' + h.dx(x.exit20) + '</b> days to exit · impact about <b>' + h.pc(x.impact, 2) + '</b></li>' +
+      '<li>Daily traded <b>' + h.cr(x.adv) + '</b> · your position <b>' + h.pcTiny(x.posAdv) + '</b> of a day · <b>' + h.dx(x.exit20) + '</b> days to exit · impact <b>' + (x.impact < 0.00005 ? '' : 'about ') + h.pcTiny(x.impact) + '</b></li>' +
       '<li>Price band <b>' + (r.band ? r.band + '%' : r.fo ? 'none (F&amp;O)' : '—') + '</b> · lower circuits <b>' + (r.lc || 0) + '</b>, upper <b>' + (r.uc || 0) + '</b> in 60 sessions</li>' +
       '<li>Largest opening gap <b>' + h.spc(r.gap, 1) + '</b>' + (r.gapd ? ' on ' + h.day(r.gapd) : '') + ' · estimated bid-ask spread <b>' + h.pc(r.cs, 2) + '</b> · illiquidity rank <b>' + (h.ok(r.illp) ? r.illp + ' of 100' : '—') + '</b></li></ul>' +
       (nb.length ? '<div class="q-sub"><h3>Moves most like it, across the market</h3><ul class="q-facts">' + nb.map(function (p) { return '<li>' + h.esc(p[0]) + (names[p[0]] ? ' <small>(you hold it)</small>' : '') + ' <b>' + h.f1(p[1], 2) + '</b></li>'; }).join('') + '</ul></div>' : '') +
@@ -471,7 +471,7 @@
     var b = e.target.closest && e.target.closest('[data-q2]'); if (!b) return;
     var q = b.getAttribute('data-q2');
     if (q === 'close') close(); else if (q === 'prev') step(-1); else if (q === 'next') step(1);
-    else if (q === 'tab') { tab = b.getAttribute('data-k'); draw(); var nb = dos.querySelector('[data-q2="tab"][data-k="' + tab + '"]'); if (nb) nb.focus(); H().track('quant_dossier', tab); }
+    else if (q === 'tab') { tab = b.getAttribute('data-k'); draw(); var nb = dos.querySelector('[data-q2="tab"][data-k="' + tab + '"]'); if (nb) { nb.focus(); try { nb.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e2) {} } H().track('quant_dossier', tab); }   // v1.3.9: the chosen tab comes fully into view
   }
   D.addEventListener('keydown', function (e) {
     if (!dos || dos.hidden) return;

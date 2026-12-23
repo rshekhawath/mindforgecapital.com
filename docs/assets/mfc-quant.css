@@ -31,6 +31,8 @@ html[data-theme="dark"] .q-secs a[aria-current="true"]{ background:#2563eb; bord
 .q-secs a{ transition:background-color .15s ease, color .15s ease, border-color .15s ease; }
 @media (prefers-reduced-motion:reduce){ .q-secs a{ transition:none; } }
 .q-secs::-webkit-scrollbar{ display:none; }
+/* v1.3.9: the row fades at the right while there are more sections to scroll to */
+.q-secs::after{ content:""; position:sticky; right:-2px; flex:0 0 30px; margin-left:-6px; align-self:stretch; background:linear-gradient(90deg,transparent,var(--ink,#f5f8ff) 85%); pointer-events:none; }
 .q-secs a{ flex:0 0 auto; display:inline-flex; align-items:center; min-height:36px; padding:0 13px; border-radius:999px; border:1px solid var(--border2,rgba(37,99,235,.25));
   background:var(--ink2,#fff); font-size:13.5px; font-weight:650; color:var(--text2,#1e3a5f); text-decoration:none; white-space:nowrap; }
 .q-secs a:focus-visible, .q-chip:focus-visible, .q-i:focus-visible, .q-sheet button:focus-visible{ outline:2px solid var(--accent3,#3b82f6); outline-offset:2px; }
@@ -121,12 +123,17 @@ html[data-theme="dark"] .q-tipbox{ background:#e2e8f0; color:#0c1831; }
 @media (max-width:600px){ .q-bars li, .q-tilts li{ grid-template-columns:minmax(0,7.5rem) minmax(0,1fr) 4.6rem; gap:8px; } }
 /* charts */
 .q-spark{ display:block; width:100%; height:auto; max-height:130px; margin:6px 0 0; overflow:visible; }
+.q-spark + .q-tw{ margin-top:12px; }   /* v1.3.9: the lowest point of a fall ran into the table's heading */
 .q-line{ fill:none; stroke:var(--accent,#1a50d8); stroke-width:1.6; vector-effect:non-scaling-stroke; }
 .q-line.q-neg{ stroke:#b42318; }
 .q-area{ fill:rgba(180,35,24,.1); }
 .q-area.q-aup{ fill:rgba(37,99,235,.12); }   /* v1.3.7: a return's own area; red is kept for falls */
 .q-a50{ stroke:#b45309; stroke-dasharray:4 3; } .q-a100{ stroke:#7c3aed; stroke-dasharray:2 3; }
 html[data-theme="dark"] .q-line{ stroke:#6d9bff; }
+/* v1.3.9: the line above outranked the three below in dark mode, so a fall was drawn in blue, and a stock's 50- and 100-day averages in the same blue as its price */
+html[data-theme="dark"] .q-line.q-neg{ stroke:#f87171; }
+html[data-theme="dark"] .q-line.q-a50{ stroke:#f0a04b; } html[data-theme="dark"] .q-line.q-a100{ stroke:#b794f6; }
+html[data-theme="dark"] .q-k1{ background:#6d9bff; } html[data-theme="dark"] .q-k2{ background:#f0a04b; } html[data-theme="dark"] .q-k3{ background:#b794f6; }
 .q-key{ display:inline-block; width:14px; height:3px; margin:0 4px 2px 8px; vertical-align:middle; }
 .q-keys > .q-key:first-child{ margin-left:0; }
 .q-k1{ background:var(--accent,#1a50d8); } .q-k2{ background:#b45309; } .q-k3{ background:#7c3aed; }
@@ -140,14 +147,15 @@ html[data-theme="dark"] .q-line{ stroke:#6d9bff; }
 .q-hc{ padding:8px 10px; border-radius:8px; font-size:12.5px; color:var(--text,#0c1831); min-width:0; }
 .q-hc span{ display:block; line-height:1.3; overflow-wrap:break-word; }   /* v1.3.7: whole names here too */
 .q-hc b{ display:block; font-size:15px; font-variant-numeric:tabular-nums; }
-.q-hc small{ color:var(--text2,#1e3a5f); }
+.q-hc small{ color:inherit; }   /* v1.3.9: the softer ink was too faint on the deepest tiles (3.4:1) */
 .q-hist{ display:flex; align-items:flex-end; gap:3px; height:120px; padding:6px 0 0; border-bottom:1px solid var(--border2,rgba(37,99,235,.2)); }
 .q-hb{ position:relative; flex:1 1 0; min-width:6px; background:var(--accent,#1a50d8); border-radius:3px 3px 0 0; }
 .q-hb.q-hbn{ background:#b42318; }
 .q-hb span{ position:absolute; top:-16px; left:0; right:0; text-align:center; font-size:10.5px; color:var(--text3,#475569); }
-.q-cal td{ font-size:12px; padding:5px 4px; }
+.q-cal td{ font-size:12px; padding:5px 4px; color:var(--text,#0c1831); }
 .q-checks{ list-style:none; margin:0; padding:0; columns:2; font-size:14px; }
 .q-checks li{ padding:3px 0; break-inside:avoid; } .q-yes{ color:#0b6b35; } .q-no{ color:#b42318; } .q-unk{ color:var(--text3,#475569); }
+html[data-theme="dark"] .q-yes{ color:#4ade80; } html[data-theme="dark"] .q-no{ color:#fca5a5; }   /* v1.3.9: the light theme's green and red were 2.9:1 on the dark panel */
 @media (max-width:600px){ .q-checks{ columns:1; } }
 /* the holdings sheet */
 .q-tools{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin:0 0 10px; }
@@ -183,6 +191,7 @@ html[data-theme="dark"] .q-nm{ color:#9dbcff; }
 /* the switch: a pill in the header's row (members) or a bar under the sample's tabs */
 .q-pill{ display:inline-flex; align-items:center; gap:10px; min-height:40px; padding:6px 8px 6px 14px; border-radius:999px; cursor:pointer; font:inherit; font-size:14px; font-weight:700;
   border:1px solid var(--border2,rgba(37,99,235,.3)); background:var(--ink2,#fff); color:var(--text,#0c1831); }
+@media (pointer:coarse){ .q-pill{ min-height:44px; } }
 .q-pill .q-knob{ position:relative; width:40px; height:22px; border-radius:999px; background:var(--border2,#c7d2e8); transition:background .2s; flex:0 0 auto; }
 .q-pill .q-knob::after{ content:""; position:absolute; left:2px; top:2px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .2s; }
 .q-pill[aria-checked="true"] .q-knob{ background:var(--accent,#1a50d8); }
@@ -236,6 +245,7 @@ html[data-theme="dark"] .q2-s3{ color:#fca5a5; } html[data-theme="dark"] .q2-s2{
 html[data-theme="dark"] .q2-lnk{ color:#9dbcff; }
 .q2-rng{ display:flex; flex-direction:column; gap:6px; font-size:14.5px; color:var(--text2,#1e3a5f); }
 .q2-rng input{ width:100%; max-width:520px; accent-color:var(--accent,#1a50d8); min-height:32px; }
+html[data-theme="dark"] .q2-rng input{ accent-color:#5b8def; }   /* v1.3.9: a light accent keeps the browser's dark track; the deep blue switched it to a white one */
 .q2-mac small{ display:block; font-size:12.5px; color:var(--text3,#475569); }
 .q2-h{ margin:0 0 8px; font-size:15px; font-weight:750; color:var(--text,#0c1831); }
 /* the dossier */
@@ -303,7 +313,7 @@ html.q2-open{ overflow:hidden; }
   /* the monthly returns: each year a 4 x 3 heat grid, not twelve two-line rows */
   .q-cal.q-stack tr{ grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; }
   .q-cal.q-stack td{ padding:6px 7px !important; border-radius:7px; font-size:13.5px; line-height:1.25; font-variant-numeric:tabular-nums; }
-  .q-cal.q-stack td[data-l]::before{ font-size:10px; letter-spacing:.05em; margin-bottom:1px; }
+  .q-cal.q-stack td[data-l]::before{ font-size:10px; letter-spacing:.05em; margin-bottom:1px; color:inherit; }
   .q-cal.q-stack td:empty{ box-shadow:inset 0 0 0 1px var(--border,rgba(37,99,235,.14)); }
   .q-cal.q-stack td:empty::before{ opacity:.55; }
   /* a stacked row whose first cell is a date or a level keeps its label */
@@ -489,7 +499,7 @@ html[data-theme="dark"] .q-term-l{ background:rgba(74,222,128,.12); color:#4ade8
 html[data-theme="dark"] .q2-g-stk .q2-day{ background:rgba(109,155,255,.16); } html[data-theme="dark"] .q2-g-stk .q2-tag{ background:rgba(109,155,255,.16); color:#9dbcff; }
 html[data-theme="dark"] .q2-g-in .q2-day{ background:rgba(252,211,77,.12); } html[data-theme="dark"] .q2-g-in .q2-tag{ background:rgba(252,211,77,.14); color:#fcd34d; }
 html[data-theme="dark"] .q2-g-gl .q2-day{ background:rgba(196,181,253,.13); } html[data-theme="dark"] .q2-g-gl .q2-tag{ background:rgba(196,181,253,.15); color:#c4b5fd; }
-html[data-theme="dark"] .q2-g-mfc .q2-day{ background:rgba(74,222,128,.13); } html[data-theme="dark"] .q2-g-mfc .q2-tag{ background:rgba(74,222,128,.14); color:#4ade80; }
+html[data-theme="dark"] .q2-g-mfc .q2-day{ background:rgba(74,222,128,.13); } html[data-theme="dark"] .q2-day small{ color:#b6c4dd; } html[data-theme="dark"] .q2-g-mfc .q2-tag{ background:rgba(74,222,128,.14); color:#4ade80; }
 html[data-theme="dark"] .q2-g-mfc{ background:rgba(74,222,128,.04); }
 html[data-theme="dark"] .q2-k-guess .q2-day{ background:none; box-shadow:inset 0 0 0 1.5px rgba(157,188,255,.5); }
 .q2-more{ display:inline-flex; align-items:center; min-height:40px; margin:6px 0 0; padding:0; border:0; background:none; font:inherit; font-size:14px; font-weight:650; color:var(--ink-link,#0951c6); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
@@ -508,7 +518,7 @@ html[data-theme="dark"] .q2-more{ color:#9dbcff; }
   #q-root .q-nostack thead th{ white-space:normal; vertical-align:bottom; letter-spacing:.03em; font-size:11px; }
   .q-nostack thead .q-nar{ display:inline; margin:0; font:inherit; color:inherit; }
   .q-note .q-nar{ display:inline; margin:0; font:inherit; color:inherit; }
-  .q-nostack td .q-nar{ display:inline; margin:0; font:inherit; color:inherit; white-space:nowrap; }   /* "<0.01%" in a figure's own type */
+  .q-nostack td .q-nar, .q-sheet td .q-nar{ display:inline; margin:0; font:inherit; color:inherit; white-space:nowrap; }   /* "<0.01%" in a figure's own type */
   .q-fundt th[scope="row"] small{ display:block; margin:1px 0 0; }
   .q-fundt tr.q-grp th{ padding-left:0; }
   .q-nostack td:first-child, .q-nostack th:first-child{ overflow-wrap:anywhere; }
@@ -527,13 +537,18 @@ html[data-theme="dark"] .q2-more{ color:#9dbcff; }
   .q-pb{ grid-template-columns:minmax(0,7.4rem) minmax(0,1fr) 4.2rem; gap:8px; }
   /* the holdings sheet: three figures to a line */
   .q-sheet tbody tr:not(.q-tear){ grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px 10px; }
-  .q-sheet td{ font-size:13.5px; min-width:0; overflow-wrap:anywhere; }
+  /* v1.3.9: a long label wraps inside its own column (in eleven of the twelve views they ran over each other or were cut), and the figures of one line stay level */
+  .q-sheet td{ font-size:13.5px; min-width:0; overflow-wrap:break-word; align-self:end; }
+  .q-sheet td[data-l]{ white-space:normal; }
+  .q-sheet td[data-l]::before{ line-height:1.25; margin-bottom:2px; }
+  .q-sheet td[data-l="Flags"]{ grid-column:1 / -1; }
+  .q-sheet tbody tr:not(.q-tear):has(> td[data-l="Flags"]){ grid-template-columns:repeat(2,minmax(0,1fr)); }
   .q2-ev{ grid-template-columns:2.7rem minmax(0,1fr); gap:4px 12px; padding:9px 10px; }
   .q2-day{ grid-row:1 / span 2; width:2.7rem; height:2.7rem; }
   .q2-evt{ font-size:14px; }
   .q2-tag{ display:table; margin:0 0 3px; }
   .q2-in{ grid-column:2; }
 }
-@media (max-width:350px){ .q-nostack.q-fundt th[scope="row"] small{ white-space:normal; } .q-nostack.q-fundt th, .q-nostack.q-fundt td{ padding-left:3px; padding-right:3px; } .q-nostack.q-fundt th:first-child{ padding-left:0; } .q-nostack.q-fundt td:last-child, .q-nostack.q-fundt th:last-child{ padding-right:0; } }
+@media (max-width:350px){ .q-sheet tbody tr:not(.q-tear){ grid-template-columns:repeat(2,minmax(0,1fr)); } .q-nostack.q-fundt th[scope="row"] small{ white-space:normal; } .q-nostack.q-fundt th, .q-nostack.q-fundt td{ padding-left:3px; padding-right:3px; } .q-nostack.q-fundt th:first-child{ padding-left:0; } .q-nostack.q-fundt td:last-child, .q-nostack.q-fundt th:last-child{ padding-right:0; } }
 @media (max-width:380px){ .q-nostack{ font-size:13px; } .q-nostack th, .q-nostack td{ padding:8px 4px; } .q-fundt th[scope="row"] small{ font-size:11px; } }
 @media print{ .q2-calf, .q2-more{ display:none !important; } .q-more:not([open]) > :not(summary){ display:block; } .q-scn{ break-inside:avoid; } }

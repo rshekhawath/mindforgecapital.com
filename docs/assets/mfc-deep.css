@@ -32,6 +32,12 @@ html[data-theme="dark"] .dp-short{ background:rgba(131,170,255,.07); border-colo
 /* a row of exactly four: auto-fit read 3 + 1 on an iPad, so it goes 2 + 2, then 4 across */
 @media (min-width:480px){ .dp-tiles-4{ grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media (min-width:768px){ .dp-tiles-4{ grid-template-columns:repeat(4,minmax(0,1fr)); } }
+/* v1.3.9: five cards sit three and two, and both rows are full. They sat four and one from an iPad up. */
+@media (min-width:700px){
+  .dp-tiles:has(> :nth-child(5):last-child){ grid-template-columns:repeat(6,minmax(0,1fr)); }
+  .dp-tiles:has(> :nth-child(5):last-child) > *{ grid-column:span 2; }
+  .dp-tiles:has(> :nth-child(5):last-child) > :nth-child(n+4){ grid-column:span 3; }
+}
 .dp-tile{ display:block; padding:16px 18px; border-radius:14px; background:var(--ink2,#fff); border:0.5px solid var(--border2,rgba(37,99,235,.2));
   box-shadow:0 1px 2px rgba(15,23,42,.04); text-decoration:none; color:inherit; }
 a.dp-tile{ transition:border-color .2s ease, box-shadow .2s ease, transform .2s ease; }
@@ -134,18 +140,18 @@ html[data-theme="dark"] .tdist-bar{ background:linear-gradient(180deg, rgba(96,1
 .dp-fun{ display:grid; grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr)); gap:14px; margin:12px 0; }
 .dp-fun-col{ padding:16px 18px; border-radius:14px; background:var(--ink2,#fff); border:0.5px solid var(--border2,rgba(37,99,235,.2)); }
 .dp-fun-col h3{ font-size:16px; margin:0 0 2px; }
-.dp-fun-col .dp-fun-sub{ font-size:12.5px; color:var(--text3,#475569); margin:0 0 10px; }
+.dp-sec .dp-fun-col .dp-fun-sub{ font-size:12.5px; color:var(--text3,#475569); margin:0 0 10px; }
 .dp-fun-step{ display:flex; justify-content:space-between; gap:12px; padding:7px 0; border-top:0.5px solid var(--border,rgba(37,99,235,.1)); font-size:14px; color:var(--text2,#1e3a5f); }
 .dp-fun-step b{ color:var(--text,#0c1831); font-variant-numeric:tabular-nums; }
 .dp-fun-step.is-held b{ color:var(--accent2,#2563eb); }
-.dp-fun-cost{ margin:8px 0 0; font-size:13px; color:var(--text3,#475569); }
+.dp-sec .dp-fun-cost{ margin:8px 0 0; font-size:13px; line-height:1.55; color:var(--text3,#475569); }
 
 /* compare table */
 .dp-cmp-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; margin:12px 0; border-radius:14px; border:0.5px solid var(--border2,rgba(37,99,235,.2)); background:var(--ink2,#fff); }
 .dp-cmp{ width:100%; border-collapse:collapse; min-width:760px; font-size:14px; }
 .dp-cmp th, .dp-cmp td{ padding:11px 14px; text-align:left; vertical-align:top; border-bottom:0.5px solid var(--border,rgba(37,99,235,.1)); line-height:1.5; color:var(--text2,#1e3a5f); }
 .dp-cmp thead th{ font-size:11px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--text3,#475569); background:rgba(37,99,235,.04); }
-.dp-cmp tbody th{ font-weight:750; color:var(--text,#0c1831); white-space:nowrap; }
+.dp-cmp tbody th{ font-weight:750; color:var(--text,#0c1831); width:200px; min-width:180px; }   /* v1.3.9: it may wrap; on one line it pushed the last column 9px past the frame at 1200px and up */
 .dp-cmp td.is-us{ background:rgba(37,99,235,.05); color:var(--text,#0c1831); }
 .dp-cmp tbody tr:last-child th, .dp-cmp tbody tr:last-child td{ border-bottom:0; }
 /* phones and iPads in portrait: the table needs 820px, so below a 900px window its last column (and on
@@ -157,9 +163,11 @@ html[data-theme="dark"] .tdist-bar{ background:linear-gradient(180deg, rgba(96,1
   .dp-cmp{ min-width:0; }
   .dp-cmp thead{ display:none; }
   .dp-cmp tr{ margin:0 0 12px; border-radius:14px; border:0.5px solid var(--border2,rgba(37,99,235,.2)); background:var(--ink2,#fff); overflow:hidden; }
-  .dp-cmp tbody th{ white-space:normal; padding:13px 16px 9px; font-size:15px; }
+  .dp-cmp tbody th{ width:auto; min-width:0; padding:13px 16px 9px; font-size:15px; }
   .dp-cmp td{ padding:9px 16px; }
-  .dp-cmp tr > :last-child{ border-bottom:0; }
+  /* v1.3.9: on a phone each row is a card, so the last one needs its inner lines too (the table rule above had taken them off) */
+  .dp-cmp tbody tr:last-child th, .dp-cmp tbody tr:last-child td{ border-bottom:0.5px solid var(--border,rgba(37,99,235,.1)); }
+  .dp-cmp tbody tr > :last-child, .dp-cmp tbody tr:last-child > :last-child{ border-bottom:0; }
   .dp-cmp td[data-l]::before{ content:attr(data-l); display:block; margin-bottom:2px; font-size:10.5px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--text3,#475569); }
 }
 
@@ -222,7 +230,7 @@ html[data-theme="dark"] .dp-since{ background:rgba(131,170,255,.10); border-colo
 /* V43.3 QA — a touch target is 44px tall, like every other control on a touch screen */
 @media (pointer:coarse){ .dp-more > summary{ min-height:44px; } }
 /* V44.2 — a list of nothing but links: each one a full target on touch (they measured 18px) */
-@media (pointer:coarse){ .dp-sec .dp-links li{ margin:0; } .dp-sec .dp-links a{ display:inline-block; padding:9px 0; } }
+@media (pointer:coarse){ .dp-sec .dp-links li{ margin:0; } .dp-sec .dp-links a{ display:block; padding:9px 0; } }   /* v1.3.9: block, not inline-block: an inline-block's baseline is its LAST line, so a two-line link had its bullet beside the second line */
 /* four short facts sit two-up on a phone rather than stacking */
 .dp-tiles.dp-facts{ grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); }
 .dp-tiles.dp-facts .dp-tile{ padding:14px 16px; }

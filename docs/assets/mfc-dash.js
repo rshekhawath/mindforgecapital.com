@@ -911,7 +911,7 @@ function _v412SampleCopy(){
   var t = document.querySelector('#demo-end .demo-banner-txt');
   if (t) t.innerHTML = '<b>That\u2019s the whole month.</b> ' + (ma
     ? 'MultiAsset, shown here, is free: no card, and nothing to pay.'
-    : name + ', shown here, is \u20B9' + (demoBook === 'sm' ? '1,199' : '699') + ' a month. Nothing auto-debits: you renew only if you want to.');
+    : name + ', shown here, is \u20B9' + (demoBook === 'sm' ? '1,199' : '699') + ' a month. Nothing auto\u2011debits: you renew only if you want to.');
 }
 
 async function init() {
@@ -932,8 +932,8 @@ async function init() {
     _mfLastForget();   // V44.3 — no session on this device, so no saved picks either
     // V40.3 — C8: "No Access Token" was developer vocabulary, met by a member
     // opening a bookmark on a new device. Same state, the reader's words.
-    showError('Sign in to your dashboard', 'We’ll email you a one-time code — no password needed.',
-              { action: { href: 'login.html', label: 'Email me a code →' } });
+    showError('Sign in to your dashboard', 'We’ll e\u2011mail you a one-time code — no password needed.',
+              { action: { href: 'login.html', label: 'E-mail me a code →' } });
     // V42.1 — A3: and, for someone who is not a member yet, the way in
     try { var _pros = document.getElementById('error-prospect'); if (_pros) _pros.hidden = false; } catch (e) {}
     return;
@@ -998,6 +998,11 @@ async function init() {
         return;
       }
       if (/expired/i.test(errMessage(data))) { showExpired(_expNm); return; }
+      // v1.3.9: the server's own hiccup ("Server error") refuses nobody: it said "Access Denied", with no way to try again
+      if (!isAuthFailure(data)) {
+        showError('Connection Error', 'Could not connect to the server. Your subscription is unaffected — this is a network or server hiccup.', {retry:true});
+        return;
+      }
       showError('Access Denied', errMessage(data) || 'This link is invalid or your subscription has expired.');
       return;
     }
@@ -1249,7 +1254,7 @@ function renderCycleRail(now, expiry, nextReb, daysLeft, daysToReb){
       var sub = window._currentSub || {};
       acts.innerHTML = '<a class="renew-cta" target="_blank" rel="noopener" href="https://wa.me/917601032082?text=' +
         encodeURIComponent('Hi MindForge Capital — I would like to renew my subscription. Strategy: ' +
-          (sub.strategy || '') + '. Email: ' + (sub.email || '') + '.') +
+          (sub.strategy || '') + '. E-mail: ' + (sub.email || '') + '.') +
         '"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" clip-rule="evenodd" aria-hidden="true"><path d="M20.52 3.48A11.93 11.93 0 0 0 12.04 0C5.46 0 .12 5.34.12 11.92c0 2.1.55 4.15 1.6 5.95L0 24l6.27-1.64a11.9 11.9 0 0 0 5.77 1.47h.01c6.58 0 11.92-5.34 11.92-11.92 0-3.18-1.24-6.18-3.45-8.43z"/></svg>Renew on WhatsApp</a>';
       acts.style.display = '';
     } else {
@@ -1943,8 +1948,8 @@ function renderDashboard(sub, stocks) {
   // 1:1 Zoom call benefit — personalise the WhatsApp booking message
   var _ooc = document.getElementById('oneonone-cta');
   if (_ooc) _ooc.href = 'https://wa.me/917601032082?text=' + encodeURIComponent(
-    "Hi MindForge Capital — I'd like to book my complimentary 1:1 Zoom call with Sagar Shekhawath (SEBI RA). Strategy: " +
-    (sub.strategy || '') + ". Email: " + (sub.email || '') + ".");
+    "Hi MindForge Capital — I’d like to book my complimentary 1:1 Zoom call with Sagar Shekhawath (SEBI RA). Strategy: " +
+    (sub.strategy || '') + ". E-mail: " + (sub.email || '') + ".");
 
   // Subscription urgency + progress bar
   const daysLeft = Math.max(0, daysBetween(now, expiry));
@@ -3254,7 +3259,7 @@ function refreshDrift() {
     const lo   = held[0], hi = held[held.length - 1];
     const wide = Math.abs(lo.bps) >= Math.abs(hi.bps) ? lo : hi;
     const nm   = s => escapeHtml(s.company_name || s.ticker || '');
-    const sgn  = b => (b > 0 ? '+' : '') + b;    // a signed gap always states its sign
+    const sgn  = b => (b > 0 ? '+' : b < 0 ? '\u2212' : '') + Math.abs(b);    // a signed gap always states its sign
 
     // 50, not 100: a tick draws out from the centre line and owns only its own half.
     // The 6% floor keeps the twenty-odd near-zero picks visible as ticks rather than
@@ -3269,7 +3274,7 @@ function refreshDrift() {
         : '6';
       return '<span class="drift-t ' + cls + peak + '" data-h="' + pct + '"' +
              ' title="' + nm(h.s) + ' — ' + h.actual.toFixed(2) + '% held vs ' +
-             h.target.toFixed(2) + '% model (' + (h.bps > 0 ? '+' : '') + h.bps + '\u00A0bps)">' +
+             h.target.toFixed(2) + '% model (' + sgn(h.bps) + '\u00A0bps)">' +
              '<i></i></span>';
     }).join('');
 
@@ -3606,7 +3611,7 @@ function heldClass(hr) {
 function heldLabel(s, hr, w) {
   const nm = escapeHtml(s.company_name || s.ticker || '');
   if (!hr) return nm + ' \u2014 ' + (w ? w.toFixed(2) : '\u2014') + '% model weight';
-  const sgn = (hr.bps > 0 ? '+' : '') + hr.bps;
+  const sgn = (hr.bps > 0 ? '+' : hr.bps < 0 ? '\u2212' : '') + Math.abs(hr.bps);
   const gap = hr.bps === 0 ? 'exactly on the model weight'
                            : sgn + '\u00A0bps ' + (hr.bps > 0 ? 'over' : 'under') + ' the model';
   return nm + ' \u2014 you hold ' + hr.actual.toFixed(2) + '% against a ' +
@@ -3704,8 +3709,8 @@ function renderTable(stocks) {
 
   if (!stocks.length) {
     const emptyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
-    tbody.innerHTML = `<tr><td colspan="9"><div class="tbl-empty"><div class="icon">${emptyIcon}</div><h4>No picks yet for this run</h4><p>There are no published picks for your subscription run yet. New monthly sets are released on the first business day — we'll email you when one is available.</p></div></td></tr>`;
-    mobileCards.innerHTML = `<div class="tbl-empty"><div class="icon">${emptyIcon}</div><h4>No picks yet for this run</h4><p>The model hasn't published stocks for your strategy this month.</p></div>`;
+    tbody.innerHTML = `<tr><td colspan="9"><div class="tbl-empty"><div class="icon">${emptyIcon}</div><h4>No picks yet for this run</h4><p>There are no published picks for your subscription run yet. New monthly sets are released on the first business day — we’ll e\u2011mail you when one is available.</p></div></td></tr>`;
+    mobileCards.innerHTML = `<div class="tbl-empty"><div class="icon">${emptyIcon}</div><h4>No picks yet for this run</h4><p>The model hasn’t published stocks for your strategy this month.</p></div>`;
     return;
   }
 
@@ -4893,11 +4898,11 @@ function heldMark(s, movePP){
   var tk = escapeHtml(s.ticker || '');
   if (movePP != null){
     var up = movePP > 0;
-    var lbl = tk + ' — held, and its model weight was re-scored ' +
+    var lbl = tk + ' — held, and its model weight was re\u2011scored ' +
       (up ? 'up ' : 'down ') + Math.abs(movePP).toFixed(1) +
       ' percentage points. Adjust this position to the allocation shown.';
     return '<span class="held-mark is-rw ' + (up ? 'is-up' : 'is-dn') + '" role="img" aria-label="' + lbl +
-      '" title="Weight re-scored — adjust to the allocation shown">' + (up ? '&uarr;' : '&darr;') + '</span>';
+      '" title="Weight re\u2011scored — adjust to the allocation shown">' + (up ? '&uarr;' : '&darr;') + '</span>';
   }
   return '<span class="held-mark" role="img" aria-label="' + tk +
     ' — already held, carried over from your last cycle. No order needed."' +
@@ -5829,7 +5834,7 @@ function renderWhy25() {
       terms.push('<b>Capped at 2 per industry.</b><span>A sector that dominates the ranking still cannot dominate your portfolio. Diversification is enforced by the rules, not promised.</span>');
     }
     terms.push(sizing);
-    terms.push('<b>Held for the full month.</b><span>The book is re-scored and rebalanced on the same monthly beat as the backtest — no intra-month trading, no reacting to headlines.</span>');
+    terms.push('<b>Held for the full month.</b><span>The book is re\u2011scored and rebalanced on the same monthly beat as the backtest — no intra-month trading, no reacting to headlines.</span>');
 
     body.innerHTML =
       '<div class="why25-chain">' +
@@ -7491,7 +7496,7 @@ function exportCSV() {
     });
   }
   trimRows.concat(bookRows).forEach(row => { row[1] = lines.length; lines.push(row.join(',')); });
-  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });   // v1.3.9: the marker Excel needs to read é and —
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   const strat = (currentStrategy || 'portfolio').replace(/[^a-z0-9]+/gi,'_');
@@ -7647,7 +7652,7 @@ function _setHowToStep4(){
     if (ns && (p.compareDocumentPosition(ns) & Node.DOCUMENT_POSITION_PRECEDING)) where = 'above';
   } catch (e) {}
   if (months <= 1 && _subIsFree(sub)) {           // V39.1 — a legacy 1-month free row
-    p.textContent = "This free registration was set up as a single month, so its picks stay fixed. Re-register for free (₹0) and the new registration updates itself on the 1st, with an email when each new set lands.";
+    p.textContent = "This free registration was set up as a single month, so its picks stay fixed. Re-register for free (₹0) and the new registration updates itself on the 1st, with an e\u2011mail when each new set lands.";
     return;
   }
   /* V41.1 — every plan longer than a month starts with notifications ON (apps_script.gs
@@ -7655,9 +7660,9 @@ function _setHowToStep4(){
      something that was already on. The sentence now follows the switch. */
   p.textContent = months > 1
     ? "Your book updates automatically on the 1st\u00A0— the picks here are always the current set, for as long as your subscription runs. " +
-      (_notifOn ? "\u201cE-mail when the new list lands\u201d is on, so we'll email you the moment a new set lands; the switch is " + where + "."
-                : "Turn on \u201cE-mail when the new list lands\u201d " + where + " and we'll email you the moment a new set lands.")
-    : "Your picks stay fixed for your subscription. Next month's set is published on the 1st — renew to switch to it. Automatic monthly updates and email alerts come with the 3-month plan and longer.";
+      (_notifOn ? "\u201cE-mail when the new list lands\u201d is on, so we’ll e\u2011mail you the moment a new set lands; the switch is " + where + "."
+                : "Turn on \u201cE-mail when the new list lands\u201d " + where + " and we’ll e\u2011mail you the moment a new set lands.")
+    : "Your picks stay fixed for your subscription. Next month’s set is published on the 1st — renew to switch to it. Automatic monthly updates and e\u2011mail alerts come with the 3-month plan and longer.";
 }
 
 // Called from renderDashboard() once we know the subscription. Server flag wins
@@ -7689,7 +7694,7 @@ function restoreNotifState() {
    Its own action, set_digest: an older backend answers "Invalid action" to it rather
    than flipping the rebalance flag that set_notify writes. */
 window._digestServer = false;   // set by capitalSyncLoad() from get_progress's `features`
-var DIGEST_ON_NOTE = 'On. It arrives on Saturday mornings; the e-mail has a one-click way to stop it.';
+var DIGEST_ON_NOTE = 'On. It arrives on Saturday mornings; the e\u2011mail has a one-click way to stop it.';
 function _setDigestUI(on, note, isErr) {
   var sw = document.getElementById('digest-switch'), lbl = document.getElementById('digest-label'), nt = document.getElementById('digest-note');
   if (!sw) return;
@@ -7748,7 +7753,7 @@ function saveNotifPref() {
   if (!isValid) {
     input.style.borderColor = 'var(--red)';
     input.focus();
-    showToast('Please enter a valid email');
+    showToast('Please enter a valid e\u2011mail address');
     return;
   }
   input.style.borderColor = '';
@@ -7881,7 +7886,7 @@ function showExpired(name, rn){
     // v1.3.8: a plan can be any length to 12 months, or one day's look
     var mo = rn.months == null ? 1 : Number(rn.months), bk = nm.replace(/^MindForge /, '').replace(/ (\d+)$/, '\u00A0$1');
     showError('Your ' + (!mo ? 'look at ' + bk + ' has' : mo === 1 ? 'month with ' + bk + ' has' : mo === 12 ? 'year with ' + bk + ' has' : mo + ' months with ' + bk + ' have') + ' ended',
-      !mo ? 'It was open for a day, as your e-mail said. Nothing renews or charges on its own.' : 'It stopped by itself, as it said it would. Nothing renews or charges on its own, and your shares stay in your own account.');
+      !mo ? 'It was open for a day, as your e\u2011mail said. Nothing renews or charges on its own.' : 'It stopped by itself, as it said it would. Nothing renews or charges on its own, and your shares stay in your own account.');
     window.mfcRenewInto(box, rn);
     return;
   }
@@ -9472,10 +9477,10 @@ function renderBookChange(diff, stocks){
       : ('<strong>' + yourHold + '</strong> of your ' + yourTotal + ' carry over untouched');
     line.innerHTML = orders === 0
       ? (nMoved
-          ? 'The model kept the <strong>same ' + total + '</strong> holdings and re-scored their weights. Nothing is bought or sold outright this cycle — you are <strong>rebalancing between them</strong>.' + rotSentence + rwSentence
+          ? 'The model kept the <strong>same ' + total + '</strong> holdings and re\u2011scored their weights. Nothing is bought or sold outright this cycle — you are <strong>rebalancing between them</strong>.' + rotSentence + rwSentence
           : weighted
-            ? 'The model kept the <strong>same ' + total + '</strong> holdings and re-scored their weights. Nothing is bought or sold outright this cycle — you are <strong>rebalancing between them</strong>; the Allocation column below is the target.'
-            : 'The model re-scored the universe and arrived at the <strong>same ' + total + '</strong> names. <strong>Nothing to trade this cycle</strong> — hold what you have.')
+            ? 'The model kept the <strong>same ' + total + '</strong> holdings and re\u2011scored their weights. Nothing is bought or sold outright this cycle — you are <strong>rebalancing between them</strong>; the Allocation column below is the target.'
+            : 'The model re\u2011scored the universe and arrived at the <strong>same ' + total + '</strong> names. <strong>Nothing to trade this cycle</strong> — hold what you have.')
       : ('<strong>' + nOut + '</strong> ' + (nOut === 1 ? 'name leaves' : 'names leave') +
          ' the book and <strong>' + nIn + '</strong> ' + (nIn === 1 ? 'joins' : 'join') + ' it; ' + carryPhrase +
          '.' + csSentence + ' That is <strong>' + ordersNow + '</strong> order' +
@@ -9574,7 +9579,7 @@ function renderBookChange(diff, stocks){
         (list.some(function(t){ return !_isRestricted(t) && !hbBy[String(t).toUpperCase()]; }) ? _sellAuthNote(true) : '');
     };
     /* V35.4 — ON A WEIGHT-ROTATING BOOK, "HOLD" IS NOT "DO NOTHING".
-       MultiAsset keeps the same eight ETFs every month and re-scores their
+       MultiAsset keeps the same eight ETFs every month and re\u2011scores their
        weights; that rotation IS the cycle's work. The card said so in words —
        "you are rebalancing between them; the Allocation column below is the
        target" — and then listed the eight as plain chips, leaving the member to
@@ -9666,7 +9671,7 @@ function renderBookChange(diff, stocks){
           '<button type="button" class="chg-hint-btn" onclick="_rwOpenMatch()">Match my holdings</button> gives exact orders. ' +
           'Tick each one once it is placed.</div>' +
           ((ocB.trims || []).length ? _sellAuthNote(true) : '')   // V43.1 — A1: a trim is a sale too
-        : '<div class="chg-hint">The model re-scored these. Bring each one to the Allocation shown in the table below &mdash; ' +
+        : '<div class="chg-hint">The model re\u2011scored these. Bring each one to the Allocation shown in the table below &mdash; ' +
           'no name is bought or sold outright.' +
           (ocB.rwUnknown
             ? (diff.prevQtyKnown === false
@@ -11022,7 +11027,7 @@ function renderNewerSetNotice(){
     (_subIsFree(sub) ? '<a class="cn-cta" href="signup.html?strategy=multiasset">Re-register free (₹0) to switch to it &rarr;</a>' :
     '<a class="cn-cta" target="_blank" rel="noopener" href="https://wa.me/917601032082?text=' +
     encodeURIComponent('Hi MindForge Capital — I would like to move to the latest set of picks. Strategy: ' +
-      (sub.strategy || '') + '. Email: ' + (sub.email || '') + '.') +
+      (sub.strategy || '') + '. E-mail: ' + (sub.email || '') + '.') +
     '">Renew to switch to it &rarr;</a>');
   el.hidden = false;
 }

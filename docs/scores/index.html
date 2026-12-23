@@ -24,14 +24,14 @@
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/assets/favicon-32.png" type="image/png">
 <title>Integrity Score — MindForge Capital</title>
-<meta name="description" content="Free Integrity Score for every NSE-listed company, graded 0-100 on Quality (profitability and balance-sheet health) and Value. Full scorecard for any stock.">
+<meta name="description" content="Free Integrity Score for every NSE-listed company, graded 0–100 on Quality (profitability and balance-sheet health) and Value. Full scorecard for any stock.">
 <!-- V15.2 social / Open Graph -->
 <link rel="canonical" href="https://mindforgecapital.com/scores/">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_IN">
 <meta property="og:site_name" content="MindForge Capital">
 <meta property="og:title" content="Stock Integrity Score — every NSE company, graded 0–100">
-<meta property="og:description" content="Free Integrity Score for every NSE-listed company, graded 0-100 on Quality (profitability and balance-sheet health) and Value. Full scorecard for any stock.">
+<meta property="og:description" content="Free Integrity Score for every NSE-listed company, graded 0–100 on Quality (profitability and balance-sheet health) and Value. Full scorecard for any stock.">
 <meta property="og:url" content="https://mindforgecapital.com/scores/">
 <meta property="og:image" content="https://mindforgecapital.com/assets/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -40,7 +40,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@MindForgeCap">
 <meta name="twitter:title" content="Stock Integrity Score — MindForge Capital">
-<meta name="twitter:description" content="Free Integrity Score for every NSE-listed company, graded 0-100 on Quality (profitability and balance-sheet health) and Value. Full scorecard for any stock.">
+<meta name="twitter:description" content="Free Integrity Score for every NSE-listed company, graded 0–100 on Quality (profitability and balance-sheet health) and Value. Full scorecard for any stock.">
 <meta name="twitter:image" content="https://mindforgecapital.com/assets/og-card.png">
 <meta name="theme-color" content="#1a50d8">
 <style>
@@ -121,6 +121,8 @@ nav{position:sticky;top:0;z-index:200;background:rgba(240,245,255,0.96);backdrop
    it still reads as the link it looks like. Its focus ring comes from the shared
    :focus-visible rule in mfc-finish.css, which already targets button. */
 .hero-sub .lnk{font:inherit;background:none;border:0;border-bottom:1px dashed rgba(37,99,235,.4);padding:0;line-height:inherit;display:inline}
+/* v1.3.9: the phone's 44px touch pad (below) on iPads too, where the word measured 24px */
+@media (hover:none) and (pointer:coarse){ .hero-sub .lnk{ position:relative; } .hero-sub .lnk::after{ content:""; position:absolute; left:-4px; right:-4px; top:50%; height:44px; transform:translateY(-50%); } }
 
 /* summary stats + distribution */
 .hero-panel{display:grid;grid-template-columns:auto auto 1fr;gap:26px;align-items:center;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r-lg);padding:20px 26px;margin-bottom:22px;box-shadow:0 1px 2px rgba(15,23,42,.04),0 14px 40px -22px rgba(26,80,216,.22);position:relative;overflow:hidden}
@@ -178,7 +180,9 @@ html[data-theme="dark"] .hp-seg-n{color:#0c1831}
    stay geometrically exact (painted width === true share, verified summing to
    100%) as a pointer/hover convenience, and the legend carries the real target.
    Bar 14 -> 16px is a small, geometry-neutral legibility bump. ─────────────── */
-.hp-legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:10px}
+.hp-legend{display:flex;gap:16px 4px;flex-wrap:wrap;margin-top:10px}
+/* v1.3.9: five bands in one row where five fit, 3 + 2 where they do not; "Poor" used to stand alone on a second line */
+@media (min-width:521px) and (max-width:800px), (min-width:901px) and (max-width:1279px){ .hp-legend{display:grid;grid-template-columns:repeat(3,max-content);gap:10px 12px} }
 .hp-leg{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text2);font-weight:500}
 .hp-leg .sw{width:10px;height:10px;border-radius:3px;flex-shrink:0}
 .hp-leg b{color:var(--white);font-weight:700;font-variant-numeric:tabular-nums}
@@ -642,7 +646,9 @@ td.company-col{white-space:normal;min-width:200px;max-width:300px}
 @keyframes skel-sweep{0%{background-position:100% 0}100%{background-position:0 0}}
 .empty-row td{text-align:center;padding:56px 24px;color:var(--text3)}
 
-.pagination{display:flex;align-items:center;justify-content:center;gap:6px;padding:20px;border-top:0.5px solid var(--border);flex-wrap:wrap}
+.pagination{display:flex;align-items:center;justify-content:center;gap:8px 6px;padding:20px;border-top:0.5px solid var(--border);flex-wrap:wrap}
+/* v1.3.9: the same phone spacing as the Scanner; at 20px the › dropped to a line of its own */
+@media (max-width:480px){ .pagination{ padding:16px 8px; } }
 .page-btn{background:var(--ink2);border:0.5px solid var(--border2);border-radius:8px;color:var(--text2);padding:6px 12px;font-size:13px;font-weight:500;cursor:pointer;transition:all .15s}
 .page-btn:hover:not(:disabled){border-color:var(--accent3);color:var(--accent)}
 .page-btn.active{background:linear-gradient(135deg,#1a50d8 0%,#2563eb 46%,#0891b2 100%);color:#fff;border-color:transparent;box-shadow:0 6px 16px -6px rgba(26,80,216,.55)}
@@ -659,8 +665,6 @@ td.company-col{white-space:normal;min-width:200px;max-width:300px}
    which survive; the ink itself is a token that clears AA. */
 .page-btn:disabled{color:var(--text3);background:transparent;cursor:not-allowed}
 
-.disclaimer{font-size:11.5px;color:var(--text3);line-height:1.6;margin:14px 0 40px;max-width:820px}
-.disclaimer b{color:var(--text2)}
 
 /* toast + modal */
 /* V40.5 — like the FII/DII page's: role=status so a screen reader hears the toast,
@@ -750,7 +754,8 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="../assets/mfc-finish.css?v=4431">
+<link rel="stylesheet" href="../assets/mfc-finish.css?v=4432">
+<script>getComputedStyle(document.documentElement).opacity</script>
 <style id="mf-v149-scorecard">
 /* ── V14.9 "Deep read" — inline professional scorecard for the Integrity Score lister ── */
 .exp-caret{display:inline-block;margin-right:5px;font-size:9px;color:var(--data-mid);transition:transform .25s ease}
@@ -936,14 +941,17 @@ html[data-theme="dark"] .scr-s1{stop-color:#28bcd8}
   #tableBody tr.rowlink.expanded{box-shadow:inset 0 0 0 1.5px var(--accent),0 8px 22px -16px rgba(37,99,235,.25)}
   #tableBody tr.rowlink td{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;padding:9px 13px 10px;white-space:normal;text-align:left;border-bottom:none;min-width:0}
   #tableBody tr.rowlink td::before{content:attr(data-label);font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-  #tableBody tr.rowlink td.company-col{grid-column:1/-1;display:block!important;text-align:left!important;padding:13px 58px 11px 14px;border-bottom:0.5px solid var(--border2)}
+  #tableBody tr.rowlink td.company-col{grid-column:1/-1;max-width:none;display:block!important;text-align:left!important;padding:13px 58px 11px 14px;border-bottom:0.5px solid var(--border2)}
   #tableBody tr.rowlink td.company-col::before{display:none}
   /* rank rides the corner as a leaderboard badge (it was display:none) */
   #tableBody tr.rowlink td.rank-cell{position:absolute;top:9px;right:12px;padding:0;border:none;background:none;z-index:1;display:block;width:max-content}
   #tableBody tr.rowlink td.rank-cell::before{display:none}
   #tableBody tr.rowlink td.rank-cell .rank-cell{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;color:var(--ink-link,#0951c6);background:rgba(37,99,235,.08);border:0.5px solid var(--border2);border-radius:999px;padding:2px 9px}
   /* hero row: the composite score leads, price and intrinsic value beside it */
-  #tableBody tr.rowlink td[data-label="Integrity"],#tableBody tr.rowlink td[data-label="Price (₹)"],#tableBody tr.rowlink td[data-label="Intrinsic"]{padding-top:11px;border-bottom:0.5px solid var(--border)}
+  /* v1.3.9: the rules are set by place, not by name. The five lenses had been moved up since, so the three named cells no
+     longer shared a row: each rule covered part of a row and its cells sat 2px off their neighbours. Children 3 to 5, 6 to 8,
+     9 to 11 and 12 to 13 are the card's rows. */
+  #tableBody tr.rowlink td:nth-child(n+6):nth-child(-n+11){border-bottom:0.5px solid var(--border)}
   #tableBody .overall-cell{min-width:0;flex-direction:row;align-items:center;gap:7px;flex-wrap:wrap}
   #tableBody .overall-cell .overall-num{font-size:22px;font-weight:800;line-height:1}
   /* pillar tiles: number over a full-width mini track */
@@ -976,7 +984,7 @@ html[data-theme="dark"] .scr-s1{stop-color:#28bcd8}
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Any (web browser)",
       "browserRequirements": "Requires JavaScript.",
-      "description": "Free Integrity Score for every NSE-listed company: each graded 0-100 on Quality (profitability and balance-sheet health) and Value (how cheaply it is priced), with a full scorecard per stock.",
+      "description": "Free Integrity Score for every NSE-listed company: each graded 0–100 on Quality (profitability and balance-sheet health) and Value (how cheaply it is priced), with a full scorecard per stock.",
       "isAccessibleForFree": true,
       "publisher": {
         "@type": "Organization",
@@ -1067,12 +1075,12 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="../start/">Start here</a><a href="../learn/">Learn hub</a><a href="../faq/">FAQ &amp; team</a><a href="../methodology/">How a portfolio is built</a><a href="../risk/">Risks</a><a href="../compare/">Compare</a><a href="../fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group has-active"><summary>Tools</summary><div class="nav-group-menu"><a href="../factor-report/">Factor Report</a><a href="../fii-dii/">FII/DII activity</a><a href="../screener/">Stock Scanner</a><a href="index.html" class="active">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
       <a href="https://mindforgecapital.com/login.html">Sign In</a>
-      <a href="https://mindforgecapital.com/signup.html?strategy=multiasset" class="nav-cta">Start free</a>
+      <a href="https://mindforgecapital.com/signup.html" class="nav-cta">Get started</a>
     </div>
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
   </div>
 </nav>
-<p id="mf-ribbon" class="mf-ribbon"><span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span><a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e-mail</a></p>
+<p id="mf-ribbon" class="mf-ribbon"><span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span><a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e&#8209;mail</a></p>
 
 <main class="wrap" id="main-content">
 
@@ -1083,7 +1091,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
     <p class="hero-sub">
       Every NSE company graded <b>0–100</b> on five factor lenses — <span class="q">Quality</span>,
       <span class="v">Value</span>, <span class="g">Growth</span>, <span class="m">Momentum</span> and <span class="e">Efficiency</span>.
-      One transparent, data-driven read on a business. <button type="button" class="lnk" id="introMethod">How it's calculated →</button>
+      One transparent, data-driven read on a business. <button type="button" class="lnk" id="introMethod">How it’s calculated →</button>
     </p>
 
     <!-- summary + distribution panel -->
@@ -1114,7 +1122,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
     <!-- search -->
     <div class="search-hero">
       <span class="search-icon" aria-hidden="true"><svg class="mfi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20.5 20.5 16.2 16.2"/></svg></span>
-      <input type="text" id="globalSearch" placeholder="Search any stock — e.g. RELIANCE, TCS, INFY…" autocomplete="off" aria-label="Search stocks" role="combobox" aria-expanded="false" aria-controls="searchDropdown" aria-autocomplete="list" aria-haspopup="listbox">
+      <input type="text" id="globalSearch" placeholder="Name or symbol, e.g. TCS" autocomplete="off" aria-label="Search stocks" role="combobox" aria-expanded="false" aria-controls="searchDropdown" aria-autocomplete="list" aria-haspopup="listbox">
       <span class="search-kbd" aria-hidden="true">/</span>
       <div class="search-dropdown" id="searchDropdown" role="listbox" aria-label="Stock search results"></div>
     </div>
@@ -1207,9 +1215,9 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
   <div style="max-width:880px;margin:0 auto;padding:0 20px">
     <h2 class="mfcq-h" id="mfcq-h">Integrity Score — common questions</h2>
     <div class="mfcq-list">
-      <details class="mfcq-item"><summary><span>What is the Integrity Score?</span><i aria-hidden="true"></i></summary><div class="mfcq-a"><p>The Integrity Score is a free 0-100 grade for every NSE-listed company, built from two pillars: Quality (profitability and balance-sheet health) and Value (how cheap the stock is versus its fundamentals). It is a systematic read-out of a company's fundamentals, not a buy or sell recommendation.</p></div></details>
+      <details class="mfcq-item"><summary><span>What is the Integrity Score?</span><i aria-hidden="true"></i></summary><div class="mfcq-a"><p>The Integrity Score is a free 0–100 grade for every NSE-listed company, built from two pillars: Quality (profitability and balance-sheet health) and Value (how cheap the stock is versus its fundamentals). It is a systematic read-out of a company’s fundamentals, not a buy or sell recommendation.</p></div></details>
       <details class="mfcq-item"><summary><span>What is a good Integrity Score?</span><i aria-hidden="true"></i></summary><div class="mfcq-a"><p>Higher is better. As a rough guide, 80 and above is excellent, 65 to 79 is good, 50 to 64 is fair, 35 to 49 is weak and below 35 is poor. The score is a starting point for research — always read the full scorecard and do your own due diligence before making any decision.</p></div></details>
-      <details class="mfcq-item"><summary><span>How are Quality and Value scored?</span><i aria-hidden="true"></i></summary><div class="mfcq-a"><p>Quality is measured from metrics like return on equity, return on capital, margins, debt levels and earnings stability. Value is measured from valuation ratios such as price-to-earnings, price-to-book and free-cash-flow yield. Each company is scored against the whole NSE universe, and the two pillars combine into the overall 0-100 Integrity Score.</p></div></details>
+      <details class="mfcq-item"><summary><span>How are Quality and Value scored?</span><i aria-hidden="true"></i></summary><div class="mfcq-a"><p>Quality is measured from metrics like return on equity, return on capital, margins, debt levels and earnings stability. Value is measured from valuation ratios such as price-to-earnings, price-to-book and free-cash-flow yield. Each company is scored against the whole NSE universe, and the two pillars combine into the overall 0–100 Integrity Score.</p></div></details>
       <details class="mfcq-item"><summary><span>Is the Integrity Score free?</span><i aria-hidden="true"></i></summary><div class="mfcq-a"><p>Yes. The Integrity Score and the full scorecard for every NSE-listed company are free to use, with no sign-up required. Data is refreshed daily from public filings.</p></div></details>
     </div>
   </div>
@@ -1224,7 +1232,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
       "name": "What is the Integrity Score?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "The Integrity Score is a free 0-100 grade for every NSE-listed company, built from two pillars: Quality (profitability and balance-sheet health) and Value (how cheap the stock is versus its fundamentals). It is a systematic read-out of a company's fundamentals, not a buy or sell recommendation."
+        "text": "The Integrity Score is a free 0–100 grade for every NSE-listed company, built from two pillars: Quality (profitability and balance-sheet health) and Value (how cheap the stock is versus its fundamentals). It is a systematic read-out of a company's fundamentals, not a buy or sell recommendation."
       }
     },
     {
@@ -1240,7 +1248,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
       "name": "How are Quality and Value scored?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Quality is measured from metrics like return on equity, return on capital, margins, debt levels and earnings stability. Value is measured from valuation ratios such as price-to-earnings, price-to-book and free-cash-flow yield. Each company is scored against the whole NSE universe, and the two pillars combine into the overall 0-100 Integrity Score."
+        "text": "Quality is measured from metrics like return on equity, return on capital, margins, debt levels and earnings stability. Value is measured from valuation ratios such as price-to-earnings, price-to-book and free-cash-flow yield. Each company is scored against the whole NSE universe, and the two pillars combine into the overall 0–100 Integrity Score."
       }
     },
     {
@@ -1255,31 +1263,15 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
 }
 </script>
 
-  <!-- V30.6 — this closing block always CARRIED the site's legal footer; it just
-       was not one. Of the 21 audited pages, 19 end in a real <footer> (its sibling
-       /screener/ uses <footer class="scan-legal"> for this exact content) and only
-       this page and /fii-dii/ ended in a bare <p>, so screen-reader landmark
-       navigation found no contentinfo on either. Element only — every class, style
-       and word below is unchanged, so nothing about the rendering moves. -->
-  <footer>
-  <p class="disclaimer">
-    The Integrity Score ranks each company against the whole NSE universe on its latest available
-    fundamentals. It is a <b>research starting point, not investment advice</b> or a buy/sell recommendation.
-    Ratios for banks &amp; financials can read unusually. Data refreshed daily from public filings.
-    <br><b>Investment in securities market are subject to market risks. Read all the related documents carefully before investing.</b> Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.
-    SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html">Disclosures &amp; Investor&nbsp;Charter</a><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span>.
-  </p>
-
-  <!-- V25.7: a real, crawlable entry point to the A–Z directory. The scorecard
-       links on this page are built inside a JS template literal in a paginated
-       table, so before this line nothing in the served HTML pointed a crawler at
-       any per-stock URL. -->
-  <p class="disclaimer" style="margin-top:10px">
-    Browse every listed company instead: <a href="/screener/stocks/" style="color:var(--accent2,#2563eb);font-weight:600;text-decoration:underline;">NSE stock directory, A–Z</a>.
-  </p>
-  </footer>
-
 </main>
+
+<!-- v1.3.9: the same closing block as the Scanner and the company pages, and after <main>, where it is the page’s footer landmark -->
+<footer class="scan-legal" style="max-width:1180px;margin:20px auto 0;padding:18px 20px 8px;border-top:0.5px solid var(--border2,rgba(37,99,235,0.2));font-size:12px;line-height:1.65;color:var(--text3,#475569);text-align:center;">
+  The Integrity Score ranks each company against the whole NSE universe on its latest available fundamentals. It is a <b>research starting point, not investment advice</b> or a buy/sell recommendation. Ratios for banks &amp; financials can read unusually. Data refreshed daily from public filings. <b>Investment in securities market are subject to market risks. Read all the related documents carefully before investing.</b> Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.<br>
+  SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone:&nbsp;<a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span>
+  <!-- V25.7: a real, crawlable entry point to the A–Z directory: the scorecard links on this page are built by script -->
+  <br>Prefer to browse? Every listed company is in the <a href="/screener/stocks/" style="color:var(--accent2,#2563eb);font-weight:600;text-decoration:underline;">NSE stock directory,&nbsp;A–Z</a>.
+</footer>
 
 <!-- Toast -->
 <div class="toast-container" id="toastContainer" role="status" aria-live="polite" aria-atomic="true"></div>
@@ -1361,7 +1353,9 @@ let sortKey="market_cap_cr", sortDir=-1;   // default: largest market cap first
    "Fair" pill carrying the label "No score": the colour saying one thing and the
    word another. .gp-na is defined alongside the other five pills below. */
 function gradeCls(s){const g=MFCScores.grade(s).cls;return g==="v-strong"?"gp-strong":g==="v-good"?"gp-good":g==="v-weak"?"gp-weak":g==="v-bad"?"gp-bad":g==="na"?"gp-na":"gp-fair";}
-function fmtTone(v,d,kind){if(v==null)return`<span class="na">—</span>`;return`<span class="num ${toneClass(v,kind)}">${Number(v).toFixed(d)}</span>`;}
+/* v1.3.9: the site's number style, as on the Scanner: a comma in the thousands, a true minus, and no "−0.0" */
+function scN(v,d){return Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d}).replace(/^-(?=[0.,]*$)/,"").replace("-","−");}
+function fmtTone(v,d,kind){if(v==null)return`<span class="na">—</span>`;return`<span class="num ${toneClass(v,kind)}">${scN(v,d)}</span>`;}
 function toneClass(v,kind){if(v==null)return"";if(kind==="q")return v>=25?"v-strong":v>=15?"v-good":v>=0?"":"v-bad";if(kind==="pe")return v<0?"v-bad":v<=18?"v-good":v<=35?"":v<=60?"v-weak":"v-bad";return"";}
 function scoreCell(s){
   if(s==null)return`<div class="score-cell"><span class="score-num na">—</span></div>`;
@@ -1401,7 +1395,7 @@ function scNum(v){return typeof v==="number"&&isFinite(v);}
 function scEsc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function scFmtRaw(v,unit,dec){
   if(!scNum(v))return"—";
-  const s=Number(v).toLocaleString("en-IN",{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0});
+  const s=scN(v,dec||0);
   return unit==="%"?s+"%":unit==="x"?s+"×":unit==="d"?s+"d":s;
 }
 function scCr(v){return scNum(v)?"₹"+Number(v).toLocaleString("en-IN",{maximumFractionDigits:0})+" Cr":"—";}
@@ -1468,10 +1462,10 @@ function scPeers(d){
   const sec=(d.sector&&d.sector.trim())||"Other";
   const med=scSectorMedians()[sec];if(!med)return"";
   const rows=[
-    {k:"pe_ratio",label:"P/E",dir:"low",f:v=>v.toFixed(1)},
-    {k:"roe",label:"ROE",dir:"high",f:v=>v.toFixed(1)+"%"},
-    {k:"revenue_growth",label:"Rev growth",dir:"high",f:v=>(v>=0?"+":"−")+Math.abs(v).toFixed(1)+"%"},
-    {k:"net_margin",label:"Net margin",dir:"high",f:v=>v.toFixed(1)+"%"},
+    {k:"pe_ratio",label:"P/E",dir:"low",f:v=>scN(v,1)},
+    {k:"roe",label:"ROE",dir:"high",f:v=>scN(v,1)+"%"},
+    {k:"revenue_growth",label:"Rev growth",dir:"high",f:v=>(v>=0?"+":"")+scN(v,1)+"%"},
+    {k:"net_margin",label:"Net margin",dir:"high",f:v=>scN(v,1)+"%"},
     {k:"dividend_yield",label:"Div yield",dir:"high",f:v=>v.toFixed(2)+"%"},
   ];
   const out=rows.map(r=>{
@@ -1631,7 +1625,7 @@ const COLUMNS=[
   {key:"_m",            label:"Momentum",     render:d=>scoreCell(d._m)},
   {key:"_e",            label:"Efficiency",   render:d=>scoreCell(d._e)},
   {key:"_overall",      label:"Integrity",    render:d=>overallCell(d)},
-  {key:"current_price", label:"Price (₹)",    title:"Last close and its move against the previous close, with the 52-week range beneath it. The dot marks where today's price sits between the 52-week low (left) and high (right).", render:d=>priceCell52(d)},
+  {key:"current_price", label:"Price (₹)",    title:"Last close and its move against the previous close, with the 52-week range beneath it. The dot marks where today’s price sits between the 52-week low (left) and high (right).", render:d=>priceCell52(d)},
   {key:"_iv",           label:"Intrinsic Value", cardLabel:"Intrinsic", title:"Graham intrinsic value √(22.5 × EPS × Book Value); % shows upside vs the current price (positive = trading below fair value). Sort to surface the most undervalued names.", render:d=>intrinsicCell(d)},
   {key:"market_cap_cr", label:"Mkt Cap (Cr)", cardLabel:"Mkt Cap ₹Cr", render:d=>d.market_cap_cr?`<span class="num">${Number(d.market_cap_cr).toLocaleString("en-IN",{maximumFractionDigits:0})}</span>`:`<span class="na">—</span>`},
   {key:"roe",           label:"ROE %",        render:d=>fmtTone(d.roe,1,"q")},
@@ -2168,7 +2162,8 @@ searchEl.addEventListener("keydown",function(e){
 function doSearch(q){
   const Q=q.toUpperCase();
   const res=ALL.filter(d=>(d.symbol&&d.symbol.indexOf(Q)!==-1)||(d.name&&d.name.toUpperCase().indexOf(Q)!==-1))
-    .sort((a,b)=>{const ap=a.symbol.indexOf(Q)===0?0:1,bp=b.symbol.indexOf(Q)===0?0:1;if(ap!==bp)return ap-bp;return (b._overall)-(a._overall);}).slice(0,12);
+    .sort((a,b)=>{const r=s=>s===Q?0:s.indexOf(Q)===0?1:2,ap=r(a.symbol),bp=r(b.symbol);   /* v1.3.9: the symbol itself first, "M&M" before "M&MFIN" */
+      if(ap!==bp)return ap-bp;return (b._overall)-(a._overall);}).slice(0,12);
   lastResults=res; kbdIndex=-1;
   const dd=document.getElementById("searchDropdown");
   /* V32.0 — scEsc() on the echoed query. This branch interpolated the raw
@@ -2219,7 +2214,8 @@ function exportCSV(){
   if(!allResults.length){showToast("No data to export","error");return;}
   const cols=[["symbol","Symbol"],["name","Name"],["sector","Sector"],["current_price","Price"],["graham_number","IntrinsicValue"],["market_cap_cr","MktCapCr"],["_q","QualityScore"],["_v","ValueScore"],["_overall","IntegrityScore"],["roe","ROE"],["pe_ratio","PE"]];
   const csv=[cols.map(c=>c[1]).join(","),...allResults.map(d=>cols.map(c=>String(d[c[0]]??"").replace(/,/g,"")).join(","))].join("\n");
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`mfc-stock-integrity-scores-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));   /* v1.3.9: the marker Excel needs to read é */
+  a.download=`mfc-stock-integrity-scores-${new Date().toISOString().slice(0,10)}.csv`;a.click();
 }
 function showToast(msg,type="info",dur=3000){const c=document.getElementById("toastContainer");const t=document.createElement("div");t.className=`toast ${type}`;t.textContent=msg;c.appendChild(t);setTimeout(()=>t.remove(),dur);}
 
@@ -2238,7 +2234,7 @@ MFCScores.load().then(()=>{
   renderTable();
   applyQueryParam();
 }).catch(e=>{
-  document.getElementById("tableBody").innerHTML=`<tr class="empty-row"><td colspan="${COLUMNS.length}"><div style="font-weight:600;color:var(--text2)">Couldn't load scores — please refresh.</div></td></tr>`;
+  document.getElementById("tableBody").innerHTML=`<tr class="empty-row"><td colspan="${COLUMNS.length}"><div style="font-weight:600;color:var(--text2)">Couldn’t load scores — please refresh.</div></td></tr>`;
   showToast("Could not load data — please refresh.","error",8000);
 });
 
@@ -2291,7 +2287,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMethod();});
   <a class="fab-wa-bubble-msg" href="https://wa.me/917601032082?text=Hi%20MindForge%20Capital%2C%20I%20have%20a%20question."
      target="_blank" rel="noopener noreferrer">
     <span class="fab-wa-bubble-eyebrow">MindForge Capital</span>
-    <span class="fab-wa-bubble-text">Got questions or doubts? Let's chat <span aria-hidden="true">👋</span></span>
+    <span class="fab-wa-bubble-text">Got questions or doubts? Let’s chat <span aria-hidden="true">👋</span></span>
   </a>
   <button class="fab-wa-bubble-close" type="button" aria-label="Dismiss chat invite">×</button>
 </div>
@@ -2348,7 +2344,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMethod();});
   }, { passive: true });
 })();
 </script>
-<script src="../assets/mfc-offer.js?v=4433" defer></script>
+<script src="../assets/mfc-offer.js?v=4434" defer></script>
 <style id="mf-navfix-sis">
 /* V10.x — longer nav labels (Scanner / Integrity Score) collapse to
    the hamburger menu earlier (<=1024px) so they never wrap or cramp on tablets.
@@ -2364,7 +2360,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMethod();});
   nav .nav-links a::after{display:none}
 }
 </style>
-<script defer src="../assets/mfc-chrome.js?v=4496"></script>
+<script defer src="../assets/mfc-chrome.js?v=4497"></script>
 
 <!-- ═══ V27.6 · MOBILE DENSITY — PHONES ONLY (max-width:600px) ════════════════
      Mobile users reported too much scrolling. Every rule below is scoped to
@@ -2610,7 +2606,7 @@ h1, h2, h3, h4, th,
    whole point of the mark. Green end = the 52-week low, amber end = the high.
    V29.4: the mark is a circle whose centre rides the track edge at 0% and
    100%, so the track is not allowed to clip it. */
-.px-wrap{display:inline-flex;flex-direction:column;align-items:flex-end;gap:5px;overflow:visible}
+.px-wrap{display:inline-flex;flex-direction:column;align-items:flex-start;gap:5px;overflow:visible}   /* v1.3.9: this table's columns start on the left, so the range bar starts under its price */
 /* V37.2 — price and its day move share one line so the cell keeps its height
    across a 30-row table; the 52-week rail stays beneath, unchanged. The arrow is
    aria-hidden — the signed number already reads out, and "▲ +1.20%" announces as
@@ -2631,7 +2627,7 @@ h1, h2, h3, h4, th,
   .px-line > .num{margin-right:7px}
 }
 .px-chg{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.01em}
-.px-chg-a{font-size:8px;margin-right:1px;vertical-align:1px}
+.px-chg-a{font-size:8px;margin-right:3px;vertical-align:1px}
 .px-chg.is-up{color:var(--data-strong)}
 .px-chg.is-dn{color:var(--data-bad)}
 .px-chg.is-flat{color:var(--text3)}
@@ -2651,7 +2647,6 @@ html[data-theme="dark"] .px52{
 }
 html[data-theme="dark"] .px52-mark{ border-color:var(--accent2); box-shadow:0 1px 3px rgba(0,0,0,.55); }
 /* the card view stacks label above value, so the bar goes under the number */
-@media(max-width:900px){ .px-wrap{align-items:flex-end} }
 /* V32.1 — a CSS background prints white without this; the bar is data, not decoration */
 @media print{ .px52,.px52-mark{ -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
 @media (prefers-reduced-motion: reduce){ .px52-mark{ transition:none; } }

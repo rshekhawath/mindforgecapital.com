@@ -375,6 +375,7 @@ html[data-theme="dark"] .filter-select{background-image:url("data:image/svg+xml,
 .content-title .ct-grad{background:linear-gradient(90deg,#1a50d8,#2563eb 45%,#0891b2);-webkit-background-clip:text;background-clip:text;color:transparent}
 .scan-strip .ss-breadth{min-width:170px}
 .scan-strip .ss-breadth .ss-num{display:flex;align-items:baseline;gap:6px;font-size:17px}
+.scan-strip .sb-up,.scan-strip .sb-dn{white-space:nowrap}   /* v1.3.9: the arrow stays with its number */
 .scan-strip .sb-up{color:var(--ink-pos,#047857)}
 .scan-strip .sb-dn{color:var(--ink-neg,#b91c1c)}
 .scan-strip .sb-sl{color:var(--text3);font-weight:500}
@@ -383,10 +384,12 @@ html[data-theme="dark"] .filter-select{background-image:url("data:image/svg+xml,
 .scan-strip .sb-g{background:linear-gradient(90deg,#059669,#10b981)}
 .scan-strip .sb-r{background:linear-gradient(90deg,#f87171,#dc2626)}
 @media(max-width:560px){
-  .scan-strip{display:grid !important;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
-  .scan-strip .ss-item{min-width:0}
-  .scan-strip .ss-breadth{min-width:0}
-  .scan-strip .ss-chip{grid-column:1 / -1;justify-self:start}
+  /* v1.3.9: #scanStrip, because the plain .scan-strip rules further down had been winning, so the tiles were neither equal nor level */
+  #scanStrip{display:grid !important;grid-template-columns:1fr 1fr;gap:10px;align-items:stretch}
+  #scanStrip .ss-item{min-width:0}
+  #scanStrip .ss-breadth{min-width:0}
+  #scanStrip .ss-breadth .ss-num{gap:4px;font-size:16px}
+  #scanStrip .ss-chip{grid-column:1 / -1;justify-self:start}
 }
 
 /* Scanner summary strip */
@@ -813,7 +816,7 @@ tbody tr.rowlink{cursor:pointer}
   .sidebar.filters-collapsed{padding-bottom:14px}
   /* Results table: let it scroll horizontally instead of clipping columns. */
   .table-card{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  #resultsTable{min-width:720px}
+  #resultsTable{min-width:710px}
   .content-title{font-size:20px}
 }
 
@@ -864,6 +867,7 @@ tbody tr.rowlink{cursor:pointer}
   margin-left:-14px; margin-right:-14px;
   padding-left:14px; padding-right:14px;
   border-top:0.5px solid var(--border2);
+  margin-bottom:14px;   /* v1.3.9: the summary tiles below had been touching the band */
 }
 
 /* V27.1 — TABLET ACTION ROW.
@@ -902,7 +906,8 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="../assets/mfc-finish.css?v=4431">
+<link rel="stylesheet" href="../assets/mfc-finish.css?v=4432">
+<script>getComputedStyle(document.documentElement).opacity</script>
 <style id="mf-v149-report">
 /* ── V14.9 "Deep read" — inline professional equity report for the Scanner lister ── */
 .exp-caret{display:inline-block;margin-right:6px;font-size:9px;color:var(--data-mid);transition:transform .25s ease}
@@ -1166,12 +1171,12 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="../start/">Start here</a><a href="../learn/">Learn hub</a><a href="../faq/">FAQ &amp; team</a><a href="../methodology/">How a portfolio is built</a><a href="../risk/">Risks</a><a href="../compare/">Compare</a><a href="../fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group has-active"><summary>Tools</summary><div class="nav-group-menu"><a href="../factor-report/">Factor Report</a><a href="../fii-dii/">FII/DII activity</a><a href="index.html" class="active">Stock Scanner</a><a href="../scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
       <a href="https://mindforgecapital.com/login.html">Sign In</a>
-      <a href="https://mindforgecapital.com/signup.html?strategy=multiasset" class="nav-cta">Start free</a>
+      <a href="https://mindforgecapital.com/signup.html" class="nav-cta">Get started</a>
     </div>
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
   </div>
 </nav>
-<p id="mf-ribbon" class="mf-ribbon"><span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span><a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e-mail</a></p>
+<p id="mf-ribbon" class="mf-ribbon"><span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span><a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e&#8209;mail</a></p>
 
 <!-- APP LAYOUT -->
 <div class="app-layout">
@@ -1358,7 +1363,7 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
            second target for the same action, not a bigger box for this one. -->
       <div class="filter-group" style="display:flex;align-items:center;gap:8px;padding-top:4px;min-height:26px">
         <input type="checkbox" id="above_sma200" style="cursor:pointer;flex-shrink:0">
-        <label for="above_sma200" style="font-size:12px;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;min-height:26px">Above 200-day SMA</label>
+        <label for="above_sma200" style="font-size:12px;color:var(--text2);cursor:pointer;display:inline-flex;align-items:center;min-height:26px">Above 200&#8209;day SMA</label>
       </div>
     </div>
 
@@ -1567,12 +1572,12 @@ html[data-theme="dark"] .mfc-mine a{ color:#9dbcff; }
 
 <footer class="scan-legal" style="max-width:1180px;margin:20px auto 0;padding:18px 20px 8px;border-top:0.5px solid var(--border2,rgba(37,99,235,0.2));font-size:12px;line-height:1.65;color:var(--text3,#475569);text-align:center;">
   Stock data is sourced from public filings for research and education only — <b>not investment advice</b> or a buy/sell recommendation. <b>Investment in securities market are subject to market risks. Read all the related documents carefully before investing.</b> Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.<br>
-  SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span>
+  SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone:&nbsp;<a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span>
   <!-- V25.7: a real, crawlable entry point to the A–Z directory. The company
        links on this page are built inside a JS template literal in a paginated
        table, so before this line nothing in the served HTML pointed a crawler at
        any per-stock URL. -->
-  <br>Prefer to browse? Every listed company is in the <a href="stocks/" style="color:var(--accent2,#2563eb);font-weight:600;text-decoration:underline;">NSE stock directory, A–Z</a>.
+  <br>Prefer to browse? Every listed company is in the <a href="stocks/" style="color:var(--accent2,#2563eb);font-weight:600;text-decoration:underline;">NSE stock directory,&nbsp;A–Z</a>.
 </footer>
 
 <!-- Toast -->
@@ -1916,6 +1921,7 @@ async function loadInitialData(){
        DIST stay null, which is the fail-soft state every consumer already handles. */
     const paintCounts=rows=>{
       try{ COVERAGE=buildCoverage(rows); paintFilterCoverage(); }catch(e){ COVERAGE=null; }
+      try{ if(document.getElementById("colPanel").classList.contains("show"))buildColPanel(); }catch(e){}   // v1.3.9: opened early, it gets its figures now
     /* V33.0 — same snapshot, same fail-soft contract as the line above: the
        histograms are built from the identical rows the coverage note counts. */
       try{ DIST=buildDistributions(rows); paintFilterDistributions(); distSyncAll(); }catch(e){ DIST=null; }
@@ -2014,7 +2020,7 @@ async function runScreen(opts){
       }
     }
     if((d.cached_total||0)===0)showToast("No data loaded yet — use Fetch / Refresh Data","error");
-  }catch{document.getElementById("tableBody").innerHTML=`<tr class="empty-row"><td colspan="${vis.length}"><div style="font-weight:600;color:var(--text2)">Couldn't load results — please refresh.</div></td></tr>`;showToast("Screen failed — please refresh.","error");}
+  }catch{document.getElementById("tableBody").innerHTML=`<tr class="empty-row"><td colspan="${vis.length}"><div style="font-weight:600;color:var(--text2)">Couldn’t load results — please refresh.</div></td></tr>`;showToast("Screen failed — please refresh.","error");}
 }
 
 // V9.7: roll the "Showing N stocks" figure up on each screen run, same
@@ -2453,7 +2459,7 @@ function buildColPanel(){
       +`A column under ${Math.round(THIN*100)}% is mostly em-dashes — and a <em>filter</em> on it drops every stock that does not report it.</div>`
     : "";
   document.getElementById("colToggleGrid").innerHTML=cols.map(c=>{
-    const p=c.key==="name"?1:covPct(c.key);
+    const p=c.key==="name"?(COVERAGE?1:null):covPct(c.key);   // v1.3.9: null until the stocks arrive; opened before that, the panel failed and stayed empty
     const thin=(p!=null&&p<THIN);
     /* V34.9 — same floor as .fc-meter above, same reason. */
     const meter=p==null?"":`<span class="ct-meter${thin?" thin":""}" aria-hidden="true"><i style="width:${(p*100).toFixed(1)}%${p>0?";min-width:2px":""}"></i></span>`
@@ -2548,7 +2554,8 @@ function exportCSV(){
   if(!allResults.length){showToast("No data to export","error");return;}
   const cols=COLUMNS.filter(c=>c.visible&&c.key!=="_actions");
   const csv=[cols.map(c=>c.label).join(","),...allResults.map(d=>cols.map(c=>String(d[c.key]??"").replace(/,/g,"")).join(","))].join("\n");
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download=`mfc-screener-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));   /* v1.3.9: the marker Excel needs to read ₹ and é */
+  a.download=`mfc-screener-${new Date().toISOString().slice(0,10)}.csv`;a.click();
 }
 
 function showToast(msg,type="info",dur=3500){
@@ -2783,7 +2790,7 @@ checkHealth();
   <a class="fab-wa-bubble-msg" href="https://wa.me/917601032082?text=Hi%20MindForge%20Capital%2C%20I%20have%20a%20question."
      target="_blank" rel="noopener noreferrer">
     <span class="fab-wa-bubble-eyebrow">MindForge Capital</span>
-    <span class="fab-wa-bubble-text">Got questions or doubts? Let's chat <span aria-hidden="true">👋</span></span>
+    <span class="fab-wa-bubble-text">Got questions or doubts? Let’s chat <span aria-hidden="true">👋</span></span>
   </a>
   <button class="fab-wa-bubble-close" type="button" aria-label="Dismiss chat invite">×</button>
 </div>
@@ -2859,26 +2866,12 @@ checkHealth();
   }
 })();
 </script>
-<script src="../assets/mfc-offer.js?v=4433" defer></script>
+<script src="../assets/mfc-offer.js?v=4434" defer></script>
 <style id="mf-navfix-sis">
 /* V10.x — longer nav labels (Scanner / Integrity Score) collapse to
    the hamburger menu earlier (<=1024px) so they never wrap or cramp on tablets.
    Higher-specificity `nav .nav-*` selectors win over each page's own nav CSS. */
-/* V34.6 — 3px OF HORIZONTAL SCROLL IN THE THREE PIXELS ABOVE THE BREAKPOINT.
-   The hamburger takes over at 1024 and trims nav's side padding to 16px with it.
-   At 1025 the full desktop nav comes back at 32px a side, and it does not fit:
-   .nav-inner's content box is 961px there while its flex row needs 996, so
-   #mfc-theme-toggle — the last item, flex:0 0 auto — ends at 1028 against a
-   1025px viewport and the document scrolls sideways. Measured every width from
-   1000 to 1120: 1025 (3px), 1026 (2px), 1027 (1px), clean either side, so the
-   desktop nav's real minimum is 1028 and the breakpoint sits three pixels below
-   it. Nothing else on the page overflows at any of those widths.
-   Giving the band the same 16px the compact nav already uses frees 32px, which
-   is ten times the shortfall; the ceiling is well clear of the last tight width
-   and no layout above it changes. */
-@media(min-width:1025px) and (max-width:1060px){
-  nav{padding:0 16px}
-}
+/* v1.3.9: the 16px side padding this page alone had at 1025 to 1060px is gone; the shared menu width (mfc-finish.css) fits there now. */
 @media(max-width:1024px){
   nav{padding:0 16px}
   nav .nav-inner{height:56px;gap:12px}
@@ -3089,7 +3082,7 @@ checkHealth();
      the body on purpose and a head link loses every equal-specificity tie
      to the page's own body styles. Measured — moving it to the head took
      .vfy-card on the dashboard from 16px to 18px of phone padding. -->
-<link rel="stylesheet" href="../assets/mfc-chrome.css?v=10">
+<link rel="stylesheet" href="../assets/mfc-chrome.css?v=11">
 
 <!-- ============================================================================
      V29.5 — THE 16px RULE: MOBILE SAFARI ZOOMS INTO ANY FIELD SMALLER THAN THIS.
@@ -3340,7 +3333,7 @@ h1, h2, h3, h4, th,
      handler in the second is written to coexist with a page's own — the open
      fallback fires only when nothing else moved aria-expanded, and the drawer
      sizing writes the same measured value this page already writes. -->
-<script defer src="../assets/mfc-chrome.js?v=4496"></script>
+<script defer src="../assets/mfc-chrome.js?v=4497"></script>
 
 <!-- V38.6 · THE RESULTS TABLE HAD NO EDGE CUE, AND IT IS THE ONE TABLE ON THIS
      PAGE A READER CANNOT SEE ALL OF. V34.0 gave every horizontal scroller a

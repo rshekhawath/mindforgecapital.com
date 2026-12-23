@@ -141,7 +141,7 @@
     var s = x.s, mo = s.listMonth(), nx = s.nextList(), nm = String(nx).split(' ')[2] || 'next';
     var li = x.done
       ? [(mo ? mo.slice(0, 3) : 'This') + ' list', 'placed' + (x.e.t ? ' ' + dayMon(x.e.t) : '') + (x.lists === 1 && x.counted && x.min ? ', ' + x.min + ' min' : ''), 'holding', nm + ' list, ' + nx]
-      : [(mo ? mo.slice(0, 3) : 'This') + ' list is out', 'about 10 minutes', 'then nothing until ' + nx];
+      : [(mo ? mo.slice(0, 3) : 'This') + ' list is out', s.minutes ? s.minutes() : 'about 10 minutes', 'then nothing until ' + nx];
     return '<ol class="ret-rail" aria-label="Your month">' + li.map(function (t, i) { return '<li' + (x.done && i < 3 ? ' class="ret-past"' : !x.done && i === 0 ? ' class="ret-now"' : '') + '>' + esc(t) + '</li>'; }).join('') + '</ol>';
   }
 
@@ -277,7 +277,7 @@
       h += '<p class="ret-letter"><a href="' + esc(L.url) + '" data-r="letter">' + esc(L.title || (L.month + '’s letter from Sagar')) + ' · ' + (Number(L.minutes) || 3) + ' minutes →</a></p>' +
         (L.summary ? '<p class="s2-note">' + esc(L.summary) + '</p>' : '');
     }
-    if (ui.asked) return h + '<p class="s2-p ret-sent">Sent. I’ll reply by e-mail within a working day. Sagar</p>';
+    if (ui.asked) return h + '<p class="s2-p ret-sent">Sent. I’ll reply by e\u2011mail within a working day. Sagar</p>';
     return h + '<form class="ret-ask" data-rf="ask"><label for="ret-ask-in"><b>Ask me something</b> <span class="s2-sub">I reply within a working day. Sagar</span></label>' +
       '<div class="ret-row"><textarea id="ret-ask-in" name="q" rows="2" maxlength="1200" placeholder="About the list, a holding, taxes, anything"></textarea><button type="submit" class="s2-btn">Send</button></div></form>';
   }
@@ -537,8 +537,8 @@
       btn.disabled = true;
       fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'ask', token: s.tok(), q: q }) })
         .then(function (r) { return r.json(); })
-        .then(function (d) { if (!d || d.status !== 'ok') throw new Error((d && (d.error || d.message)) || 'no'); ui.asked = 1; track('ask_sent'); act(render); })
-        .catch(function (er) { btn.disabled = false; toast(/^no$|fetch|network|invalid action/i.test(er.message) ? 'That didn’t go through. Reply to any e-mail from me instead, and it reaches me the same way.' : er.message); });
+        .then(function (d) { if (!d || d.status !== 'ok') { var said = d && (d.error || d.message), x = new Error(said || 'no'); x.said = !!said; throw x; } ui.asked = 1; track('ask_sent'); act(render); })
+        .catch(function (er) { btn.disabled = false; toast(er && er.said && !/invalid action/i.test(er.message) ? er.message : 'That didn’t go through. Reply to any e\u2011mail from me instead, and it reaches me the same way.'); });
     } else if (k === 'cal') {
       var w = f.elements.when.value;
       if (typeof _downloadIcs === 'function') { _downloadIcs(calFile(w), 'monthly', 'reminder'); track('calendar_add', w); }

@@ -572,7 +572,9 @@
   // V43.7 — and off the footer, on a phone. At the very end of 17 page states the
   // buttons sat over the footer's last lines (the credential line, the market-risk
   // disclaimer); with nowhere further to scroll, that text could not be read at all.
-  var legal = [];
+  // v1.3.9 — and, at any width, off the one footer whose centred text runs out to that corner (.scan-legal: Scanner,
+  // Scores, FII/DII, the company page). On iPads and small laptops the buttons sat on its market-risk line.
+  var legal = [], wideLegal = [];
   var NARROW = W.matchMedia ? W.matchMedia("(max-width: 768px)") : null;
 
   function collect() {
@@ -587,6 +589,7 @@
       regions.push(el);
     }
     legal = D.querySelectorAll("footer");
+    wideLegal = D.querySelectorAll("footer.scan-legal");
   }
 
   function fabs() {
@@ -607,15 +610,16 @@
     // tuck: measure against the buttons' own boxes, so this follows whatever
     // offsets the page gives them rather than assuming a corner.
     var tuck = false;
-    var onFoot = !!(NARROW && NARROW.matches && legal.length);
+    var feet = NARROW && NARROW.matches ? legal : wideLegal;
+    var onFoot = feet.length > 0;
     if (regions.length || onFoot) {
       var boxes = [], f = fabs();
       for (var i = 0; i < f.length; i++) {
         var r = f[i].getBoundingClientRect();
         if (r.width && r.height) boxes.push(r);
       }
-      for (var m = 0; onFoot && m < legal.length && !tuck; m++) {
-        var fr = legal[m].getBoundingClientRect();
+      for (var m = 0; onFoot && m < feet.length && !tuck; m++) {
+        var fr = feet[m].getBoundingClientRect();
         if (!fr.width || !fr.height || fr.bottom < 0 || fr.top > (W.innerHeight || 0)) continue;
         for (var n = 0; n < boxes.length; n++) {
           if (hit(fr, boxes[n])) { tuck = true; break; }
@@ -790,4 +794,24 @@
   });
   // a restored scroll position shows the button without a scroll event
   T = setTimeout(idle, 1400);
+})();
+
+/* ── v1.3.9 — ONE MINUS SIGN ─────────────────────────────────────────────────
+   The monthly publish writes the backtest falls with a hyphen ("-24.2%") and the numbers gate compares that text, so
+   the page's source keeps it. Every other figure on the site has a true minus, sometimes in the same line ("Deepest
+   fall -24.2% (−₹3.63 lakh on ₹15 lakh)"). Once the page's own scripts have read the figures, this changes what is
+   SHOWN and nothing else. Figures there only for a script to read ([data-k], [data-src]) stay as written. */
+(function () {
+  var W = window, D = document;
+  function run() {
+    var w = D.createTreeWalker(D.body, NodeFilter.SHOW_COMMENT), c, t;
+    while ((c = w.nextNode())) {
+      if (!/^MF[A-Z]+:/.test(c.data)) continue;
+      t = c.nextSibling;
+      if (!t || t.nodeType !== 3 || !/^\s*-[\d₹]/.test(t.data)) continue;
+      if (c.parentNode.matches('[data-k],[data-src]')) continue;
+      t.data = t.data.replace('-', '\u2212');
+    }
+  }
+  if (D.readyState === 'complete') run(); else W.addEventListener('load', run);
 })();

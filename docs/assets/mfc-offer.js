@@ -64,14 +64,15 @@
         }
       }
       // 2 · the nav
-      Array.prototype.forEach.call(D.querySelectorAll("nav a"), function (a) {
+      Array.prototype.forEach.call(D.querySelectorAll("nav a, .footer-links a"), function (a) {
         var t = (a.textContent || "").trim(), h = a.getAttribute("href") || "";
         if (/login\.html/.test(h) && (t === "Sign In" || t === "Portfolio")) { a.setAttribute("href", "/account/"); a.textContent = "My Account"; }
         else if (a.classList.contains("nav-cta")) { a.setAttribute("href", "/dashboard.html"); a.textContent = "My dashboard"; }
       });
       // 3 · the buttons (again after load: the homepage's plan script re-points its own buttons once list-news.json arrives)
       function buttons() {
-        Array.prototype.forEach.call(D.querySelectorAll("main a[href], section a[href]"), function (a) {
+        // v1.3.9: the phone's bottom bars too: they sit outside <main> and still said "Get started" to a member
+        Array.prototype.forEach.call(D.querySelectorAll("main a[href], section a[href], .mobile-cta-bar a[href], .mp-bar a[href]"), function (a) {
           if (a.closest("nav") || a.closest("#mfc-offer-bar") || a.closest(".hm2-end") || a.closest(".cv-quant-card")) return;
           var t = (a.textContent || "").replace(/\s+/g, " ").trim(), h = a.getAttribute("href") || "";
           if (a.getAttribute("data-member-cta") || (/signup\.html/.test(h) && /^(Start free|Get started|Try the routine free|Start (SmallMicro|LargeMidcap|MultiAsset|for ₹))/i.test(t))) {
@@ -85,6 +86,15 @@
         });
       }
       buttons();
+      // v1.3.9: a portfolio page's own "Start for ₹…" buttons, when this member already holds that portfolio
+      var held = {}, own = false; try { Object.keys(JSON.parse(cget("mfc_dash_strats") || lget("mfc_dash_strats") || "{}")).forEach(function (n) { held[n.replace(/\s+/g, " ").trim()] = 1; }); } catch (e) {}
+      Array.prototype.forEach.call(D.querySelectorAll('button[onclick*="openRegModal("]'), function (b) {
+        var nm = (/openRegModal\('([^']+)'/.exec(b.getAttribute("onclick")) || [])[1] || "";
+        if (!held[nm.replace(/\s+/g, " ").trim()]) return;
+        b.removeAttribute("onclick"); b.textContent = "Open my dashboard →"; own = true;
+        b.addEventListener("click", function () { W.location.href = "/dashboard.html"; });
+      });
+      var go = D.getElementById("mctaGo"); if (go && own) go.textContent = "Open my dashboard →";
       W.addEventListener("load", function () { setTimeout(buttons, 600); setTimeout(buttons, 2500); });
       // 4 · the homepage: the welcome line and the closing section (S2)
       var back = D.getElementById("cv-back");

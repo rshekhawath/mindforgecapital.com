@@ -100,7 +100,7 @@
     $$('[data-mp-startline]').forEach(function (e) { e.textContent = P.next.late ? 'Start now and a paid plan begins with ' + P.next.month + '’s list, on ' + P.next.text + '.' : 'Start now and you get the current one too.'; });
     /* links that should carry the amount to the next page */
     var amt = P.amt(), A = amt || 1500000, k = P.pick(), kk = k === 'both' ? 'sm' : k;
-    $$('[data-mp-amt]').forEach(function (e) { e.textContent = P.lakh(A); });
+    $$('[data-mp-amt]').forEach(function (e) { var b = e.closest && e.closest('[data-k]'); e.textContent = P.lakh(amtFor(b ? b.getAttribute('data-k') : 'sm')); });
     $$('[data-mp-amtset]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-mp-amtset') === A)); });
     $$('[data-mp-fall]').forEach(function (e) { var f = P.fig(e.getAttribute('data-mp-fall')); if (f.dd) e.textContent = P.inr(-A * f.dd / 100); });
     $$('a[data-mp-start]').forEach(function (a) {
@@ -175,12 +175,15 @@
      the counts are in list-news.json, and a count that isn't known yet is left out, never guessed */
   var WORD = ['none', 'one', 'two', 'three', 'four', 'five'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   P.month = function (j) { var m = /^\d{4}-(\d\d)$/.exec((j && j.month) || ''); return m ? MON[+m[1] - 1] || '' : ''; };
+  /* v1.3.9: the reader's own amount, else the size recommended for the list shown (it said ₹15 lakh beside the ₹10 lakh LargeMidcap sample) */
+  function amtFor(k) { return P.amt() || (k === 'lm' ? 1000000 : 1500000); }
   function five(box, k) {
     $$('[data-mp-list]', box).forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-mp-list') === k)); });
     $$('[data-mp-names]', box).forEach(function (o) { o.hidden = o.getAttribute('data-mp-names') !== k; });
     $$('[data-mp-listname]', box).forEach(function (e) { e.textContent = P.NAME[k].replace(' ', '\u00a0'); });
     $$('a[data-mp-start]', box).forEach(function (a) { a.setAttribute('data-mp-k', k); });
     box.setAttribute('data-k', k);
+    $$('[data-mp-amt]', box).forEach(function (e) { e.textContent = P.lakh(amtFor(k)); });
     P.news().then(function (j) {
       if (box.getAttribute('data-k') !== k) return;
       var f = (j[k] && j[k].five) || {}, mo = P.month(j), line = $$('[data-mp-news]', box)[0];

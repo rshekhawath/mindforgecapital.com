@@ -1031,7 +1031,13 @@
 // v1.3.8 (mfc-v205): the owner can give a member their own price (₹0, a discount or an amount) and any plan length from 0 to 12
 // months; the dashboard and the account page show that price and length everywhere (mfc-dash.js 0d28faba, mfc-simple.js 13,
 // mfc-simple.css 8, mfc-ret.js 6, mfc-account.js 4).
-const CACHE = 'mfc-v205';
+// v1.3.9 (mfc-v206): a full test of the site, the dashboard and the Admin page on phones, iPads and desktops, light and dark, and
+// the repairs from it: one Sharpe and Sortino definition for the backtest, one fee formula for the homepage chart, index changes
+// against the official previous close, readable error boxes and check lists in dark mode, one menu button, one back-to-top button,
+// one number style; an address that carries a key is never stored (above). No new pages.
+// (mfc-finish.css 4432, mfc-chrome.css 11, mfc-chrome.js 4497, mfc-deep.css 10, mfc-calc.css 412, mfc-simple.js 14, mfc-simple.css 9,
+// mfc-quant.js 17, mfc-quant2.js 13, mfc-quant.css 11, mfc-quant-report.js 7, mfc-company.js 4461, mfc-offer.js 4434.)
+const CACHE = 'mfc-v206';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
@@ -1080,7 +1086,9 @@ self.addEventListener('fetch', (e) => {
   // V42.3 — the same rule for the Factor Report's one-click unsubscribe link
   // (/learn/?unsub=<key>, from every report e-mail): the key must never become a
   // cache key, so that navigation goes to the network only.
-  if (url.searchParams.has('unsub')) {
+  // v1.3.9 — and for every other address that carries a key, on any page: the member
+  // notes' stop link (/learn/?notes_stop=<key>) had been stored under its key.
+  if (['unsub', 'notes_stop', 'wunsub', 'token', 'request_token'].some((k) => url.searchParams.has(k))) {
     e.respondWith(fetch(req).catch(() => caches.match('/offline.html')));
     return;
   }

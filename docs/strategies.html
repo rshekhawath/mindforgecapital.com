@@ -143,7 +143,7 @@ nav{position:sticky;top:0;z-index:100;background:rgba(240,245,255,0.96);backdrop
   @keyframes skeleton-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
 
   /* ── SHARPE TOOLTIP ── */
-  .tip-icon{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(37,99,235,0.15);color:var(--accent2);font-size:10px;font-weight:700;cursor:help;vertical-align:middle;margin-left:5px;position:relative;font-style:italic;}
+  .tip-icon{display:inline-flex;align-items:center;justify-content:center;text-transform:none;width:16px;height:16px;border-radius:50%;background:rgba(37,99,235,0.15);color:var(--accent2);font-size:10px;font-weight:700;cursor:help;vertical-align:middle;margin-left:5px;position:relative;font-style:italic;}
   .tip-icon .tip-popup{display:none;position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);width:240px;background:var(--ink2);border:0.5px solid var(--border2);border-radius:10px;padding:10px 12px;font-size:11px;font-weight:400;letter-spacing:0;text-transform:none;color:var(--text2);line-height:1.55;z-index:50;box-shadow:0 8px 24px rgba(37,99,235,0.12);font-style:normal;}
   .tip-icon:hover .tip-popup,.tip-icon:focus .tip-popup,.tip-icon.tip-open .tip-popup{display:block;}
   .tip-icon:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;}
@@ -321,7 +321,7 @@ nav{position:sticky;top:0;z-index:100;background:rgba(240,245,255,0.96);backdrop
   .cmp-card .compare-table td:first-child::after{content:'';position:absolute;top:0;right:0;bottom:0;width:1px;background:var(--border);}
   /* — proportional mini bar-chart on the headline CAGR row — */
   .cmp-track{display:block;width:82px;max-width:100%;height:6px;border-radius:4px;margin:9px auto 0;background:rgba(37,99,235,0.10);overflow:hidden;box-shadow:inset 0 0 0 0.5px rgba(37,99,235,0.06);}
-  .cmp-scale-note{max-width:760px;margin:2px auto 0;text-align:center;font-size:11.5px;
+  .cmp-scale-note{max-width:760px;margin:10px auto 0;text-align:center;font-size:11.5px;
     line-height:1.55;color:var(--text3);}
   @media(max-width:600px){.cmp-scale-note{font-size:11px;text-align:left;}}
   /* V42.0 — the "Why" link in the note took the note's own ink and no underline, so it
@@ -371,6 +371,12 @@ nav{position:sticky;top:0;z-index:100;background:rgba(240,245,255,0.96);backdrop
     .cmp-card .compare-table td,.cmp-card .compare-table thead th{padding:12px 11px;}
     .cmp-strat{min-width:82px;}
     .cmp-strat .nm{font-size:12.5px;}
+  }
+  /* v1.3.9: from 701 to 833px the one-line chip under "after tax and our fee" kept the table 13 to 65px wider than its card, so an iPad cut the last column */
+  @media(min-width:701px) and (max-width:860px){
+    .cmp-card .compare-table{min-width:0;}
+    .cmp-card .compare-table td .cmp-save{white-space:normal;}
+    .cmp-card ~ .compare-scroll-hint{display:none;}
   }
 
 /* Footer */
@@ -1789,7 +1795,8 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="assets/mfc-finish.css?v=4431">
+<link rel="stylesheet" href="assets/mfc-finish.css?v=4432">
+<script>getComputedStyle(document.documentElement).opacity</script>
 <style id="mf-v326-ptx">
 /* ══════════════════════════════════════════════════════════════════════════
    V32.6 — AFTER-TAX BAND
@@ -1897,7 +1904,7 @@ html[data-theme="dark"] .ptx-bar{ background:rgba(248,113,113,.22); }
 html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
 .ptx-vs b{ color:var(--text2); font-weight:800; font-variant-numeric:tabular-nums; }
 .ptx-vs-name{ color:var(--text2); }
-@media (max-width: 1040px){ .ptx-grid{ grid-template-columns:1fr 1fr; } }
+@media (max-width: 1040px){ .ptx-grid{ grid-template-columns:1fr 1fr; } .ptx-grid > .ptx-card:last-child:nth-child(odd){ grid-column:1/-1; } }   /* v1.3.9: the third card fills its row */
 @media (max-width: 720px){
   .ptx{ padding:24px 20px; }
   .ptx-grid{ grid-template-columns:1fr; }
@@ -1978,7 +1985,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
       <details class="nav-group"><summary>Learn</summary><div class="nav-group-menu"><a href="start/">Start here</a><a href="learn/">Learn hub</a><a href="faq/">FAQ &amp; team</a><a href="methodology/">How a portfolio is built</a><a href="risk/">Risks</a><a href="compare/">Compare</a><a href="fees-and-tax/">Fees and tax</a></div></details>
       <details class="nav-group"><summary>Tools</summary><div class="nav-group-menu"><a href="factor-report/">Factor Report</a><a href="fii-dii/">FII/DII activity</a><a href="screener/">Stock Scanner</a><a href="scores/">Integrity Score</a><a href="/calculators/">Calculators</a></div></details>
       <a href="login.html" style="color:var(--text2);">Sign In</a>
-      <a href="signup.html?strategy=multiasset" class="nav-cta">Start free</a>
+      <a href="signup.html" class="nav-cta">Get started</a>
     </div>
   
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
@@ -2196,7 +2203,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
       <div class="ps-head">
         <span class="sample-preview-eyebrow">PERFORMANCE &amp; MODEL PICKS</span>
         <h2>See the backtest and the picks&nbsp;— for every strategy</h2>
-        <p class="sample-preview-sub">Each strategy's backtested&nbsp;CAGR vs its benchmark, a sample of the model picks, and how the category's popular mutual funds compare on returns and fees (MultiAsset is compared with its index, the Nifty&nbsp;50). <strong>Subscribers get the current month's full picks live</strong> — with prices, an allocation calculator and one-tap broker deeplinks.</p>
+        <p class="sample-preview-sub">Each strategy’s backtested&nbsp;CAGR vs its benchmark, a sample of the model picks, and how the category’s popular mutual funds compare on returns and fees (MultiAsset is compared with its index, the Nifty&nbsp;50). <strong>Subscribers get the current month’s full picks live</strong> — with prices, an allocation calculator and one-tap broker deeplinks.</p>
       </div>
 
       <div class="ps-tabs" role="tablist" aria-label="Choose a strategy">
@@ -2216,7 +2223,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                 <div class="ps-perf-pair"><div class="ps-perf-vs">vs</div>
                 <div class="ps-perf-cell"><span class="ps-perf-lbl">Nifty&nbsp;50 TRI&nbsp;· after LTCG</span><span class="ps-perf-val"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></span></div></div>
               </div>
-              <div class="ps-perf-foot">This month's ETF mix updates live on the dashboard — free to everyone. <a class="mf-slab" href="disclosures.html#ma-slab">At a 30% tax slab the real after-tax figure is lower&nbsp;— why&nbsp;&rarr;</a></div>
+              <div class="ps-perf-foot">This month’s ETF mix updates live on the dashboard — free to everyone. <a class="mf-slab" href="disclosures.html#ma-slab">At a 30% tax slab the real after-tax figure is lower&nbsp;— why&nbsp;&rarr;</a></div>
             </div>
             <h3 class="ps-picks-h">Model holdings <span class="ps-picks-note">· this month: <!--MFMIX:ma-->35%&nbsp;Indian shares&nbsp;· 22%&nbsp;bonds&nbsp;· 21%&nbsp;gold&nbsp;· 20%&nbsp;US large companies&nbsp;· 2%&nbsp;silver<!--/MFMIX--></span></h3>
             <div class="sample-preview-table-wrap">
@@ -2240,7 +2247,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
             </div>
           </div>
           <div class="ps-funds">
-            <div class="ps-funds-h">Compared with the <b>Nifty&nbsp;50</b> <span>NSE&rsquo;s Nifty&nbsp;50 Total Return Index, dividends included, bought and held over the backtest's own months, <!--MFPEER:ma:span-->Mar&nbsp;2023 → Nov&nbsp;2026<!--/MFPEER-->&nbsp;· <b>after&nbsp;tax</b> = 12.5%&nbsp;LTCG paid once at exit, first ₹1,25,000 of gains exempt</span></div>
+            <div class="ps-funds-h">Compared with the <b>Nifty&nbsp;50</b> <span>NSE&rsquo;s Nifty&nbsp;50 Total Return Index, dividends included, bought and held over the backtest’s own months, <!--MFPEER:ma:span-->Mar&nbsp;2023 → Nov&nbsp;2026<!--/MFPEER-->&nbsp;· <b>after&nbsp;tax</b> = 12.5%&nbsp;LTCG paid once at exit, first ₹1,25,000 of gains exempt</span></div>
             <table class="ps-funds-t">
               <thead><tr><th scope="col">Compared with</th><th scope="col" class="r">Before tax</th><th scope="col" class="r">After tax</th><th scope="col" class="r">Expense ratio</th></tr></thead>
               <tbody>
@@ -2270,7 +2277,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                 <div class="ps-perf-pair"><div class="ps-perf-vs">vs</div>
                 <div class="ps-perf-cell"><span class="ps-perf-lbl">Nifty LargeMidcap&nbsp;250 TRI&nbsp;· after LTCG</span><span class="ps-perf-val"><!--MFSTAT:lm:bench_cagr_posttax-->11.13%<!--/MFSTAT--></span></div></div>
               </div>
-              <div class="ps-perf-foot">A factor-ranked large &amp; midcap portfolio, re-ranked every month. Track it live on the dashboard.</div>
+              <div class="ps-perf-foot">A factor-ranked large &amp; midcap portfolio, re&#8209;ranked every month. Track it live on the dashboard.</div>
             </div>
             <h3 class="ps-picks-h">Model picks <span class="ps-picks-note">· five of the 15, open to everyone</span></h3>
             <div class="sample-preview-table-wrap">
@@ -2289,14 +2296,14 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                 <div class="sp-gate-inner">
                   <div class="sp-gate-icon">🔒</div>
                   <h3>Unlock all 15 picks + full live dashboard</h3>
-                  <p>Real-time allocation calculator&nbsp;· broker deeplinks&nbsp;· auto rebalance emails</p>
+                  <p>Real-time allocation calculator&nbsp;· broker deeplinks&nbsp;· auto rebalance e&#8209;mails</p>
                   <button class="sidebar-btn" onclick="openRegModal('MindForge LargeMidcap 250', 699, 'largemidcap')">Start for ₹699/month&nbsp;→</button>
                 </div>
               </div>
             </div>
           </div>
           <div class="ps-funds">
-            <div class="ps-funds-h">Comparable <b>large &amp; mid cap</b> funds <span>Direct Plan, measured from AMFI NAVs over the backtest's own months, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->&nbsp;· <b>after&nbsp;tax</b> = 12.5%&nbsp;LTCG paid once at exit, first ₹1,25,000 of gains exempt</span></div>
+            <div class="ps-funds-h">Comparable <b>large &amp; mid cap</b> funds <span>Direct Plan, measured from AMFI NAVs over the backtest’s own months, <!--MFPEER:lm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->&nbsp;· <b>after&nbsp;tax</b> = 12.5%&nbsp;LTCG paid once at exit, first ₹1,25,000 of gains exempt</span></div>
             <table class="ps-funds-t">
               <thead><tr><th scope="col">Fund</th><th scope="col" class="r">Before tax</th><th scope="col" class="r">After tax</th><th scope="col" class="r">Expense ratio</th></tr></thead>
               <tbody>
@@ -2306,7 +2313,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                 <tr class="ps-funds-me"><td>MindForge LargeMidcap 250 <span>backtested</span></td><td class="r"><!--MFSTAT:lm:cagr_pretax-->30.2%<!--/MFSTAT--></td><td class="r ps-aftertax"><!--MFSTAT:lm:cagr_posttax-->19.3%<!--/MFSTAT--></td><td class="r ps-flat">flat ₹699/mo</td></tr>
               </tbody>
             </table>
-            <p class="ps-flat-note">At <!--MFPEER:lm:capital-->₹10,00,000<!--/MFPEER-->, the best fund's <!--MFPEER:lm:best_ter-->0.92%<!--/MFPEER--> expense ratio is <b><!--MFPEER:lm:ter_cost-->₹9,200<!--/MFPEER--> a&nbsp;year</b>; our flat fee is <b><!--MFPEER:lm:fee_year-->₹8,388<!--/MFPEER--></b>. They cross at <b><!--MFPEER:lm:cross-->₹9,11,739<!--/MFPEER--></b>: below that ours costs more, above it less, and the gap widens as the corpus compounds. What decides it is the return gap in the table above, after each side's tax. <a href="/calculators/mindforge-vs-fund.html">See your savings →</a></p>
+            <p class="ps-flat-note">At <!--MFPEER:lm:capital-->₹10,00,000<!--/MFPEER-->, the best fund’s <!--MFPEER:lm:best_ter-->0.92%<!--/MFPEER--> expense ratio is <b><!--MFPEER:lm:ter_cost-->₹9,200<!--/MFPEER--> a&nbsp;year</b>; our flat fee is <b><!--MFPEER:lm:fee_year-->₹8,388<!--/MFPEER--></b>. They cross at <b><!--MFPEER:lm:cross-->₹9,11,739<!--/MFPEER--></b>: below that ours costs more, above it less, and the gap widens as the corpus compounds. What decides it is the return gap in the table above, after each side’s tax. <a href="/calculators/mindforge-vs-fund.html">See your savings →</a></p>
           </div>
         </div>
       </div>
@@ -2341,14 +2348,14 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                 <div class="sp-gate-inner">
                   <div class="sp-gate-icon">🔒</div>
                   <h3>Unlock all 15 picks + full live dashboard</h3>
-                  <p>Real-time allocation calculator&nbsp;· broker deeplinks&nbsp;· auto rebalance emails</p>
+                  <p>Real-time allocation calculator&nbsp;· broker deeplinks&nbsp;· auto rebalance e&#8209;mails</p>
                   <button class="sidebar-btn" onclick="openRegModal('MindForge SmallMicro 500', 1199, 'smallmicro')">Start for ₹1,199/month&nbsp;→</button>
                 </div>
               </div>
             </div>
           </div>
           <div class="ps-funds">
-            <div class="ps-funds-h">Comparable <b>small cap</b> funds <span>Direct Plan, measured from AMFI NAVs over the backtest's own months, <!--MFPEER:sm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->&nbsp;· <b>after&nbsp;tax</b> = 12.5%&nbsp;LTCG paid once at exit, first ₹1,25,000 of gains exempt</span></div>
+            <div class="ps-funds-h">Comparable <b>small cap</b> funds <span>Direct Plan, measured from AMFI NAVs over the backtest’s own months, <!--MFPEER:sm:span-->Oct&nbsp;2021 → Nov&nbsp;2026<!--/MFPEER-->&nbsp;· <b>after&nbsp;tax</b> = 12.5%&nbsp;LTCG paid once at exit, first ₹1,25,000 of gains exempt</span></div>
             <table class="ps-funds-t">
               <thead><tr><th scope="col">Fund</th><th scope="col" class="r">Before tax</th><th scope="col" class="r">After tax</th><th scope="col" class="r">Expense ratio</th></tr></thead>
               <tbody>
@@ -2358,13 +2365,13 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                 <tr class="ps-funds-me"><td>MindForge SmallMicro 500 <span>backtested</span></td><td class="r"><!--MFSTAT:sm:cagr_pretax-->63.7%<!--/MFSTAT--></td><td class="r ps-aftertax"><!--MFSTAT:sm:cagr_posttax-->43.2%<!--/MFSTAT--></td><td class="r ps-flat">flat ₹1,199/mo</td></tr>
               </tbody>
             </table>
-            <p class="ps-flat-note">At <!--MFPEER:sm:capital-->₹15,00,000<!--/MFPEER-->, the best fund's <!--MFPEER:sm:best_ter-->0.63%<!--/MFPEER--> expense ratio is <b><!--MFPEER:sm:ter_cost-->₹9,450<!--/MFPEER--> a&nbsp;year</b>; our flat fee is <b><!--MFPEER:sm:fee_year-->₹14,388<!--/MFPEER--></b>. They cross at <b><!--MFPEER:sm:cross-->₹22,83,810<!--/MFPEER--></b>: below that ours costs more, above it less. What decides it is the return gap in the table above, after each side's tax. <a href="/calculators/mindforge-vs-fund.html">See your savings →</a></p>
+            <p class="ps-flat-note">At <!--MFPEER:sm:capital-->₹15,00,000<!--/MFPEER-->, the best fund’s <!--MFPEER:sm:best_ter-->0.63%<!--/MFPEER--> expense ratio is <b><!--MFPEER:sm:ter_cost-->₹9,450<!--/MFPEER--> a&nbsp;year</b>; our flat fee is <b><!--MFPEER:sm:fee_year-->₹14,388<!--/MFPEER--></b>. They cross at <b><!--MFPEER:sm:cross-->₹22,83,810<!--/MFPEER--></b>: below that ours costs more, above it less. What decides it is the return gap in the table above, after each side’s tax. <a href="/calculators/mindforge-vs-fund.html">See your savings →</a></p>
           </div>
         </div>
       </div>
 
 
-      <p class="ps-disc">Strategy CAGR figures are <b>backtested / simulated</b> and stated <b>after 20% short-term capital-gains&nbsp;tax</b>, not realised. Mutual-fund returns are <b>actual</b> Direct Plan returns, measured from AMFI's published NAVs over the same months as each backtest (to <!--MFPEER:lm:asof-->27&nbsp;Nov&nbsp;2026<!--/MFPEER-->), after 12.5% LTCG once at exit; they move with the window. Shown for comparison only — not investment advice or a recommendation of any fund. Past performance does not guarantee future results.</p>
+      <p class="ps-disc">Strategy CAGR figures are <b>backtested / simulated</b> and stated <b>after 20% short-term capital-gains&nbsp;tax</b>, not realised. Mutual-fund returns are <b>actual</b> Direct Plan returns, measured from AMFI’s published NAVs over the same months as each backtest (to <!--MFPEER:lm:asof-->27&nbsp;Nov&nbsp;2026<!--/MFPEER-->), after 12.5% LTCG once at exit; they move with the window. Shown for comparison only — not investment advice or a recommendation of any fund. Past performance does not guarantee future results.</p>
     </div>
   </section>
 
@@ -2487,7 +2494,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
           </div>
           <div class="fit-panel is-active" id="fit-panel-lm" role="tabpanel" aria-labelledby="fit-tab-lm">
             <div class="fit-panel-name">MindForge LargeMidcap 250 <span class="cmp-badge pop">Core-plus</span></div>
-            <p class="fit-panel-desc">A factor-ranked large &amp; midcap portfolio, re-ranked every month. Built as a core-plus.</p>
+            <p class="fit-panel-desc">A factor-ranked large &amp; midcap portfolio, re&#8209;ranked every month. Built as a core-plus.</p>
             <div class="fit-panel-stats">
               <div><b><!--MFSTAT:lm:cagr_posttax_postfee-->18.7%<!--/MFSTAT--></b><span>Backtest CAGR, after tax and fee</span></div>
               <div><b><!--MFSTAT:lm:max_dd-->-23.1%<!--/MFSTAT--></b><span>Max drawdown, backtest</span></div>
@@ -2576,7 +2583,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
              book's INDEX over the same window, so the comparison LargeMidcap loses at its
              worst is printed beside the one MultiAsset wins. MFSTAT markers; no rank tint,
              because the index is the yardstick, not a contestant. -->
-        <tr><td class="row-label">Index's deepest fall <span style="font-weight:500;color:var(--text3);">(same window)</span></td><td><span class="v"><!--MFSTAT:ma:bench_max_dd-->-14.7%<!--/MFSTAT--></span></td><td class="col-feat"><span class="v"><!--MFSTAT:lm:bench_max_dd-->-18.1%<!--/MFSTAT--></span></td><td><span class="v"><!--MFSTAT:sm:bench_max_dd-->-24.7%<!--/MFSTAT--></span></td></tr>
+        <tr><td class="row-label">Index’s deepest fall <span style="font-weight:500;color:var(--text3);">(same window)</span></td><td><span class="v"><!--MFSTAT:ma:bench_max_dd-->-14.7%<!--/MFSTAT--></span></td><td class="col-feat"><span class="v"><!--MFSTAT:lm:bench_max_dd-->-18.1%<!--/MFSTAT--></span></td><td><span class="v"><!--MFSTAT:sm:bench_max_dd-->-24.7%<!--/MFSTAT--></span></td></tr>
         <tr class="cmp-grp g-price"><td colspan="4"><span class="cmp-grp-inner">Pricing &amp; access</span></td></tr>
         <!-- V38.7 — THIS ROW CALLED THE RECOMMENDATION A MINIMUM, AND IT WAS THE ONLY SURFACE
      ON THE SITE THAT DID. index.html's three strategy cards, all three strategy
@@ -2608,9 +2615,9 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
          anything absolute, and nothing on the page said so. A bar whose scale is
          unstated is comparable to its neighbours and readable as nothing. -->
     <p class="cmp-scale-note"><b>Minimum</b> is the least to start a portfolio with. At it, a few of the highest-priced names can cost more than their share of your money; your dashboard shows which, and that part stays in cash until you add more. <b>Recommended</b> is the size at which whole-share rounding stops mattering. Between the two the model is the same and your portfolio follows it less closely: your dashboard sizes every pick in whole shares at whatever amount you enter.</p>
-    <p class="cmp-scale-note"><b>MultiAsset's after-tax figure</b> applies 20% to every gain, as the other two do. Its international, gold, silver and bond ETFs are taxed at your slab instead, so at a 30% slab its real figure is lower. <a href="disclosures.html#ma-slab">Why&nbsp;&rarr;</a></p>
+    <p class="cmp-scale-note"><b>MultiAsset’s after-tax figure</b> applies 20% to every gain, as the other two do. Its international, gold, silver and bond ETFs are taxed at your slab instead, so at a 30% slab its real figure is lower. <a href="disclosures.html#ma-slab">Why&nbsp;&rarr;</a></p>
     <p class="cmp-scale-note">Each bar is that row only: full width is the best value in the row, so the bars compare the three strategies on one metric and never across metrics. The numbers above them are the figures.</p>
-    <p class="cmp-crosslink">A flat monthly fee, not a % of your corpus. <a href="/calculators/mindforge-vs-fund.html">See what you'd save vs an AUM fee<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+    <p class="cmp-crosslink">A flat monthly fee, not a % of your corpus. <a href="/calculators/mindforge-vs-fund.html">See what you’d save vs an AUM fee<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
 
     <!-- ── V29.6 · HOW WE BACKTEST ──────────────────────────────────────────────
          Replaces the V28.9 "what each model scores on" module, which published
@@ -2708,7 +2715,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
         </li>
         <li class="bt-step" style="--i:3">
           <b>Every month counts</b>
-          <span>The model rebalances on the last trading day of each month and holds until the next. Every month in the window is scored — none is skipped, re-run or chosen after the fact.</span>
+          <span>The model rebalances on the last trading day of each month and holds until the next. Every month in the window is scored — none is skipped, re&#8209;run or chosen after the fact.</span>
         </li>
         <li class="bt-step" style="--i:4">
           <b>Trading costs are included</b>
@@ -2716,11 +2723,11 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
         </li>
         <li class="bt-step" style="--i:5">
           <b>The assumptions live in one file</b>
-          <span>Cost rates, the risk-free rate and each strategy's benchmark are declared once, centrally, and read by the backtest, the charts and this website alike. No run carries its own private numbers.</span>
+          <span>Cost rates, the risk-free rate and each strategy’s benchmark are declared once, centrally, and read by the backtest, the charts and this website alike. No run carries its own private numbers.</span>
         </li>
         <li class="bt-step" style="--i:6">
           <b>The benchmark is the real index</b>
-          <span>Each strategy is measured against the index's total-return path (NSE's TRI, dividends included) over the <em>same</em> dates&nbsp;— not a smooth long-run average. So the benchmark's own return, risk and drawdown all describe the same window.</span>
+          <span>Each strategy is measured against the index’s total-return path (NSE’s TRI, dividends included) over the <em>same</em> dates&nbsp;— not a smooth long-run average. So the benchmark’s own return, risk and drawdown all describe the same window.</span>
         </li>
         <li class="bt-step" style="--i:7">
           <b>One run, one set of numbers</b>
@@ -2728,7 +2735,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
         </li>
         <li class="bt-step" style="--i:8">
           <b>Published straight from the run</b>
-          <span>Every figure on these pages is written in from the simulation's own output files each month by the publishing script, then re-derived from the equity curve by a separate check before anything goes live.</span>
+          <span>Every figure on these pages is written in from the simulation’s own output files each month by the publishing script, then re-derived from the equity curve by a separate check before anything goes live.</span>
         </li>
       </ol>
 
@@ -2739,9 +2746,9 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
                ("was it fitted to this data?") was the one caveat not on this list. -->
           <li><b>Choices made on the same history.</b> The number of stocks in each portfolio, the cap of two per industry and the model&rsquo;s settings were chosen while testing on this same 2021&ndash;2026 history. A backtest cannot test a choice that was made by looking at it, which is one more reason to read these figures as an upper bound rather than an expectation.</li>
           <li><b>Survivorship.</b> The universe is built from companies listed <em>today</em>, so businesses that were delisted or wound up during the window are never held and never lose money in the simulation. This makes the returns shown <em>higher</em> than a bias-free test would produce.</li>
-          <li><b>MultiAsset charges no trading cost at all</b> in its simulation, and it rotates every month. That book's figures are more optimistic on cost than the two equity portfolios, not less.</li>
+          <li><b>MultiAsset charges no trading cost at all</b> in its simulation, and it rotates every month. Its figures are more optimistic on cost than the two equity portfolios’, not less.</li>
           <li><b>Thinly traded prices go stale.</b> A stock that does not trade every session carries its previous close forward in the simulation. That understates its measured volatility, and a holding that stopped trading altogether would report no move rather than a loss.</li>
-          <li><b>The benchmark counts dividends, as the backtest does.</b> Each benchmark is NSE&rsquo;s <em>Total Return Index</em> for that index (Nifty&nbsp;50, Nifty LargeMidcap&nbsp;250, Nifty Smallcap&nbsp;250), which reinvests dividends, just as the simulated stock and ETF prices include them. The live figures for the current cycle are compared with the price index instead, because the total-return series is published only after each close; over a few weeks the difference is the dividends paid inside the cycle. The fund comparisons are like for like too: a fund's NAV includes its dividends.</li>
+          <li><b>The benchmark counts dividends, as the backtest does.</b> Each benchmark is NSE&rsquo;s <em>Total Return Index</em> for that index (Nifty&nbsp;50, Nifty LargeMidcap&nbsp;250, Nifty Smallcap&nbsp;250), which reinvests dividends, just as the simulated stock and ETF prices include them. On the dashboard, the month so far is compared with the price index instead, because the total-return series is published only after each close; over a few weeks the difference is the dividends paid inside the cycle. The fund comparisons are like for like too: a fund’s NAV includes its dividends.</li>
           <li><b>One historical window is not a forecast.</b> These are simulations over a single, largely rising market. No client money was managed and no orders were placed.</li>
         </ul>
       </div>
@@ -2756,15 +2763,15 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
     <h2 id="strat-hub-h2" style="font-size:clamp(24px,3vw,32px);color:var(--white);margin-bottom:8px;">Explore each strategy in depth</h2>
     <p style="font-size:15px;color:var(--text2);margin-bottom:32px;max-width:640px;">Each strategy has its own dedicated page with the full backtest chart pack, factor-model explanation, sidebar pricing, and subscribe flow.</p>
     <div class="strat-hub-grid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:20px;">
-      <a href="multiasset.html" class="strat-hub-card" style="display:block;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;text-decoration:none;color:inherit;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative;overflow:hidden;">
+      <a href="multiasset.html" class="strat-hub-card" style="display:flex;flex-direction:column;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;text-decoration:none;color:inherit;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative;overflow:hidden;">
         <span style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#0891b2,#1a50d8);"></span>
-        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0e7490;margin-bottom:10px;">Core holding&nbsp;· Lowest drawdown&nbsp;· <span style="color:var(--data-strong);">Free</span></div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0e7490;margin-bottom:10px;">Core&nbsp;· Lowest drawdown&nbsp;· <span style="color:var(--data-strong);">Free</span></div>
         <h3 style="font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;font-size:24px;color:var(--white);margin-bottom:6px;font-weight:700;letter-spacing:-.02em;">MindForge MultiAsset</h3>
-        <p style="font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:16px;">8 NSE-listed ETFs rotated monthly across Nifty&nbsp;50, Next&nbsp;50, Midcap, Smallcap, Gold, Silver, a 5-year government bond and NASDAQ. Built for the shallowest fall of the three, not the biggest number — and the free way to watch the process run for a few months before paying for anything.</p>
+        <p style="font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:16px;">8 NSE-listed ETFs rotated monthly across Nifty&nbsp;50, Next&nbsp;50, Midcap, Smallcap, Gold, Silver, a 5&#8209;year government bond and NASDAQ. Built for the shallowest fall of the three, not the biggest number — and the free way to watch the process run for a few months before paying for anything.</p>
         <div class="hub-bt"><span class="hub-bt-val" style="color:#0e7490;"><!--MFSTAT:ma:cagr_posttax-->12.0%<!--/MFSTAT--></span><span class="hub-bt-lbl">CAGR&nbsp;· backtest since Mar&nbsp;2023, after&nbsp;tax</span></div>
         <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--accent2);">Explore MultiAsset →</span>
       </a>
-      <a href="largemidcap.html" class="strat-hub-card" style="display:block;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;text-decoration:none;color:inherit;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative;overflow:hidden;">
+      <a href="largemidcap.html" class="strat-hub-card" style="display:flex;flex-direction:column;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;text-decoration:none;color:inherit;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative;overflow:hidden;">
         <span style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#1a50d8,#3b82f6);"></span>
         <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1a50d8;margin-bottom:10px;">Indian equity&nbsp;· Core-plus</div>
         <h3 style="font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;font-size:24px;color:var(--white);margin-bottom:6px;font-weight:700;letter-spacing:-.02em;">MindForge LargeMidcap&nbsp;250</h3>
@@ -2772,17 +2779,21 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
         <div class="hub-bt"><span class="hub-bt-val" style="color:#1a50d8;"><!--MFSTAT:lm:cagr_posttax_postfee-->18.7%<!--/MFSTAT--></span><span class="hub-bt-lbl">CAGR&nbsp;· 5Y backtest, after&nbsp;tax and&nbsp;fee</span></div>
         <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--accent2);">Explore LargeMidcap&nbsp;250 →</span>
       </a>
-      <a href="smallmicro.html" class="strat-hub-card" style="display:block;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;text-decoration:none;color:inherit;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative;overflow:hidden;">
+      <a href="smallmicro.html" class="strat-hub-card" style="display:flex;flex-direction:column;background:var(--ink2);border:0.5px solid var(--border2);border-radius:var(--r);padding:28px;text-decoration:none;color:inherit;transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;position:relative;overflow:hidden;">
         <span style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#d97706,#f59e0b);"></span>
         <div style="font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#b45309;margin-bottom:10px;">Highest conviction&nbsp;· Size it smallest</div>
         <h3 style="font-family:-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif;font-size:24px;color:var(--white);margin-bottom:6px;font-weight:700;letter-spacing:-.02em;">MindForge SmallMicro&nbsp;500</h3>
-        <p style="font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:16px;">Top 15 stocks from a 500-name Smallcap + Microcap universe — factor model tuned for thin-liquidity dynamics.</p>
+        <p style="font-size:14px;color:var(--text2);line-height:1.6;margin-bottom:16px;">Top 15 stocks from a 500&#8209;name Smallcap + Microcap universe — factor model tuned for thin-liquidity dynamics.</p>
         <div class="hub-bt"><span class="hub-bt-val" style="color:#b45309;"><!--MFSTAT:sm:cagr_posttax_postfee-->42.6%<!--/MFSTAT--></span><span class="hub-bt-lbl">CAGR&nbsp;· 5Y backtest, after&nbsp;tax and&nbsp;fee</span></div>
         <span style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--accent2);">Explore SmallMicro&nbsp;500 →</span>
       </a>
     </div>
   </section>
   <style>
+    /* v1.3.9: the figures and the links line up across the three cards, and the last row keeps its distance from the footer */
+    .strat-hub-card .hub-bt{ margin-top:auto; }
+    .strat-hub-card > span:last-child{ align-self:flex-start; }
+    @media (min-width:768px){ .strategy-cards-hub{ padding-bottom:56px; } }
     .strat-hub-card:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -18px rgba(15,23,42,0.20); border-color: rgba(37,99,235,0.32); }
     /* V24.7: same treatment as the homepage strategy grid — below 980 the three
        hub cards stack, so cap and centre them rather than stretching one card
@@ -2830,7 +2841,7 @@ html[data-theme="dark"] .ptx-vs{ border-top-color:rgba(120,160,240,.24); }
       </svg>
     </a>
   </div>
-  <p><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone: <a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br><span class="mfc-mr-warn" style="display:inline-block;margin-top:6px;opacity:.9;max-width:32em;">Investment in securities market are subject to market risks. Read all the related documents carefully before investing. Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.</span><br>© 2026 MindForge Capital&nbsp;· <a href="index.html" style="color:var(--accent2);">Back to home</a></p>
+  <p><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone:&nbsp;<a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br><span class="mfc-mr-warn" style="display:inline-block;margin-top:6px;opacity:.9;max-width:32em;">Investment in securities market are subject to market risks. Read all the related documents carefully before investing. Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.</span><br>© 2026 MindForge Capital&nbsp;· <a href="index.html" style="color:var(--accent2);">Back to home</a></p>
   <p style="margin-top:8px;max-width:600px;margin-left:auto;margin-right:auto;"><strong>SEBI Disclaimer:</strong> MindForge Capital provides quantitative research and educational information only. This is not SEBI-registered investment advice. Past performance is not indicative of future results. Backtest returns are simulated. All investments carry risk. Please consult a qualified financial advisor before making investment decisions.</p>
 </footer>
 <style>
@@ -3007,7 +3018,7 @@ function openRegModal(strategyName, price, strategyId){
   <a class="fab-wa-bubble-msg" href="https://wa.me/917601032082?text=Hi%20MindForge%20Capital%2C%20I%20have%20a%20question."
      target="_blank" rel="noopener noreferrer">
     <span class="fab-wa-bubble-eyebrow">MindForge Capital</span>
-    <span class="fab-wa-bubble-text">Got questions or doubts? Let's chat <span aria-hidden="true">👋</span></span>
+    <span class="fab-wa-bubble-text">Got questions or doubts? Let’s chat <span aria-hidden="true">👋</span></span>
   </a>
   <button class="fab-wa-bubble-close" type="button" aria-label="Dismiss chat invite">×</button>
 </div>
@@ -3316,7 +3327,7 @@ function openRegModal(strategyName, price, strategyId){
 .sample-preview-section, .mfcalc-section{ padding: 60px 0; position: relative; z-index: 1; }
 .sample-preview-card, .mfcalc-card{
   background: #fff; border: 1px solid rgba(37,99,235,0.18); border-radius: 24px;
-  padding: 36px 32px; max-width: 920px; margin: 0 auto;
+  padding: 36px 32px;   /* v1.3.9: as wide as the cards above and below it (it was capped at 920px) */
   box-shadow: 0 1px 2px rgba(12,24,49,.04), 0 18px 48px -22px rgba(26,80,216,.22), 0 44px 84px -52px rgba(26,80,216,.18);
 }
 .sample-preview-eyebrow, .mfcalc-eyebrow{
@@ -3361,6 +3372,7 @@ function openRegModal(strategyName, price, strategyId){
    so #, Company, Ticker & Weight stay fully visible instead of clipping off-screen. */
 @media(max-width:600px){
   .sample-preview-card{ padding: 24px 16px; }
+  .mfcalc-card{ padding: 24px 20px; }
   .sample-preview-table{ font-size: 13px; }
   .sample-preview-table th, .sample-preview-table td{ padding: 11px 8px; }
   .sample-preview-table th:nth-child(4), .sample-preview-table td:nth-child(4){ display: none; }
@@ -3396,10 +3408,13 @@ function openRegModal(strategyName, price, strategyId){
 
 <!-- V19.5 #1a+1b: per-strategy performance / picks / fund-comparison module -->
 <style id="mf-v195-perf">
+/* v1.3.9: three sections carry a .container inside the page's own .container, so their text and cards sat 32px in from every
+   other block (36px in all on a phone). The inner one adds no side padding now. */
+.container .container{ padding-left:0 !important; padding-right:0 !important; }
 .ps-section{ padding:60px 0; position:relative; z-index:1; }
-.ps-head{ max-width:920px; margin:0 auto 22px; text-align:left; }
+.ps-head{ max-width:920px; margin:0 0 22px; text-align:left; }
 .ps-head h2{ font-size:clamp(22px,3vw,30px); color:var(--white); margin:10px 0; letter-spacing:-.01em; }
-.ps-tabs{ display:flex; flex-wrap:wrap; gap:8px; max-width:1040px; margin:0 auto 18px; }
+.ps-tabs{ display:flex; flex-wrap:wrap; gap:8px; margin:0 0 18px; }
 .ps-tab{
   display:inline-flex; align-items:center; gap:8px; padding:9px 16px; border-radius:999px;
   border:1px solid rgba(37,99,235,.20); background:#fff; color:var(--text2);
@@ -3420,7 +3435,7 @@ function openRegModal(strategyName, price, strategyId){
 .ps-panel.active{ display:block; animation:ps-fade .35s ease; }
 @keyframes ps-fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
 
-.ps-grid{ display:grid; grid-template-columns:1.35fr 1fr; gap:20px; max-width:1040px; margin:0 auto; align-items:start; }
+.ps-grid{ display:grid; grid-template-columns:1.35fr 1fr; gap:20px; align-items:start; }
 .ps-card{
   background:#fff; border:1px solid rgba(37,99,235,.18); border-radius:20px; padding:26px 24px;
   box-shadow:0 1px 2px rgba(12,24,49,.04), 0 18px 48px -22px rgba(26,80,216,.22);
@@ -3744,7 +3759,7 @@ html[data-theme="dark"] .ph-spark .mf179-dot{ filter:drop-shadow(0 0 3px rgba(12
   });
 })();
 </script>
-<script src="assets/mfc-offer.js?v=4433" defer></script>
+<script src="assets/mfc-offer.js?v=4434" defer></script>
 
 <!-- ══════════════════════════════════════════════════════════════════════════
      V25.3 — REAL LIVE RETURN ON THE FOUR BACKTEST-ONLY SURFACES
@@ -4057,7 +4072,7 @@ html[data-theme="dark"] a.strat-hub-card[href="smallmicro.html"] > div:first-of-
      the body on purpose and a head link loses every equal-specificity tie
      to the page's own body styles. Measured — moving it to the head took
      .vfy-card on the dashboard from 16px to 18px of phone padding. -->
-<link rel="stylesheet" href="assets/mfc-chrome.css?v=10">
+<link rel="stylesheet" href="assets/mfc-chrome.css?v=11">
 
 <!-- ═══ V28.2 · THE COMPARE MATRIX RANKS ITSELF ═════════════════════════════════
      best / mid / low decide the green tint and the ✓ on every ranked row, and they
@@ -4078,7 +4093,7 @@ html[data-theme="dark"] a.strat-hub-card[href="smallmicro.html"] > div:first-of-
       if (cells.length < 2) return;
       var vals = cells.map(function(td){
         var v = td.querySelector('.v') || td;
-        return parseFloat(String(v.textContent || '').replace(/[^0-9.+-]/g, ''));
+        return parseFloat(String(v.textContent || '').replace(/\u2212/g, '-').replace(/[^0-9.+-]/g, ''));
       });
       if (vals.some(function(n){ return !isFinite(n); })) return;      // leave as authored
       var sorted = vals.slice().sort(function(a, b){ return b - a; });
@@ -4297,7 +4312,7 @@ h1, h2, h3, h4, th,
      handler in the second is written to coexist with a page's own — the open
      fallback fires only when nothing else moved aria-expanded, and the drawer
      sizing writes the same measured value this page already writes. -->
-<script defer src="assets/mfc-chrome.js?v=4496"></script>
+<script defer src="assets/mfc-chrome.js?v=4497"></script>
 <!-- v1.0.7 — mf-v431-ma-honest removed: the free book's line no longer quotes a fund
      (MultiAsset is compared with the Nifty 50 TRI, the owner's call), so there is nothing to withdraw. -->
 </body>

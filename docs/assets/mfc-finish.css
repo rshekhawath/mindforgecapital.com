@@ -177,8 +177,10 @@ html[data-theme="dark"]{
 html[data-theme="dark"] body{ background:var(--ink); }
 
 /* — hardcoded-light chrome overrides — */
-html[data-theme="dark"] nav{ background:rgba(9,15,28,0.82); border-bottom:0.5px solid var(--border2); }
-html[data-theme="dark"] body.scrolled nav{ box-shadow:0 10px 30px -18px rgba(0,0,0,0.55); }
+/* v1.3.9: the site's own bar only. These also painted "Read next", the directory's breadcrumb and its A to Z row as a
+   second menu bar: a stray line and a shadow under them, on dark alone. :where() keeps each rule's weight as it was. */
+html[data-theme="dark"] nav:where(:not(.dp-next,.dir-crumb,.dir-az,.cfoot-nav)){ background:rgba(9,15,28,0.82); border-bottom:0.5px solid var(--border2); }
+html[data-theme="dark"] body.scrolled nav:where(:not(.dp-next,.dir-crumb,.dir-az,.cfoot-nav)){ box-shadow:0 10px 30px -18px rgba(0,0,0,0.55); }
 html[data-theme="dark"] .mobile-cta-bar{ background:rgba(9,15,28,0.94); border-top:0.5px solid var(--border2); }
 html[data-theme="dark"] .fab-wa-bubble{ background:var(--ink2); color:var(--text); border-color:var(--border2); }
 /* V17.6: the bubble's ::after arrow tip kept its hardcoded white fill */
@@ -190,7 +192,7 @@ html[data-theme="dark"] #primary-nav.open{ background:rgba(11,18,34,0.98); }
 
 /* — V17.3 dark: higher-specificity fixes for hardcoded-light components that ride
    a scrolled/state selector or an inline rule loaded after this sheet — */
-html[data-theme="dark"] body.scrolled nav{ background:rgba(9,15,28,0.90); border-bottom-color:var(--border2); box-shadow:0 10px 30px -20px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.04) inset; }
+html[data-theme="dark"] body.scrolled nav:where(:not(.dp-next,.dir-crumb,.dir-az,.cfoot-nav)){ background:rgba(9,15,28,0.90); border-bottom-color:var(--border2); box-shadow:0 10px 30px -20px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.04) inset; }
 html[data-theme="dark"] .strat-card.featured{ background:linear-gradient(165deg, rgba(70,120,245,0.16) 0%, var(--ink2) 100%); }
 html[data-theme="dark"] .mp-card{ background:rgba(17,28,48,0.72); }
 html[data-theme="dark"] .btn-ghost:hover{ background:rgba(120,160,240,0.12); }
@@ -417,6 +419,11 @@ html[data-theme="dark"] .meta-pill{
    reduce query every transition collapses to an instant cut.
    Because this ships in the shared sheet loaded on EVERY page, both the old and
    the new document opt in, which is what cross-document transitions require.
+   v1.3.9: the one-line getComputedStyle() script after this file's <link> on
+   every page is part of this. Chrome reads the rule below only when it works out
+   styles, and on most pages nothing had asked it to before the first frame, so it
+   refused the fade and logged "ViewTransition opt-in disabled" on nearly every
+   click between pages. A new page needs that line too.
    ========================================================================== */
 @view-transition { navigation: auto; }
 
@@ -804,9 +811,7 @@ html[data-theme="dark"] .sector-pill.sp-tinted::before{
   background:color-mix(in srgb, rgb(var(--sp)) 62%, #ffffff);
 }
 
-/* the quality-vs-value scatter inks its dots straight into the SVG fill
-   presentation attribute (no var() there) — lift the whole plot in dark */
-html[data-theme="dark"] .qv-panel svg circle{ filter:brightness(1.45) saturate(.92); }
+/* v1.3.9: the dots' filter is gone. It dates from when they kept their light-theme colours on dark; they take the dark ones since V26.9, and brightened again amber came out yellow and blue came out white, unlike the key above them. */
 
 /* ============================================================================
    V26.9 — HORIZONTAL-SCROLL AFFORDANCE (site-wide, shared)
@@ -2704,6 +2709,9 @@ html .mfx-nav{
    The nav's HEIGHT is deliberately untouched: the picks-table sticky header pins
    to it, and that is not a coupling to break for a cosmetic gain. */
 @media (min-width:1025px){
+  /* v1.3.9: one bar on every page. It was 1120px wide on the homepage, the strategy and the legal pages, 1320 on the
+     dashboard and 1400 on the rest, so the logo and the menu jumped 128px sideways from page to page. */
+  html nav .nav-inner{ max-width:1120px; gap:40px; }
   html nav .nav-links{ gap:22px; }
   html nav .nav-links a:not(.nav-cta),
   html nav .nav-links .nav-group > summary{
@@ -2769,7 +2777,7 @@ html nav .nav-links a.nav-cta{ font-weight:600; }
    closes on purpose. Verified at 320/390/430 on four pages: zero overflow, and
    the ten ordinary sections at 48/48 with those two unchanged. */
 @media (max-width:767px){
-  html section:not(.vproof-section):not(.hero):not([class*="flush"]){
+  html section:not(.vproof-section):not(.hero):not([class*="flush"]):not(:where(.dp-sec,.dp-fr,.pf-card,.cpanel,.cprose,.crel,.card,.bt-how,.mp-in,.dir-sec,.sec,.v423-tools)){
     padding-top:48px; padding-bottom:48px;
   }
   html .container{ padding-left:20px; padding-right:20px; }
@@ -2882,7 +2890,11 @@ html nav .nav-links a.nav-cta{ font-weight:600; }
   /* — spacing. 48 -> 36 vertical, 20 -> 18 side. The :not() guard is V36.0's and
        is kept verbatim: the hero (30/26) and the vproof strip (0/10) run flush
        by design and a blanket rule opens a gap the design closes on purpose. — */
-  html section:not(.vproof-section):not(.hero):not([class*="flush"]){
+  /* v1.3.9: this rule was written for the homepage's bands and had been landing on every <section> of the later pages:
+     cards (.pf-card, .cpanel, .dp-fr, .card, .bt-how, .mp-in) got 36px above and below beside 14 to 22px at the sides,
+     and text blocks that already carry their own margin stood 112px apart on a phone against 40px on a desktop. Those
+     keep their own spacing now. :where() adds no weight, so nothing else changes hands. */
+  html section:not(.vproof-section):not(.hero):not([class*="flush"]):not(:where(.dp-sec,.dp-fr,.pf-card,.cpanel,.cprose,.crel,.card,.bt-how,.mp-in,.dir-sec,.sec,.v423-tools)){
     padding-top:36px; padding-bottom:36px;
   }
   html .container{ padding-left:18px; padding-right:18px; }
@@ -3573,9 +3585,53 @@ html.mfc-offer-off #mfc-offer-bar{display:none}
 .mf-ribbon{position:relative;z-index:2;max-width:1100px;margin:12px auto 0;padding:9px 16px;border-radius:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 14px;text-align:center;background:rgba(37,99,235,.06);border:0.5px solid rgba(37,99,235,.18);font-size:13.5px;line-height:1.5;color:var(--text2,#1e3a5f)}
 .mf-ribbon a{color:var(--ink-link,#0951c6);font-weight:700;text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
 html[data-theme="dark"] .mf-ribbon{background:rgba(131,170,255,.08);border-color:rgba(131,170,255,.2)}
-@media (max-width:640px){.mf-ribbon{margin:10px 12px 0}}
+/* v1.3.9: under 1132px it had run into both edges of an iPad; now it lines up with the logo and the menu button */
+@media (max-width:1132px){.mf-ribbon{margin-left:16px;margin-right:16px}}
+@media (max-width:640px){.mf-ribbon{margin-top:10px}}
 @media print{.mf-ribbon{display:none!important}}
 /* V43.7 — on touch the two links were 27-34px tall, under the site's 44px standard. Real
    boxes, not pads: at 320 they wrap onto two rows, where stacked pads would fight. */
 @media (hover:none) and (pointer:coarse){.mf-ribbon{padding-top:3px;padding-bottom:3px;row-gap:0}
 .mf-ribbon a{display:inline-flex;align-items:center;min-height:44px}}
+/* v1.3.9: under 1080px the words take the first row and both links the second (one link had dropped alone, on an iPad Pro
+   for one). On touch that row's 44px boxes left 16px under the words and 7px over them, so the top gets the same. */
+@media (max-width:1080px){.mf-ribbon > span{flex:1 1 100%}}
+@media (max-width:1080px) and (hover:none) and (pointer:coarse){.mf-ribbon{padding-top:12px}}
+
+/* v1.3.9 — BUTTONS AND BOXES USE THE PAGE'S FONT. A browser gives <button>, <input>, <select> and <textarea> its own font
+   (Arial in Chrome), so 'Start for ₹1,199/month', the strategy tabs, the Scanner's filters and the Scores page numbers sat in
+   a different typeface from the words beside them. :where() weighs nothing, so any page rule that names a font still wins. */
+:where(button, input, select, textarea){ font-family:inherit; }
+/* v1.3.9: a hint longer than its box ends in an ellipsis, not in half a letter */
+input:placeholder-shown{ text-overflow:ellipsis; }
+/* v1.3.9: and one ink for every hint. Seven pages left it to the browser's own grey: 3.3 to 3.7:1 on a dark field, where
+   the sign-in and Integrity Score fields already used the site's muted ink (5:1 and up) */
+:where(input,textarea)::placeholder{ color:var(--text3,#64748b); opacity:1; }
+
+/* v1.3.9 — ONE BACK-TO-TOP BUTTON. The homepage and the dashboard had the blue one, every other page a white one. */
+html .mfc-btt, html .back-to-top{ background:linear-gradient(135deg,#1a50d8 0%,#2563eb 55%,#0891b2 100%); border:none; color:#fff;
+  box-shadow:0 10px 28px -8px rgba(37,99,235,.45), 0 4px 10px rgba(0,0,0,.10); }
+html .mfc-btt:hover, html .back-to-top:hover{ background:linear-gradient(135deg,#2a5ef5 0%,#3b82f6 55%,#0e9fbe 100%); color:#fff;
+  box-shadow:0 14px 36px -8px rgba(37,99,235,.55), 0 6px 14px rgba(0,0,0,.12); }
+
+/* v1.3.9: the registration line's link stays in one piece. It split after "Disclosures" at 1024px and after
+   "Disclosures &" at 320px, and read as two links. */
+:is(.sebi-line, .scan-legal, .dir-foot) a[href$="disclosures.html"]{ white-space:nowrap; }
+a[href^="tel:"]{ white-space:nowrap; }   /* v1.3.9: at 360 and 375px the phone number broke after "+91-" */
+
+/* v1.3.9: on a touch screen these links in small print were 14 to 28px tall. The padding adds to what a finger can hit and
+   takes no room in the line; where a link already had its 28px pad (V28.3, V28.4), the pad is 44px. */
+@media (hover:none) and (pointer:coarse){
+  :where(.scan-legal, .dir-foot) a{ padding-top:5px; padding-bottom:5px; }   /* no more: these can sit on neighbouring lines */
+  :is(.sebi-line, .scan-legal, .dir-foot) a[href$="disclosures.html"], .mfc-ra-addr a{ padding-top:11px; padding-bottom:11px; }
+  html .pf-cmp th a, html .disc-table td a[href^="tel:"]{ padding-top:13px; padding-bottom:13px; }
+  html #mfxStripChips a::after, html .disc-table td a[href^="mailto:"]::after{ height:44px; }
+}
+@media (hover:none) and (pointer:coarse) and (min-width:641px){ html .mf-slab{ padding-top:11px; padding-bottom:11px; margin-top:-7px; margin-bottom:-7px; } }   /* phones have 44px already */
+
+/* v1.3.9: on an iPad mini the month grid of the strategy pages was 19 to 45px wider than its card, so its last column, "vs index",
+   was off the edge. Narrower cells there let the whole year fit. */
+@media (min-width:720px) and (max-width:800px){
+  html .mcal-grid{ min-width:0; border-spacing:2px; }
+  html .mcal-grid .mcal-c{ padding-left:1px; padding-right:1px; }
+}

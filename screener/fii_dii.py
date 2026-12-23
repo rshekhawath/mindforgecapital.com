@@ -185,8 +185,14 @@ def fetch_indices():
     for label, tkr in targets:
         try:
             fi = yf.Ticker(tkr).fast_info
-            price = fi.get("last_price") or fi.get("lastPrice")
-            prev = fi.get("previous_close") or fi.get("previousClose")
+            # the first real number among these names (yfinance has spelt them both ways; a gap reads NaN)
+            num = lambda *names: next((float(v) for v in map(fi.get, names) if v and v == v), None)
+            price = num("lastPrice", "last_price")
+            # The change is against the previous session's official close, which is the daily bar.
+            # Yahoo's own "previousClose" is the last hourly trade: on 22 Dec 2026 it turned the
+            # Sensex's -521.57 into -409.37. It stands in only when the daily bar is missing.
+            prev = num("regularMarketPreviousClose", "regular_market_previous_close",
+                       "previousClose", "previous_close")
             if price and prev:
                 chg = price - prev
                 out[label] = {"price": round(float(price), 2),

@@ -1044,10 +1044,10 @@
     after(el, D.getElementById('mi-vs') || D.getElementById('attrib-card'));
     if (!mk || !mk.indices || !mk.indices.nifty50) { hide('mi-weather'); return; }
     var n50 = mk.indices.nifty50, rows = [];
-    if (n50.vs200 != null) rows.push(['Trend', 'The Nifty 50 is <b>' + Math.abs(n50.vs200).toFixed(1) + '% ' + (n50.vs200 >= 0 ? 'above' : 'below') + '</b> its 200-day average (' + sgn(n50.cyc, 1) + ' since the rebalance).']);
+    if (n50.vs200 != null) rows.push(['Trend', 'The Nifty 50 is <b>' + Math.abs(n50.vs200).toFixed(1) + '% ' + (n50.vs200 >= 0 ? 'above' : 'below') + '</b> its 200\u2011day average (' + sgn(n50.cyc, 1) + ' since the rebalance).']);
     if (mk.breadth) {
       var b = mk.breadth, chg = b.above200_mo != null ? ' (' + b.above200_mo + '% a month ago)' : (b.above200_wk != null ? ' (' + b.above200_wk + '% a week ago)' : '');
-      rows.push(['Breadth', '<b>' + Math.round(b.above200) + '%</b> of ' + Number(b.n).toLocaleString('en-IN') + ' NSE stocks are above their 200-day average' + chg + ', and ' + Math.round(b.above50) + '% above their 50-day.']);
+      rows.push(['Breadth', '<b>' + Math.round(b.above200) + '%</b> of ' + Number(b.n).toLocaleString('en-IN') + ' NSE stocks are above their 200\u2011day average' + chg + ', and ' + Math.round(b.above50) + '% above their 50\u2011day.']);
     }
     if (mk.vix && mk.vix.last != null) rows.push(['Volatility', 'India VIX <b>' + mk.vix.last.toFixed(1) + '</b> — higher than ' + mk.vix.pctile_1y + '% of the past year’s readings.']);
     if (mk.flows && !WEATHER_LITE) {
@@ -1084,10 +1084,10 @@
       meaning = '<p class="mi-k">What this kind of market has meant for books like this</p><p class="mi-p">' + REGIME_LONG[key] +
         ' <span class="mi-sub">General research about books that rank on price and volume trends, not a forecast for this month.</span></p>';
     }
-    show(el, '<div class="mi-head"><h2>The market this month ' + (mk.regime ? '<span class="mi-pill is-' + esc(mk.regime.key) + '">' + esc(mk.regime.label) + '</span>' : '') + '</h2><span class="mi-sub">To the ' + esc(dshort(dt(mk.as_of))) + ' close</span></div>' +
+    show(el, '<div class="mi-head"><h2>The market this month ' + (mk.regime ? '<span class="mi-pill is-' + esc(mk.regime.key) + '">' + esc(mk.regime.label) + '</span>' : '') + '</h2><span class="mi-sub">To the ' + esc(dshort(dt(mk.as_of))) + ' close' + (n50.as_of && n50.as_of < mk.as_of ? ', index levels to ' + esc(dshort(dt(n50.as_of))) : '') + '</span></div>' +
       '<div class="mi-rows">' + rows.map(function (r) { return '<div class="mi-row"><span>' + r[0] + '</span><span>' + r[1] + '</span></div>'; }).join('') + '</div>' + meaning +
       '<p class="mi-note">Sources: NSE official closes' + (WEATHER_LITE ? '' : ' and FII/DII provisional data') + '; Yahoo Finance for index levels and India VIX; the MindForge stock snapshot for breadth.</p>' +
-      learn(['The label comes from published rules: the trend is the Nifty 50 against its 200-session average, “nervous” means India VIX at or above its 70th percentile of the past year, and a rebound is the index at least 5% off a 3-month low after a fall of 8% or more.',
+      learn(['The label comes from published rules: the trend is the Nifty 50 against its 200\u2011session average, “nervous” means India VIX at or above its 70th percentile of the past year, and a rebound is the index at least 5% off a 3-month low after a fall of 8% or more.',
              'None of this changes the model or its orders. It describes the market the book is moving in.']));
   }
   function crore(v) {
@@ -1356,7 +1356,7 @@
         if (p0 > 0 && row && ri > -1 && row[ri] > 0) bits.push('moved ' + sgn((row[ri] / p0 - 1) * 100, 1) + ' while in the book');
       }
       if (sr) {
-        if (sr[1] != null) bits.push((sr[1] ? 'above' : 'below') + ' its 50-day average');
+        if (sr[1] != null) bits.push((sr[1] ? 'above' : 'below') + ' its 50\u2011day average');
         if (sr[3] != null) bits.push(sgn(sr[3], 0) + ' from its 52-week high');
       }
       var own = (!left && OWN_LINES) ? '<span class="mi-cx mi-own-l" data-own-line="' + esc(t) + '"></span>' : '';
@@ -1798,18 +1798,18 @@
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     var url = ''; try { url = APPS_SCRIPT_URL; } catch (e) {}
     var box = D.createElement('div'); box.className = 'container mi-unsub-wrap';
-    box.innerHTML = '<p class="mi-unsub" role="status">Turning the weekly e-mail off…</p>';
+    box.innerHTML = '<p class="mi-unsub" role="status">Turning the weekly e\u2011mail off…</p>';
     var at = D.getElementById('main-content');
     if (at && at.parentNode) at.parentNode.insertBefore(box, at.nextSibling); else D.body.insertBefore(box, D.body.firstChild);
-    var say = function (t) { box.firstChild.textContent = t; };
-    var failed = 'That did not go through. Please open the link again in a minute, or reply to any of our e-mails with “unsubscribe”.';
+    var say = function (t) { box.firstChild.innerHTML = t; };   // our own sentences only, never the backend's
+    var failed = 'That did not go through. Please open the link again in a minute, or reply to any of our e\u2011mails with “unsubscribe”.';
     if (!url) { say(failed); return; }
     fetch(url, { method: 'POST', body: JSON.stringify({ action: 'digest_unsubscribe', key: m[1] }) })
       .then(function (r) { return r.json(); })
       .then(function (r) {
         say(r && r.status === 'ok' && r.unsubscribed
-          ? 'Done: the weekly e-mail is off. You can switch it back on from the notification card on your dashboard.'
-          : 'That link did not match a weekly e-mail. If one keeps arriving, reply to it with “unsubscribe”.');
+          ? 'Done: the weekly e\u2011mail is off. You can switch it back on from <a href="/account/" style="display:inline-block;padding:12px 0;margin:-12px 0;color:inherit;font-weight:600;text-decoration:underline;">your account page</a>.'
+          : 'That link did not match a weekly e\u2011mail. If one keeps arriving, reply to it with “unsubscribe”.');
       })
       .catch(function () { say(failed); });
   }

@@ -81,6 +81,11 @@
   }
   function calm() { var v = view(); return v === 'day' || v === 'bad'; }
   function sbook() { try { return demo() ? demoBook : ''; } catch (e) { return ''; } }
+  /* v1.3.9: MultiAsset holds ETFs. The pages asked sbook(), which is empty for a real member, so only the sample said so:
+     a member read "8 stocks" and was told to tap names that open nothing. And one estimate of the minutes, not two. */
+  function isMA() { return sbook() === 'ma' || /multiasset/i.test(strat()); }
+  function unit(n) { return n + (isMA() ? ' ETF' : ' stock') + (n === 1 ? '' : 's'); }
+  function minutes(n) { return !n ? 'your holdings match it' : isMA() ? 'a few minutes' : 'about ' + Math.max(5, Math.min(20, Math.round(n * 0.7))) + ' minutes'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function inr(v) { var n = Math.round(Number(v) || 0); return (n < 0 ? '−' : '') + '₹' + Math.abs(n).toLocaleString('en-IN'); }
   function nq(v) { return (Number(v) || 0).toLocaleString('en-IN'); }   // v1.3.7: a share count, with its commas
@@ -405,7 +410,7 @@
   }
   function nextBatch(p) {
     var side = p.sells.length ? p.sells : p.buys;
-    return side.slice(0, KB_MAX);
+    return isKite() ? side.slice(0, KB_MAX) : side.slice();   // v1.3.9: ten at a time is Kite's limit; a member of another broker read "Kite takes ten orders at a time" and saw ten of fifteen
   }
   function setPending(orders) { lsSet(PEND_KEY, JSON.stringify({ t: Date.now(), k: bookKey(), o: orders.map(function (o) { return { side: o.side, t: o.ticker, q: o.qty, p: o.price, n: o.name, y: o.y }; }) })); }
   function getPending() {
@@ -597,7 +602,7 @@
     var p = plan(), sub = W._currentSub || {}, n = p.all.length;
     var when = '';
     try { var d = call('parseRebalanceDate', sub); if (d && !isNaN(d.getTime())) when = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep'); } catch (e) {}
-    var h = '<div class="s2-top"><h2 id="s2-rebal-h">Rebalance</h2><span class="s2-sub">' + (demo() ? 'Sample list' : when ? 'Model list of ' + esc(when) : 'The model’s list') + ' · ' + stocks().length + (sbook() === 'ma' ? ' ETFs' : ' stocks') + '</span></div>';
+    var h = '<div class="s2-top"><h2 id="s2-rebal-h">Rebalance</h2><span class="s2-sub">' + (demo() ? 'Sample list' : when ? 'Model list of ' + esc(when) : 'The model’s list') + ' · ' + unit(stocks().length) + '</span></div>';
     if (!stocks().length) return h + '<p class="s2-p">The model’s list is loading…</p>';
     var pend = getPending();
     if (calm() || paperDue()) return '';       // the sample's calm days have nothing to place; a paper month asks its question first
@@ -610,7 +615,7 @@
     var what = side === 'SELL' ? (p.buys.length ? 'Sales first: their money pays for the buys.' : '') : '';
     if (!demo() && ret('EASE')) {               // v1.2.0 — D13: the month in one line, before the orders
       var nOut = p.sells.filter(function (o) { return o.out || o.to === 0; }).length, nIn = p.buys.filter(function (o) { return !o.from; }).length, nRe = n - nOut - nIn;
-      h += '<p class="s2-p s2-sum"><b>' + ([nOut ? nOut + ' out' : '', nIn ? nIn + ' in' : '', nRe ? nRe + ' resized' : ''].filter(Boolean).join(', ') || n + ' resized') + '.</b> ' + (sbook() === 'ma' || /multiasset/i.test(strat()) ? 'A few minutes.' : 'About ' + Math.max(5, Math.min(20, Math.round(n * 0.7))) + ' minutes.') + '</p>';
+      h += '<p class="s2-p s2-sum"><b>' + ([nOut ? nOut + ' out' : '', nIn ? nIn + ' in' : '', nRe ? nRe + ' resized' : ''].filter(Boolean).join(', ') || n + ' resized') + '.</b> ' + minutes(n).replace(/^a/, 'A') + '.' + '</p>';
     }
     if (!demo() && ret('ADD') && !fresh() && !isPaper() && amount() > 0) h += addHTML();   // v1.2.0 — D7
     h += '<p class="s2-p"><b>' + n + ' order' + (n === 1 ? '' : 's') + '</b>' +
@@ -624,12 +629,12 @@
       var rows = orderRows(list).replace(/<tr data-t=/g, function () { seen++; return fold && seen > 5 ? '<tr class="s2-fx" data-t=' : '<tr data-t='; });
       return '<tr class="s2-grp' + (fold && seen - list.length >= 5 ? ' s2-fx' : '') + '"><th scope="rowgroup" colspan="4">' + title + '</th></tr>' + rows;
     }
-    h += '<div class="s2-tw' + (fold ? ' s2-fold' : '') + '" id="s2-orders"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">' + (view() === 'first' ? 'Shares' : 'You hold → model') + '</th><th scope="col">Order</th><th scope="col" class="s2-num">Price</th></tr></thead><tbody>' +
+    h += '<div class="s2-tw' + (fold ? ' s2-fold' : '') + '" id="s2-orders"><table class="s2-t s2-tl"><thead><tr><th scope="col">' + (isMA() ? 'ETF' : 'Stock') + '</th><th scope="col" class="s2-num">' + (view() === 'first' ? 'Shares' : 'You hold → model') + '</th><th scope="col">Order</th><th scope="col" class="s2-num">Price</th></tr></thead><tbody>' +
       grp(p.sells, 'Sell') + grp(p.buys, 'Buy' + (p.sells.length ? ', once the sales have gone through' : '')) +
       '</tbody></table></div>' +
       (fold ? '<button type="button" class="s2-btn s2-unfold" data-a="unfold" aria-controls="s2-orders" aria-expanded="false">Show all ' + n + ' orders <span aria-hidden="true">▾</span></button>' : '') +
       (demo() ? '<p class="s2-note">' + (sbook() === 'ma' ? 'MultiAsset’s ETFs at real prices, with sample weights.' : 'Well-known companies at real prices. Not our list.') + '</p>' : '');
-    var label = (side === 'SELL' ? 'Sell ' : 'Buy ') + (more ? batch.length + ' of ' + (side === 'SELL' ? p.sells.length : p.buys.length) : (batch.length === 1 ? '1 stock' : batch.length + ' stocks'));
+    var label = (side === 'SELL' ? 'Sell ' : 'Buy ') + (more ? batch.length + ' of ' + (side === 'SELL' ? p.sells.length : p.buys.length) : unit(batch.length));
     h += '<div class="s2-act">' + brokerSelect() +
       (isKite() ? '<button type="button" class="s2-btn s2-pri" data-a="send">' + label + ' on Kite</button>'
                 : '<button type="button" class="s2-btn s2-pri" data-a="list">' + label + ': show the list</button>') +
@@ -706,7 +711,7 @@
   function askedHTML(r, m, mo, back) {
     return Number(r.price) > 0
       ? '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, m)) + '">Open WhatsApp again</a></div>' + back
-      : '<p class="s2-lead">You’ve asked for it, and there’s nothing to pay. I’ll open ' + mo + '’s list and e-mail you. Sagar</p>' + back;
+      : '<p class="s2-lead">You’ve asked for it, and there’s nothing to pay. I’ll open ' + mo + '’s list and e\u2011mail you. Sagar</p>' + back;
   }
   function renewHTML(r) {
     if (!ret('RENEW')) return renewOld(r);
@@ -717,10 +722,10 @@
     function span(m) { return m === 12 ? 'a year' : m === 1 ? 'one month' : m + ' months'; }
     var ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var book = String(r.strategy || strat() || '').replace(/^MindForge /, '').replace(/\u00a0/g, ' ');
-    var h = '<h2 class="s2-big">' + (had > 1 && !r.expired && until ? 'Your ' + (had === 12 ? 'year' : had + ' months') + ' with ' + esc(book) + (had === 12 ? ' ends on ' : ' end on ') + esc(until) + '.' :
+    var h = '<h2 class="s2-big">' + (had > 1 && !r.expired && until ? 'Your ' + (had === 12 ? 'year' : had + ' months') + ' with ' + esc(book).replace(/ (?=\d)/g, '&nbsp;') + (had === 12 ? ' ends on ' : ' end on ') + esc(until) + '.' :
       r.out === false ? mo + '’s list comes out on ' + esc(wd(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
     if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
-    if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e-mail you. Sagar</p>' + back();
+    if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e\u2011mail you. Sagar</p>' + back();
     if (a === 'ask') return h + askedHTML(r, rn.m || mine, mo, back());
     if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off. This page stays open with your holdings. Come back on any 1st, in one tap.</p>' + back('Changed your mind?');
     if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay. Your holdings page stays open. We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
@@ -778,16 +783,16 @@
       var m = /^(\d{1,2})(?::(\d\d))?\s*(am|pm)$/i.exec(String(s).trim());
       return m ? { h: Number(m[1]) % 12 + (/pm/i.test(m[3]) ? 12 : 0) + (Number(m[2]) || 0) / 60, s: String(s).trim() } : null;
     }).filter(Boolean);
-    if (!t.length) return 'Thank you. It opens here as soon as the payment shows up, and we’ll e-mail you.';
+    if (!t.length) return 'Thank you. It opens here as soon as the payment shows up, and we’ll e\u2011mail you.';
     var now = new Date(Date.now() + 330 * 60000), hr = now.getUTCHours() + now.getUTCMinutes() / 60, nx = t.filter(function (x) { return x.h > hr; })[0];
     var s = t.map(function (x) { return x.s; }), times = s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1] : s[0];
-    return 'Thank you. I check payments by hand at ' + esc(times) + '. Yours opens by ' + esc(nx ? nx.s + ' today' : t[0].s + ' tomorrow') + ', and you’ll get an e-mail. Sagar';
+    return 'Thank you. I check payments by hand at ' + esc(times) + '. Yours opens by ' + esc(nx ? nx.s + ' today' : t[0].s + ' tomorrow') + ', and you’ll get an e\u2011mail. Sagar';
   }
   function renewOld(r) {
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), li = [], pp = !!paper();
     var free = !(Number(r.price) > 0), fee = free ? 'Free' : inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var h = '<h2 class="s2-big">' + (r.out === false ? mo + '’s list comes out on ' + esc(dm(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
-    if (a === 'paid') return h + '<p class="s2-lead">Thank you. It opens here as soon as the payment shows up, and we’ll e-mail you.</p>' + back('Not paid yet?');
+    if (a === 'paid') return h + '<p class="s2-lead">Thank you. It opens here as soon as the payment shows up, and we’ll e\u2011mail you.</p>' + back('Not paid yet?');
     if (a === 'ask') return h + askedHTML(r, 1, mo, back());
     if (a === 'stop') return h + '<p class="s2-lead">You’ve stopped here, and that’s fine. Your shares stay in your own account' + (until && !r.expired ? ', and your list stays open until ' + esc(until) : '') + '. We won’t ask again.</p>' + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
@@ -823,10 +828,10 @@
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, keepalive: true, body: JSON.stringify({ action: 'renew', token: tok(), choice: choice, ref: ref || '', months: months || 1 }) })
       .then(function (x) { return x.json(); })
       .then(function (d) {
-        if (!d || d.status !== 'ok') throw new Error((d && (d.error || d.message)) || 'no');
+        if (!d || d.status !== 'ok') { var said = d && (d.error || d.message), x = new Error(said || 'no'); x.said = !!said; throw x; }
         if (choice === 'free' && d.token) { r.go = d.token; r.goName = d.strategy; redraw(); }
       })
-      .catch(function (e) { r.answered = was || ''; redraw(); toast(/^no$|fetch|network/i.test(e.message) ? 'That did not go through. Check your connection and try again.' : e.message); });
+      .catch(function (e) { r.answered = was || ''; redraw(); toast(e && e.said ? e.message : 'That did not go through. Check your connection and try again.'); });   // v1.3.9: never a browser's own words ("Load failed" in Safari)
   }
   function renewOpen() {                       // the same hand-over a strategy switch uses
     var r = W._mfRenew || {}, t = r.go, reg = call('readStratRegistry') || {};
@@ -852,21 +857,22 @@
        the index feed had not. Each figure now carries its own date when it is older than the card's, and the card is
        not drawn when nothing on it is from the card's session, or the card's session is over a week old. */
     var top = String(m.as_of || ''), fresh = 0;
-    function own(d) {
+    function own(d) {                          // v1.3.9: a NEWER figure carries its date too: the 22 Dec flows stood under "At the close of 21 Dec"
       d = String(d || '');
-      if (!d || !top || d >= top) { if (d) fresh++; return ''; }
+      if (!d || !top || d === top) { if (d) fresh++; return ''; }
+      if (d > top) fresh++;
       return ' <span class="s2-tk s2-nw">(' + esc(wd(d)) + ')</span>';
     }
     function fiiIso(s) { var x = /^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/.exec(String(s || '')); if (!x) return ''; var mi = MON.indexOf(x[2].charAt(0).toUpperCase() + x[2].slice(1, 3).toLowerCase()); return mi < 0 ? '' : x[3] + '-' + ('0' + (mi + 1)).slice(-2) + '-' + ('0' + x[1]).slice(-2); }
     if (ix.nifty50 && ix.nifty50.last) items.push(['Nifty 50' + own(ix.nifty50.as_of), Number(ix.nifty50.last).toLocaleString('en-IN', { maximumFractionDigits: 0 }) + ' ' + sgn(Number(ix.nifty50.d1) || 0)]);
     if (ix.midcap150 && ix.smallcap250) items.push(['Mid / small caps' + own(ix.midcap150.as_of < ix.smallcap250.as_of ? ix.midcap150.as_of : ix.smallcap250.as_of), sgn(Number(ix.midcap150.d1) || 0) + '&nbsp;/ ' + sgn(Number(ix.smallcap250.d1) || 0)]);
     if (f.cash && f.cash.fii && f.cash.dii) items.push(['FII / DII cash' + own(fiiIso(f.cash.date || f.data_date)), '<span class="' + (f.cash.fii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.fii.net) + '</span>&nbsp;/ <span class="' + (f.cash.dii.net < 0 ? 's2-neg' : 's2-pos') + '">' + cr(f.cash.dii.net) + '</span>']);
-    if (m.vix && m.vix.last) items.push(['India VIX', Number(m.vix.last).toFixed(1) + (m.vix.pctile_1y != null ? ' <span class="s2-tk">(' + (m.vix.pctile_1y >= 70 ? 'nervous' : m.vix.pctile_1y <= 30 ? 'very calm' : 'normal') + ')</span>' : '')]);
+    if (m.vix && m.vix.last) items.push(['India VIX' + own(m.vix.as_of), Number(m.vix.last).toFixed(1) + (m.vix.pctile_1y != null ? ' <span class="s2-tk">(' + (m.vix.pctile_1y >= 70 ? 'nervous' : m.vix.pctile_1y <= 30 ? 'very calm' : 'normal') + ')</span>' : '')]);
     if (!items.length || !fresh) return '';
     if (top && (Date.now() - new Date(top + 'T15:30:00+05:30').getTime()) / 864e5 > 7) return '';
     var line = [];
     if (m.regime && m.regime.label) line.push('Market mood: <b>' + esc(m.regime.label) + '</b>');
-    if (m.breadth && m.breadth.above200 != null) line.push(Math.round(m.breadth.above200) + '% of NSE stocks are above their 200-day average');
+    if (m.breadth && m.breadth.above200 != null) line.push(Math.round(m.breadth.above200) + '% of NSE stocks are above their 200\u2011day average');
     return '<div class="s2-top"><h2 id="s2-mkt-h">Today’s market</h2><span class="s2-sub">' + (top ? 'At the close of ' + esc(wd(top)) : '') + '</span></div>' +
       '<dl class="s2-mk">' + items.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
       (line.length ? '<p class="s2-note">' + line.join(' · ') + '. Information only, not a call to trade.</p>' : '') +
@@ -875,7 +881,7 @@
   function recordHTML(pend) {
     return '<form class="s2-rec" data-f="record"><p class="s2-p"><b>Record what went through.</b> Each order is filled in with what was sent. ' +
       'Change only what went through differently: set shares to 0 for an order that didn’t go through.</p>' +
-      '<div class="s2-tw"><table class="s2-t" style="--n:3"><thead><tr><th scope="col">Stock</th><th scope="col">Order</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Price per share</th></tr></thead><tbody>' +
+      '<div class="s2-tw"><table class="s2-t" style="--n:3"><thead><tr><th scope="col">' + (isMA() ? 'ETF' : 'Stock') + '</th><th scope="col">Order</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Price per share</th></tr></thead><tbody>' +
       pend.o.map(function (o, i) {
         return '<tr><td>' + stockLink(o.t, o.n || o.t, o.y) + '</td><td data-l="Order"><span class="s2-side ' + (o.side === 'SELL' ? 's2-sell' : 's2-buy') + '">' + (o.side === 'SELL' ? 'Sold' : 'Bought') + '</span></td>' +
           '<td class="s2-num" data-l="Shares"><input class="s2-in" inputmode="numeric" name="q' + i + '" value="' + o.q + '" aria-label="Shares ' + (o.side === 'SELL' ? 'sold' : 'bought') + ', ' + esc(o.t) + '"></td>' +
@@ -906,7 +912,7 @@
       (editing === 'hold' || folded() ? '' : '<button type="button" class="s2-lnk" data-a="edit">' + (keys.length ? 'Edit' : 'Add holdings') + '</button>') + '</div>';
     if (editing === 'hold') {
       return h + '<form data-f="hold"><p class="s2-p">The shares you hold in this portfolio and what you paid for each, as your broker shows them.</p>' +
-        '<div class="s2-tw"><table class="s2-t" style="--n:3"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Average price</th><th scope="col"><span class="s2-sr">Remove</span></th></tr></thead><tbody>' +
+        '<div class="s2-tw"><table class="s2-t" style="--n:3"><thead><tr><th scope="col">' + (isMA() ? 'ETF' : 'Stock') + '</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Average price</th><th scope="col"><span class="s2-sr">Remove</span></th></tr></thead><tbody>' +
         keys.map(function (t, i) {
           var x = H[t];
           return '<tr><td>' + stockLink(t, x.n || t, x.y) + '<input type="hidden" name="t' + i + '" value="' + esc(t) + '"></td>' +
@@ -914,9 +920,9 @@
             '<td class="s2-num" data-l="Average price"><input class="s2-in s2-in-p" inputmode="decimal" name="p' + i + '" value="' + (Number(x.p) > 0 ? x.p : '') + '" aria-label="Average price, ' + esc(t) + '"></td>' +
             '<td><button type="button" class="s2-x" data-a="rm" data-t="' + esc(t) + '" aria-label="Remove ' + esc(t) + '">Remove</button></td></tr>';
         }).join('') +
-        '<tr class="s2-add"><td><input class="s2-in s2-in-t" name="nt" placeholder="Symbol, e.g. INFY" autocapitalize="characters" autocomplete="off" aria-label="Add a stock: its NSE symbol"></td>' +
-        '<td class="s2-num" data-l="Shares"><input class="s2-in" inputmode="numeric" name="nq" placeholder="Shares" aria-label="Add a stock: shares"></td>' +
-        '<td class="s2-num" data-l="Average price"><input class="s2-in s2-in-p" inputmode="decimal" name="np" placeholder="Price" aria-label="Add a stock: average price"></td><td></td></tr>' +
+        '<tr class="s2-add"><td><input class="s2-in s2-in-t" name="nt" placeholder="Symbol, e.g. ' + (isMA() ? 'GOLDBEES' : 'INFY') + '" autocapitalize="characters" autocomplete="off" aria-label="' + (isMA() ? 'Add an ETF' : 'Add a stock') + ': its NSE symbol"></td>' +
+        '<td class="s2-num" data-l="Shares"><input class="s2-in" inputmode="numeric" name="nq" placeholder="Shares" aria-label="' + (isMA() ? 'Add an ETF' : 'Add a stock') + ': shares"></td>' +
+        '<td class="s2-num" data-l="Average price"><input class="s2-in s2-in-p" inputmode="decimal" name="np" placeholder="Price" aria-label="' + (isMA() ? 'Add an ETF' : 'Add a stock') + ': average price"></td><td></td></tr>' +
         '</tbody></table></div><div class="s2-act"><button type="submit" class="s2-btn s2-pri">Save</button><button type="button" class="s2-btn" data-a="cancel">Cancel</button></div></form>';
     }
     // v1.0.4b — every name in the strategy's output is listed (the model's shares beside yours), then anything held
@@ -939,10 +945,10 @@
       var x = H[t] || { q: 0, p: 0, n: T[t].s.company_name || t, y: T[t].s.yahoo_ticker || '' };
       return line(t, x, T[t].q, false);
     }).join('') + extra.map(function (t) { return line(t, H[t], null, true); }).join('');
-    var sum = pp ? '<p class="s2-p">The whole list, bought on paper at its published prices.</p>' : mk.length ? '<p class="s2-p">You hold <b>' + nHeld + ' of the ' + mk.length + '</b> stocks in the model' + (extra.length ? ', plus ' + extra.length + ' outside it' : '') + '.</p>' : '';
-    return h + sum + '<div class="s2-tw"><table class="s2-t s2-tl"><thead><tr><th scope="col">Stock</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Model</th><th scope="col" class="s2-num">Average price</th><th scope="col" class="s2-num">Today</th><th scope="col" class="s2-num">Value</th></tr></thead><tbody>' +
+    var sum = pp ? '<p class="s2-p">The whole list, bought on paper at its published prices.</p>' : mk.length ? '<p class="s2-p">You hold <b>' + nHeld + ' of the ' + mk.length + '</b> ' + (isMA() ? 'ETFs' : 'stocks') + ' in the model' + (extra.length ? ', plus ' + extra.length + ' outside it' : '') + '.</p>' : '';
+    return h + sum + '<div class="s2-tw"><table class="s2-t s2-tl"><thead><tr><th scope="col">' + (isMA() ? 'ETF' : 'Stock') + '</th><th scope="col" class="s2-num">Shares</th><th scope="col" class="s2-num">Model</th><th scope="col" class="s2-num">Average price</th><th scope="col" class="s2-num">Today</th><th scope="col" class="s2-num">Value</th></tr></thead><tbody>' +
       rows + '</tbody><tfoot>' + totalsHTML(inv, tot, pp) + '</tfoot></table></div>' +
-      (demo() ? '' : '<p class="s2-note">Tap a name to open it in the stock screener.</p>');
+      (demo() || isMA() ? '' : '<p class="s2-note">Tap a name to open it in the stock screener.</p>');
   }
   /* v1.0.4c — the owner's "add in the last row of total, total invested, total current": what was paid (shares x
      average price) and what it is worth now (today's price where known, else the price paid), and the difference. */
@@ -1018,7 +1024,7 @@
     var f = e.target; if (!f || f.id !== 'smp-in') return;
     e.preventDefault();
     var i = f.querySelector('input'), v = String(i.value || '').trim(), err = D.getElementById('smp-err');
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && String(v).replace(/\D/g, '').length < 10) { if (err) { err.hidden = false; err.textContent = 'Enter the e-mail or mobile number you signed up with.'; } i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v) && String(v).replace(/\D/g, '').length < 10) { if (err) { err.hidden = false; err.textContent = 'Enter the e\u2011mail or mobile number you signed up with.'; } i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
     try { sessionStorage.setItem('mfc_login_id', v); } catch (x) {}
     location.href = 'login.html';
   });
@@ -1124,7 +1130,7 @@
       var nt = String(f.elements.nt.value || '').trim().toUpperCase().replace(/\.NS$/, '');
       if (nt) {
         var nq = Math.floor(num(f.elements.nq.value)), np = num(f.elements.np.value);
-        if (!/^[A-Z0-9&\-]{1,20}$/.test(nt) || !(nq > 0)) { toast('A new stock needs its NSE symbol and a number of shares'); return; }
+        if (!/^[A-Z0-9&\-]{1,20}$/.test(nt) || !(nq > 0)) { toast((isMA() ? 'A new ETF' : 'A new stock') + ' needs its NSE symbol and a number of shares'); return; }
         var s = stocks().filter(function (x) { return String(x.ticker).toUpperCase() === nt; })[0];
         H[nt] = { q: (H[nt] ? H[nt].q : 0) + nq, p: np > 0 ? np : (s ? Number(s.recommended_price) : 0), n: s ? s.company_name : nt, y: s ? s.yahoo_ticker : nt + '.NS' };
       }
@@ -1160,7 +1166,7 @@
     W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent,
       // v1.2.0 — read by assets/mfc-ret.js and assets/mfc-quant.js
       worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
-      fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, live: live, inr: inr, esc: esc, pct: pct,
+      fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, minutes: function () { return minutes(plan().all.length); }, live: live, inr: inr, esc: esc, pct: pct,
       // v1.3.7: splits that have gone ex after a given day, [[ex-date, new shares for each old one]], for closes that end on that day
       splitsAfter: function (t, iso) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && sp.ex > iso && openMs(sp) <= Date.now() ? [[sp.ex, Number(sp.f)]] : []; },
       wd: wd, dm: dm, pushEntry: pushEntry, lsGet: lsGet, lsSet: lsSet, stocks: stocks, track: track, toast: toast, ret: ret, tok: tok, fig: fig,
