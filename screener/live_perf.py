@@ -202,11 +202,11 @@ SPLIT_TOL = 0.01
 BIG_MOVE = 0.35
 
 
-def nse_factor(yahoo: str, base) -> tuple:
-    """The factor of NSE's own splits and bonuses for a pick since the baseline day, or ()."""
+def nse_factor(yahoo: str, base, upto=None) -> tuple:
+    """The factor of NSE's own splits and bonuses for a pick after the baseline day, up to a day (today), or ()."""
     try:
         import splits
-        k = splits.factor(yahoo.replace(".NS", ""), str(base)[:10], date.today().isoformat())
+        k = splits.factor(yahoo.replace(".NS", ""), str(base)[:10], str(upto or date.today())[:10])
         return (k,) if k > 1.05 else ()
     except Exception:
         return ()
@@ -419,13 +419,24 @@ def main() -> None:
         for r in picks:
             rec, live = px(r["yahoo"], rebal_ts), px(r["yahoo"])
             live_is_nse = r["yahoo"] in nse_filled or not (rec and live)
+            raw_rec = False
             if not rec or not live:
+                was = rec
                 rec, live = nse_pair(r["yahoo"], rec, live)
+                raw_rec = rec != was                 # NSE's own price, as it traded that day
                 print(f"  ↺  {key}: {r['yahoo']} not fully priced by Yahoo; NSE bhavcopy "
                       f"{base} → {measured}: " + ("priced" if rec and live else "still missing"))
             if not rec or not live:
                 continue
             ref, src = base_ref(r)
+            # v1.3.9 (split fix): with NSE's price on both sides there is no gap to read a split from. Its own list says.
+            terms = nse_factor(r["yahoo"], base, measured) if raw_rec else ()
+            if terms:
+                rec /= terms[0]
+                ref = ref / terms[0] if ref else ref
+                splits += 1
+                print(f"  ↺  {key}: {r['yahoo']} NSE lists a split or bonus of {terms[0]:g} since {base}; "
+                      f"measuring from {rec:.2f}. Members need it in the backend's SPLITS Script Property too")
             if ref:
                 checked += 1
                 if abs(rec / ref - 1.0) > BASE_TOL:
