@@ -1048,6 +1048,7 @@ def main() -> int:
     eps_dropped = []
     latest_update = ""
     betas, beta_to = _load_betas()
+    import splits
 
     for data_json, updated_at in rows:
         try:
@@ -1095,6 +1096,10 @@ def main() -> int:
         _b = betas.get(d["symbol"]) or [None, None]
         d["beta"], d["beta_months"] = (_b[0], _b[1]) if _b[0] is not None else (None, None)
         _nse_shareholding(d)
+        # v1.4.0 — the 52-week range and the averages after a split, a bonus or a new symbol (splits.py says why).
+        _moved = splits.fix_range(d)
+        if _moved:
+            print(f"  ↺ {d['symbol']}: {', '.join(_moved)}")
         stocks.append(sanitize(d))
         sec = d.get("sector")
         if sec and sec not in ("N/A", ""):
@@ -1169,7 +1174,6 @@ def main() -> int:
         day = off_day
     else:
         off_px = None
-    import splits
     hwritten = restated = 0
     for s in stocks:
         sym = s.get("symbol")
@@ -1193,6 +1197,7 @@ def main() -> int:
             pts[-1] = row          # same trading day → overwrite (idempotent re-runs)
         else:
             pts.append(row)
+        pts.sort(key=lambda r: r[0])   # v1.4.0: 15 Dec 2026 was written after 16 Dec in every file
         pts = pts[-120:]
         restated += splits.restate_hist(sym, pts)   # v1.3.9 (split fix): older rows on today's share basis
         with open(fp, "w", encoding="utf-8") as f:

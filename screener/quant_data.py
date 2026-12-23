@@ -35,6 +35,7 @@ uses a window, the statistic here uses a different standard one (checked against
 """
 import csv, io, json, math, os, re, sys, time, zipfile
 from datetime import date, datetime, timedelta, timezone
+import splits
 
 ROOT  = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOCS  = os.path.join(ROOT, 'docs')
@@ -135,7 +136,7 @@ def fetch_day(day):
                 v = float(row['TtlTrfVal'] or 0)
             except Exception:
                 continue
-            s = row['TckrSymb']
+            s = splits.symbol_on(row['TckrSymb'], day.isoformat())   # v1.4.0: a renamed company keeps its history
             if c <= 0:
                 continue
             if s not in out or row['SctySrs'] == 'EQ':

@@ -192,7 +192,7 @@ def fetch_bhav(day):
                 c, v = float(row['ClsPric'] or 0), float(row['TtlTrfVal'] or 0)
             except Exception:
                 continue
-            s = row['TckrSymb']
+            s = splits.symbol_on(row['TckrSymb'], day.isoformat())   # v1.4.0: a renamed company keeps its history
             # one series per symbol; EQ wins if a name also trades in another series
             if s not in out or row.get('SctySrs') == 'EQ':
                 out[s] = (c, v)

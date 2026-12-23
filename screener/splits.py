@@ -303,6 +303,134 @@ def fix_targets(sym, analyst, today_price=None):
     return None
 
 
+def renames():
+    """{old symbol: (new symbol, date of the change)} for the last 400 days, from NSE's list, kept for the day. A daily
+    file from before the change carries the company under its old symbol."""
+    if 'ren' not in _MEMO:
+        p, txt = os.path.join(CACHE, 'symbolchange.csv'), ''
+        try:
+            if not os.path.exists(p) or time.time() - os.path.getmtime(p) > 12 * 3600:
+                import requests
+                r = requests.get('https://nsearchives.nseindia.com/content/equities/symbolchange.csv', headers=UA, timeout=20)
+                if r.status_code == 200 and r.text.count('\n') > 500:
+                    with open(p, 'w', encoding='utf-8') as f:
+                        f.write(r.text)
+        except Exception:
+            pass
+        out, since = {}, (date.today() - timedelta(days=400)).isoformat()
+        try:
+            with open(p, encoding='utf-8') as f:
+                for row in csv.reader(f):
+                    try:
+                        old, new = row[-3].strip(), row[-2].strip()
+                        on = datetime.strptime(row[-1].strip().title(), '%d-%b-%Y').date().isoformat()
+                    except (IndexError, ValueError):
+                        continue
+                    if on >= since and old != new:
+                        out[old] = (new, on)
+        except OSError:
+            pass
+        _MEMO['ren'] = out
+    return _MEMO['ren']
+
+
+def symbol_on(sym, day):
+    """Today's symbol for the one a daily file of `day` carries."""
+    for _ in range(4):                                       # A became B, and B became C
+        new, on = renames().get(sym, (None, ''))
+        if not new or day >= on:
+            break
+        sym = new
+    return sym
+
+
+def _closes():
+    """{symbol: [(session, close on today's share basis)]}, oldest first, from the daily files quant_data.py keeps."""
+    if 'closes' not in _MEMO:
+        out, today = {}, date.today().isoformat()
+        for f in sorted(glob.glob(os.path.join(CACHE, 'bhavq', 'cm_*.csv'))):
+            d = os.path.basename(f)[3:11]
+            d, seen = f'{d[:4]}-{d[4:6]}-{d[6:]}', {}
+            with open(f, encoding='utf-8') as h:
+                for row in csv.DictReader(h):
+                    try:
+                        c = float(row['ClsPric'] or 0)
+                    except (TypeError, ValueError):
+                        continue
+                    s = symbol_on(row['TckrSymb'], d)
+                    if c > 0 and (s not in seen or row['SctySrs'] == 'EQ'):
+                        seen[s] = c
+            for s, c in seen.items():
+                out.setdefault(s, []).append((d, c / factor(s, d, today)))
+        _MEMO['closes'] = out
+    return _MEMO['closes']
+
+
+def _year_range():
+    """{symbol: (52-week high, low)} from NSE's own file, adjusted for splits and bonuses; {} when it does not answer."""
+    if 'yr' not in _MEMO:
+        out, day = {}, date.today()
+        for _ in range(7):
+            try:
+                import requests
+                r = requests.get(f'https://nsearchives.nseindia.com/content/CM_52_wk_High_low_{day:%d%m%Y}.csv', headers=UA, timeout=20)
+                if r.status_code == 200 and 'SYMBOL' in r.text:
+                    for x in csv.reader(io.StringIO(r.text)):
+                        try:
+                            v = (float(x[2]), float(x[4]))
+                        except (IndexError, ValueError):
+                            continue
+                        if x[0].strip() not in out or x[1].strip() == 'EQ':
+                            out[x[0].strip()] = v
+                    break
+            except Exception:
+                break
+            day -= timedelta(days=1)
+        _MEMO['yr'] = out
+    return _MEMO['yr']
+
+
+def fix_range(d):
+    """Correct a snapshot row's 52-week range and its 50- and 200-day averages in place, for a company that had a split,
+    a bonus or a new symbol in the last year; returns what was changed, in words.
+
+    v1.4.0. Yahoo can leave the 52-week high on the old share count for good (Bansal Wire: 370 after a 1:5 split, where 74
+    is right, so the page read "85% below its high"), and it starts the history again under a new symbol. NSE's daily
+    closes are the referee: a figure they allow is left alone. In its place goes NSE's own adjusted figure when the closes
+    allow that one, else the closes' own."""
+    sym, px = d.get('symbol'), _f(d.get('current_price'))
+    since = (date.today() - timedelta(days=370)).isoformat()
+    if not px or not (any(ex >= since for ex, _ in actions().get(sym, ()))
+                      or any(new == sym and on >= since for new, on in renames().values())):
+        return []
+    year = (date.today() - timedelta(days=365)).isoformat()
+    c = [x for day, x in _closes().get(sym, ()) if day >= year]
+    if len(c) < 200:
+        return []
+    done, (nhi, nlo) = [], _year_range().get(sym, (None, None))
+    top, low = max(c + [px]), min(c + [px])
+
+    def put(k, v):
+        done.append(f'{k} {d.get(k)} -> {round(v, 2)}')
+        d[k] = round(v, 2)
+    h, l = _f(d.get('52w_high')), _f(d.get('52w_low'))
+    if h and not top * .995 <= h <= top * 1.15:
+        put('52w_high', nhi if nhi and top * .995 <= nhi <= top * 1.35 else top)
+    if l and not low / 1.15 <= l <= low * 1.005:
+        put('52w_low', nlo if nlo and low / 1.35 <= nlo <= low * 1.005 else low)
+    for k, n in (('sma_50', 50), ('sma_200', 200)):
+        v, mean = _f(d.get(k)), sum(c[-n:]) / n
+        if v and abs(v / mean - 1) > .02:
+            put(k, mean)
+    if done:
+        h, l = d.get('52w_high'), d.get('52w_low')
+        d['52w_from_high_pct'] = round((px - h) / h * 100, 2) if h else None
+        d['52w_from_low_pct'] = round((px - l) / l * 100, 2) if l else None
+        d['above_sma50'] = px > d['sma_50'] if d.get('sma_50') else None
+        d['above_sma200'] = px > d['sma_200'] if d.get('sma_200') else None
+    return done
+
+
 def restate_years(sym, annual, now_shares, today=None):
     """Annual EPS and share counts on today's basis. Yahoo leaves a year as filed until the next annual report, so a
     split since then sits between the last year and today's price. A year already restated is left alone."""
