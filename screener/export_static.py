@@ -1197,7 +1197,8 @@ def main() -> int:
             pts[-1] = row          # same trading day → overwrite (idempotent re-runs)
         else:
             pts.append(row)
-        pts.sort(key=lambda r: r[0])   # v1.4.0: 15 Dec 2026 was written after 16 Dec in every file
+        # v1.4.0: one row a day, in date order, the later one kept (15 Dec 2026 was written twice, once after the 16th)
+        pts = sorted({r[0]: r for r in pts}.values(), key=lambda r: r[0])
         pts = pts[-120:]
         restated += splits.restate_hist(sym, pts)   # v1.3.9 (split fix): older rows on today's share basis
         with open(fp, "w", encoding="utf-8") as f:
