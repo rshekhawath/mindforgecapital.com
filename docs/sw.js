@@ -1040,7 +1040,9 @@
 // v1.3.9 (follow-up, mfc-v207): for a signed-in member, How it works keeps its three tiles and the FAQ's sentence about the sample
 // dashboard reads whole; the homepage's "Your strategy" label is a small chip again (mfc-offer.js 4435, mfc-member.js 2). The FAQ's
 // team cards have the homepage's sizes, two lists line up with their sections, and My Account's three links share one touch height.
-const CACHE = 'mfc-v207';
+// v1.4.0 (mfc-v208): splits and bonuses reach members' dashboards by themselves, from NSE's list; the notice words any ratio
+// ("Every 3 shares became 4") and no share is lost to rounding (mfc-dash.js 85b67170).
+const CACHE = 'mfc-v208';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

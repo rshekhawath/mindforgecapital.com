@@ -203,11 +203,32 @@ def ca_parse(subject, face):
     return ('d',) if 'demerger' in t else None
 
 
+def nse_session():
+    import requests
+    s = requests.Session()
+    s.headers.update(UA)
+    s.get('https://www.nseindia.com/', timeout=20)
+    time.sleep(1)
+    return s
+
+
+def nse_actions(s, index, a, b):
+    """[[symbol, ex-date, subject, face value]] between two days from one of NSE's lists: 'equities', or 'mf' for ETFs.
+    Only the kinds ca_parse() reads. Raises when NSE gives no list."""
+    r = s.get(f'https://www.nseindia.com/api/corporates-corporateActions?index={index}'
+              f'&from_date={a:%d-%m-%Y}&to_date={b:%d-%m-%Y}', timeout=30)
+    r.raise_for_status()
+    j = r.json()
+    if not isinstance(j, list):
+        raise ValueError('not a list')
+    return [[x.get('symbol'), x.get('exDate'), x.get('subject'), x.get('faceVal')] for x in j
+            if ca_parse(x.get('subject'), x.get('faceVal'))]
+
+
 def corporate_actions(first, last, need):
     """({symbol: [(ex-date, action)]}, sure): NSE's corporate actions between two dates, a month at a time, kept in
     quant-ca.json. This month and the last are asked for again on every run. `sure` is False when a month from `need`
     on, the first session here, never came."""
-    import requests
     p = os.path.join(CACHE, 'quant-ca.json')
     have = json.load(open(p)) if os.path.exists(p) else {}
     s, a, sure = None, date.fromisoformat(first).replace(day=1), True
@@ -219,27 +240,26 @@ def corporate_actions(first, last, need):
             got = None
             for attempt in range(3):
                 try:
-                    if s is None:
-                        s = requests.Session()
-                        s.headers.update(UA)
-                        s.get('https://www.nseindia.com/', timeout=20)
-                        time.sleep(1)
-                    r = s.get('https://www.nseindia.com/api/corporates-corporateActions?index=equities'
-                              f'&from_date={a:%d-%m-%Y}&to_date={min(b, end):%d-%m-%Y}', timeout=30)
-                    if r.status_code == 200 and isinstance(r.json(), list):
-                        got = [[x.get('symbol'), x.get('exDate'), x.get('subject'), x.get('faceVal')] for x in r.json()]
-                        break
+                    s = s or nse_session()
+                    got = nse_actions(s, 'equities', a, min(b, end))
+                    break
                 except Exception:
                     pass
                 s = None
                 time.sleep(2 * (attempt + 1))
             if got is not None:
-                have[k] = [x for x in got if ca_parse(x[2], x[3])]
+                have[k] = got
                 time.sleep(0.4)
             elif k not in have:
                 sure = sure and k < need[:7]
                 log(f'  corporate actions {k}: no answer')
         a = b + timedelta(days=1)
+    # v1.4.0: a fund's unit split is on a list of its own, short enough to ask for whole. Asked for on every run.
+    try:
+        s = s or nse_session()
+        have['mf'] = nse_actions(s, 'mf', date.fromisoformat(first), end)
+    except Exception as e:
+        log(f'  corporate actions of ETFs: no answer ({type(e).__name__}), the last list is kept')
     if not DRY:
         with open(p, 'w', encoding='utf-8') as f:
             json.dump(have, f, separators=(',', ':'))

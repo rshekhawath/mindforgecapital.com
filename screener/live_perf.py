@@ -202,6 +202,21 @@ SPLIT_TOL = 0.01
 BIG_MOVE = 0.35
 
 
+def members_have(key, yahoo, base):
+    """v1.4.0: members' dashboards read docs/screener/splits.json by themselves. Say so, or say that it is not there yet."""
+    sym = yahoo.rsplit(".", 1)[0]
+    try:
+        with open(os.path.join(ROOT, "docs", "screener", "splits.json"), encoding="utf-8") as f:
+            rows = [r for r in json.load(f)["splits"].get(sym, []) if r[0] > str(base)]
+    except Exception:
+        rows = []
+    if rows:
+        print(f"  ✓  {key}: {sym}: {rows[-1][2]}, ex-date {rows[-1][0]}, is in splits.json, so members see it too")
+    else:
+        print(f"  !! {key}: {sym}: not in splits.json. screener/splits.py runs later in this refresh and should add it; if it "
+              f"does not, set it by hand in the backend's SPLITS Script Property")
+
+
 def nse_factor(yahoo: str, base, upto=None) -> tuple:
     """The factor of NSE's own splits and bonuses for a pick after the baseline day, up to a day (today), or ()."""
     try:
@@ -436,7 +451,8 @@ def main() -> None:
                 ref = ref / terms[0] if ref else ref
                 splits += 1
                 print(f"  ↺  {key}: {r['yahoo']} NSE lists a split or bonus of {terms[0]:g} since {base}; "
-                      f"measuring from {rec:.2f}. Members need it in the backend's SPLITS Script Property too")
+                      f"measuring from {rec:.2f}")
+                members_have(key, r["yahoo"], base)
             if ref:
                 checked += 1
                 if abs(rec / ref - 1.0) > BASE_TOL:
@@ -452,8 +468,7 @@ def main() -> None:
                                   f"before the ex-date; {live / factor:.2f} on the adjusted basis")
                             live /= factor
                         splits += 1
-                        print(f"  !! {key}: {r['yahoo']}: members need this too. If it is not in the backend's "
-                              f"SPLITS Script Property yet, add it, or their dashboards stay on the old price")
+                        members_have(key, r["yahoo"], base)
                     else:
                         print(f"  ↺  {key}: {r['yahoo']} Yahoo's {base} close {rec:.2f} differs from "
                               f"{src} {ref:.2f}; measuring from {ref:.2f}")

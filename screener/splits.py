@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-splits.py — splits and bonuses, for every program of the daily refresh (v1.3.9 (split fix))
+splits.py — splits and bonuses, for every program of the daily refresh and for members’ dashboards
 ===============================================================================
 A split or bonus multiplies the share count and divides every per-share figure. Yahoo restates its price history at
 once and the rest when it gets to it: days later for some companies, never for others. Measured on 23 Dec 2026:
@@ -367,3 +367,155 @@ def restate_hist(sym, pts):
                     p[1] = round(p[1] / k, 2)
             done = True
     return done
+
+
+# ── for members' dashboards (v1.4.0) ──────────────────────────────────────────
+# A list's prices are stamped the day it is published, so a pick that splits after that needs its price and the
+# member's share count restated. Until v1.4.0 somebody had to type each one into the backend, and one was three weeks
+# late. The backend (splitsFor_ in runner/apps_script.gs) now reads this file. It holds the whole market and says
+# nothing about any list.
+OUT = os.path.join(ROOT, 'docs', 'screener', 'splits.json')
+KEEP_DAYS, AHEAD_DAYS = 400, 60
+
+
+def _nice(k):
+    """The simple ratio a factor stands for: NSE prints odd face values for some ETFs (10.0019 is ten for one)."""
+    from fractions import Fraction
+    q = Fraction(k).limit_denominator(20) if k >= 1 else 1 / Fraction(1 / k).limit_denominator(20)
+    return q if q > 0 and abs(float(q) / k - 1) < 0.005 else None
+
+
+def _label(q, subject):
+    """'Split 1:5', 'Bonus 3:1' or 'Merged 10 into 1'."""
+    import re
+    m = re.search(r'\bbonus (\d+) ?: ?(\d+)', re.sub(r'\s+', ' ', subject or '').lower())
+    if m:
+        return f'Bonus {m.group(1)}:{m.group(2)}'
+    return f'Split {q.denominator}:{q.numerator}' if q > 1 else f'Merged {q.denominator} into {q.numerator}'
+
+
+def _ahead():
+    """Splits and bonuses NSE has announced with an ex-date still to come, or None when it does not answer."""
+    import quant_data as Q
+    a, b = date.today() + timedelta(days=1), date.today() + timedelta(days=AHEAD_DAYS)
+    for attempt in range(3):
+        try:
+            s = Q.nse_session()
+            return Q.nse_actions(s, 'equities', a, b) + Q.nse_actions(s, 'mf', a, b)
+        except Exception:
+            time.sleep(2 * (attempt + 1))
+    return None
+
+
+def _published():
+    try:
+        with open(OUT, encoding='utf-8') as f:
+            return json.load(f)['splits']
+    except Exception:
+        return {}
+
+
+def members_list():
+    """{symbol: [[ex-date, new shares per old share, label]]}: the last 400 days and what is announced."""
+    import quant_data as Q
+    today = date.today().isoformat()
+    lo = (date.today() - timedelta(days=KEEP_DAYS)).isoformat()
+    actions()                                                  # brings quant-ca.json up to today
+    with open(os.path.join(CACHE, 'quant-ca.json'), encoding='utf-8') as f:
+        rows = [r for month in json.load(f).values() for r in month]
+    ahead, days = _ahead(), {}
+    for sym, ex, subject, face in rows + (ahead or []):
+        x = Q.ca_parse(subject, face)
+        if not x or x[0] != 'n':
+            continue
+        ex, q = datetime.strptime(ex, '%d-%b-%Y').date().isoformat(), _nice(x[1])
+        if ex < lo or q == 1:
+            continue
+        if q is None:
+            print(f'  splits: {sym} {ex}: a ratio of {x[1]:.4f} is not a simple one, left out: "{subject}"', flush=True)
+            continue
+        # one line per series, so the same words twice are one action; a split and a bonus on one day are two
+        days.setdefault((sym, ex), {})[' '.join(subject.lower().split())] = (q, _label(q, subject))
+    out = {}
+    for (sym, ex), parts in sorted(days.items()):
+        f, ls = 1, []
+        for q, lab in sorted(parts.values(), key=lambda p: p[1], reverse=True):
+            f, ls = f * q, ls + [lab]
+        text = ls[0] + ''.join(' and ' + w[0].lower() + w[1:] for w in ls[1:])
+        if f != 1:
+            out.setdefault(sym, []).append([ex, int(f) if f.denominator == 1 else float(f), text])
+    for sym, rows in _consolidations().items():                # not on NSE's list: read from its restated previous close
+        for ex, k in rows:
+            q = _nice(k)
+            if lo <= ex <= today and q and q.numerator == 1 and all(ex != r[0] for r in out.get(sym, ())):
+                out.setdefault(sym, []).append([ex, float(q), _label(q, '')])
+    if ahead is None:                                          # NSE did not answer: what it had announced still stands
+        print('  splits: NSE gave no list of coming ex-dates; the ones already published are kept', flush=True)
+        for sym, rows in _published().items():
+            for r in rows:
+                if r[0] > today and all(r[0] != o[0] for o in out.get(sym, ())):
+                    out.setdefault(sym, []).append(r)
+    return {sym: sorted(out[sym]) for sym in sorted(out)}
+
+
+def publish():
+    """Write docs/screener/splits.json. A list much shorter than the last one is a bad answer, not news: it is refused,
+    because a record that disappears would put members back on the old price."""
+    new, old = members_list(), _published()
+    since = (date.today() - timedelta(days=KEEP_DAYS)).isoformat()
+    was = sum(1 for rows in old.values() for r in rows if r[0] >= since)
+    n = sum(map(len, new.values()))
+    if n < max(20, 0.9 * was):
+        raise SystemExit(f'  ✗ splits.json: {n} records against {was} published. Refused, the last file stays')
+    with open(OUT, 'w', encoding='utf-8') as f:
+        json.dump({'source': 'NSE corporate actions: ex-date, new shares for each old share, terms', 'splits': new}, f,
+                  ensure_ascii=False, separators=(',', ':'))
+        f.write('\n')
+    today = date.today().isoformat()
+    print(f'  splits.json: {n} splits and bonuses, {sum(r[0] > today for x in new.values() for r in x)} still to come. '
+          f'Members’ dashboards read it by themselves', flush=True)
+    try:                                                       # what it means for the current lists, on this Mac only
+        with open(os.path.join(ROOT, 'runner', 'list_history.json'), encoding='utf-8') as f:
+            hist = json.load(f)
+        month = max(hist)
+        for sym in sorted({t for names in hist[month].values() for t in names}):
+            for ex, k, lab in new.get(sym, ()):
+                if ex > (date.fromisoformat(f'{month}-01') - timedelta(days=5)).isoformat():   # published late the month before
+                    print(f'  ↺ on a current list: {sym}, {lab}, ex-date {ex}: each share '
+                          f'{"became" if ex <= today else "becomes"} {k:g}', flush=True)
+    except Exception:
+        pass
+    return new
+
+
+def on_basis(sym, price, day=None):
+    """A list's price on the share basis of the day it is published. Yahoo restates a close a day or so before the
+    ex-date, and at other times after it; the backend takes a list's price to be on the basis of its own day."""
+    day = day or date.today().isoformat()
+    fs = sorted(glob.glob(os.path.join(CACHE, 'bhav', 'cm_*.csv')))
+    fs = [p for p in fs if os.path.basename(p)[3:11] < day.replace('-', '')]
+    ref = None
+    if fs:
+        with open(fs[-1], encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                if r['TckrSymb'] == sym and (ref is None or r.get('SctySrs') == 'EQ'):
+                    ref = _f(r.get('ClsPric'))
+    if not ref or not price:
+        return price
+    seen = datetime.strptime(os.path.basename(fs[-1])[3:11], '%Y%m%d').date().isoformat()
+    far = (date.fromisoformat(day) + timedelta(days=10)).isoformat()
+    near = [(ex, k) for ex, k, _ in _published().get(sym, ()) if seen < ex <= far and not 1 / 1.2 < k < 1.2]
+    if not near:
+        return price
+    due, ks = 1.0, {1.0}
+    for ex, k in near:
+        due *= k if ex <= day else 1
+        ks |= {x * k for x in ks}
+    has = min(ks, key=lambda k: abs(math.log(price * k / ref)))   # the splits already in the price Yahoo gave
+    return round(price * has / due, 2)
+
+
+if __name__ == '__main__':
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    publish()

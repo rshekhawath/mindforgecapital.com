@@ -8063,6 +8063,16 @@ function _isDemoResidue(slot){
    the current list is still covered. Stored figures move to the new basis here, at the
    two places they are read, and are marked `spl` so it happens once. A position built
    from a restated row is already on it (_bookPos). */
+/* v1.4.0: NSE's records now arrive by themselves, so any ratio can come up. A 1:3 bonus makes three shares four, and
+   a hair of rounding in 1.3333 must not cost a share. */
+function _splitQty(q, f){ return Math.floor(Number(q) * Number(f) + 1e-6); }
+function _splitWords(f){
+  for (var n = 1; n <= 100; n++){
+    var m = Math.round(f * n);
+    if (m > 0 && Math.abs(f * n - m) < 1e-6) return n === 1 ? 'Each share became ' + m : 'Every ' + n + ' shares became ' + m;
+  }
+  return 'The share count was multiplied by ' + Number(f).toFixed(2);
+}
 function _splitOpenMs(sp){ return Date.parse(sp.ex + 'T09:15:00+05:30'); }
 function _cycleDay(key){
   var m = /^(\d{4})(\d{2})(\d{2})/.exec(String(key || ''));
@@ -8080,7 +8090,7 @@ function _splitTicks(map){
     if (!v || typeof v !== 'object' || v.spl || !(day < sp.ex)) return;
     if (Date.parse(v.t) >= _splitOpenMs(sp)) return;      // placed after it: already on the new basis
     if (Number(v.p) > 0) v.p = Math.round(Number(v.p) / sp.f * 100) / 100;
-    if (Number(v.q) > 0) v.q = Math.floor(Number(v.q) * sp.f);
+    if (Number(v.q) > 0) v.q = _splitQty(v.q, sp.f);
     v.spl = 1;
   });
   return map;
@@ -8095,8 +8105,8 @@ function _splitHist(hist){
     Object.keys(S).forEach(function(t){
       var sp = S[t], p = rec.pos[t];
       if (!p || p.spl || !(day < sp.ex)) return;
-      if (Number(p.qty) > 0) p.qty = Math.floor(Number(p.qty) * sp.f);
-      if (Number(p.held) > 0) p.held = Math.floor(Number(p.held) * sp.f);
+      if (Number(p.qty) > 0) p.qty = _splitQty(p.qty, sp.f);
+      if (Number(p.held) > 0) p.held = _splitQty(p.held, sp.f);
       if (Number(p.rec) > 0) p.rec = Math.round(Number(p.rec) / sp.f * 100) / 100;
       p.spl = 1;
     });
@@ -8126,7 +8136,7 @@ function renderSplitNotice(stocks){
     var sp = s.split, ex = new Date(sp.ex + 'T12:00:00+05:30');
     if (Date.now() - ex.getTime() < 8 * 864e5) fresh = true;
     return '<p><b>' + escapeHtml(s.company_name || s.ticker) + ': ' + escapeHtml(String(sp.label || 'split or bonus').toLowerCase()) + ' on ' +
-      mfDate(ex, { day:'numeric', month:'short', timeZone:'Asia/Kolkata' }) + '.</b> Each share became ' + sp.f +
+      mfDate(ex, { day:'numeric', month:'short', timeZone:'Asia/Kolkata' }) + '.</b> ' + _splitWords(sp.f) +
       ', so the list’s ' + fmtPrice(sp.was) + ' price is now ' + fmtPrice(s.recommended_price) + '.</p>';
   }).join('') + '<p>This doesn’t change what your holding is worth. Shares you held before then are already adjusted here' +
     (fresh ? '; your broker can take a few days to show the new ones, and until then its app can show a loss that isn’t real' : '') +
@@ -8325,7 +8335,7 @@ function _recordedQty(s, p, list, cap, when){
   var price = Number(s.recommended_price) || 0;
   if (!(price > 0 && cap > 0)) return 0;
   var budget = allocBudget(s, list, cap), sp = s.split;
-  if (sp && _boughtBeforeSplit(s, sp, when)) return Math.floor(Math.floor(budget / sp.was) * sp.f);
+  if (sp && _boughtBeforeSplit(s, sp, when)) return _splitQty(Math.floor(budget / sp.was), sp.f);
   return Math.floor(budget / price);
 }
 function _boughtBeforeSplit(s, sp, when){
