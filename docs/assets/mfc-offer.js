@@ -80,12 +80,26 @@
             if (t !== "Open my dashboard →") a.textContent = "Open my dashboard →";
             a.setAttribute("data-member-cta", "1");
           } else if (/dashboard\.html\?demo/.test(h)) {
+            // v1.3.9: a link in the middle of a sentence keeps its words, and a tile that describes the dashboard keeps its text and
+            // opens the member's own. (The FAQ read "can be seen on Open my Quant view → first"; two of three tiles vanished.)
+            var after = a.nextSibling;
+            if (after && after.nodeType === 3 && /[a-z]/i.test(after.data)) return;
+            if (a.classList.contains("dp-tile")) {
+              a.setAttribute("href", "/dashboard.html" + (/#quant/.test(h) ? "#quant" : "")); a.removeAttribute("data-track");
+              var act = a.querySelector(".dp-ta"); if (act) act.textContent = "Open it on my dashboard →";
+              return;
+            }
             if (/#quant/.test(h)) { a.setAttribute("href", "/dashboard.html#quant"); a.textContent = "Open my Quant view →"; }
-            else { a.hidden = true; a.style.setProperty("display", "none", "important"); }
+            else {
+              a.hidden = true; a.style.setProperty("display", "none", "important");
+              var li = a.parentElement;   // v1.3.9: a list item that held only this link goes too (an empty one still took its gap)
+              if (li && li.tagName === "LI" && !(li.innerText || "").trim()) li.style.display = "none";
+            }
           }
         });
       }
       buttons();
+      Array.prototype.forEach.call(D.querySelectorAll("[data-sample-note]"), function (x) { x.hidden = true; x.style.display = "none"; });
       // v1.3.9: a portfolio page's own "Start for ₹…" buttons, when this member already holds that portfolio
       var held = {}, own = false; try { Object.keys(JSON.parse(cget("mfc_dash_strats") || lget("mfc_dash_strats") || "{}")).forEach(function (n) { held[n.replace(/\s+/g, " ").trim()] = 1; }); } catch (e) {}
       Array.prototype.forEach.call(D.querySelectorAll('button[onclick*="openRegModal("]'), function (b) {

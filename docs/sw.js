@@ -1037,7 +1037,10 @@
 // one number style; an address that carries a key is never stored (above). No new pages.
 // (mfc-finish.css 4432, mfc-chrome.css 11, mfc-chrome.js 4497, mfc-deep.css 10, mfc-calc.css 412, mfc-simple.js 14, mfc-simple.css 9,
 // mfc-quant.js 17, mfc-quant2.js 13, mfc-quant.css 11, mfc-quant-report.js 7, mfc-company.js 4461, mfc-offer.js 4434.)
-const CACHE = 'mfc-v206';
+// v1.3.9 (follow-up, mfc-v207): for a signed-in member, How it works keeps its three tiles and the FAQ's sentence about the sample
+// dashboard reads whole; the homepage's "Your strategy" label is a small chip again (mfc-offer.js 4435, mfc-member.js 2). The FAQ's
+// team cards have the homepage's sizes, two lists line up with their sections, and My Account's three links share one touch height.
+const CACHE = 'mfc-v207';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

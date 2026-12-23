@@ -83,7 +83,7 @@
       // Inject styles once, only when something actually matched.
       if (!document.getElementById('mfc-member-css')) {
         var css =
-          '.strat-mine{display:inline-flex;align-items:center;gap:6px;margin:10px 0 2px;' +
+          '.strat-mine{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;margin:0 0 10px;' +   // v1.3.9: the card is a column, and stretched the chip across it
             'padding:4px 11px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.02em;' +
             'color:var(--accent2,#2563eb);background:rgba(37,99,235,.10);border:0.5px solid rgba(37,99,235,.30);}' +
           '.strat-mine svg{width:13px;height:13px;flex:0 0 auto;}' +

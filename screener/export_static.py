@@ -160,7 +160,7 @@ def _chg(v):
 # order rather than trusting one. The fallbacks stay as a last resort for the
 # case where none of the sources can be read at all.
 _ASSET_SOURCES = ("index.html", "login.html", "scores/index.html")
-_ASSET_FALLBACK = {"mfc-finish.css": "3400", "mfc-chrome.js": "3390", "mfc-offer.js": "4434"}
+_ASSET_FALLBACK = {"mfc-finish.css": "3400", "mfc-chrome.js": "3390", "mfc-offer.js": "4435"}
 
 
 def _asset_ver(name: str) -> str:
