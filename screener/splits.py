@@ -32,12 +32,15 @@ def actions():
     """{symbol: [(ex-date, new shares per old share)]}, oldest first, up to today. A split and a bonus on one day are
     one entry, multiplied. {} when NSE's list cannot be read and none is kept."""
     if 'acts' not in _MEMO:
-        out = {}
+        out, _MEMO['rights'] = {}, {}
         try:
             import quant_data as Q
             today = date.today()
             acts, _ = Q.corporate_actions(f'{today.year - 4}-04-01', today.isoformat(), today.isoformat())
             for sym, rows in acts.items():
+                r = sorted((ex, x[1:]) for ex, x in rows if x[0] == 'r' and ex <= today.isoformat())
+                if r:
+                    _MEMO['rights'][sym] = r
                 k = {}
                 for ex, x in rows:
                     if x[0] == 'n' and ex <= today.isoformat():
@@ -76,6 +79,12 @@ def factor(sym, after, upto):
         if after < ex <= upto:
             k *= f
     return k
+
+
+def rights(sym):
+    """[(ex-date, (new shares, for shares held, price))], oldest first, up to today."""
+    actions()
+    return _MEMO['rights'].get(sym, [])
 
 
 def _mcap_file():
@@ -344,10 +353,20 @@ def symbol_on(sym, day):
     return sym
 
 
+def behind(sym, after, upto):
+    """What a price of the day `after` is divided by to stand beside one of `upto`: splits, bonuses and rights issues."""
+    k = factor(sym, after, upto)
+    for ex, f in _MEMO.get('rk', {}).get(sym, ()):
+        if after < ex <= upto:
+            k *= f
+    return k
+
+
 def _closes():
-    """{symbol: [(session, close on today's share basis)]}, oldest first, from the daily files quant_data.py keeps."""
+    """{symbol: [(session, close on today's share basis)]}, oldest first, from the daily files quant_data.py keeps. A
+    rights issue counts too: the day it starts, the price falls to the average of the old shares and the cheaper new ones."""
     if 'closes' not in _MEMO:
-        out, today = {}, date.today().isoformat()
+        out, today, _MEMO['rk'] = {}, date.today().isoformat(), {}
         for f in sorted(glob.glob(os.path.join(CACHE, 'bhavq', 'cm_*.csv'))):
             d = os.path.basename(f)[3:11]
             d, seen = f'{d[:4]}-{d[4:6]}-{d[6:]}', {}
@@ -361,13 +380,24 @@ def _closes():
                     if c > 0 and (s not in seen or row['SctySrs'] == 'EQ'):
                         seen[s] = c
             for s, c in seen.items():
-                out.setdefault(s, []).append((d, c / factor(s, d, today)))
+                out.setdefault(s, []).append((d, c))
+        for s, raw in out.items():
+            due = []
+            for ex, (new, held, price) in rights(s):
+                old = [c for d, c in raw if d < ex]
+                if old and raw[-1][0] >= ex:
+                    after = (held * old[-1] + new * price) / (held + new)
+                    if after < old[-1]:
+                        due.append((ex, old[-1] / after))
+            _MEMO['rk'][s] = due
+            out[s] = [(d, c / behind(s, d, today)) for d, c in raw]
         _MEMO['closes'] = out
     return _MEMO['closes']
 
 
 def _year_range():
-    """{symbol: (52-week high, low)} from NSE's own file, adjusted for splits and bonuses; {} when it does not answer."""
+    """{symbol: (52-week high, its day, low, its day)} from NSE's own file, adjusted for splits, bonuses and rights issues;
+    {} when it does not answer."""
     if 'yr' not in _MEMO:
         out, day = {}, date.today()
         for _ in range(7):
@@ -377,7 +407,8 @@ def _year_range():
                 if r.status_code == 200 and 'SYMBOL' in r.text:
                     for x in csv.reader(io.StringIO(r.text)):
                         try:
-                            v = (float(x[2]), float(x[4]))
+                            on = [datetime.strptime(x[i].strip().title(), '%d-%b-%Y').date().isoformat() for i in (3, 5)]
+                            v = (float(x[2]), on[0], float(x[4]), on[1])
                         except (IndexError, ValueError):
                             continue
                         if x[0].strip() not in out or x[1].strip() == 'EQ':
@@ -392,36 +423,50 @@ def _year_range():
 
 def fix_range(d):
     """Correct a snapshot row's 52-week range and its 50- and 200-day averages in place, for a company that had a split,
-    a bonus or a new symbol in the last year; returns what was changed, in words.
+    a bonus, a rights issue or a new symbol in the last year; returns what was changed, in words.
 
     v1.4.0. Yahoo can leave the 52-week high on the old share count for good (Bansal Wire: 370 after a 1:5 split, where 74
-    is right, so the page read "85% below its high"), and it starts the history again under a new symbol. NSE's daily
-    closes are the referee: a figure they allow is left alone. In its place goes NSE's own adjusted figure when the closes
-    allow that one, else the closes' own."""
-    sym, px = d.get('symbol'), _f(d.get('current_price'))
+    is right, so the page read "85% below its high"), does the same after a rights issue (Genesys: 464, where 323 is
+    right), and starts the history again under a new symbol. NSE's daily closes are the referee: a figure goes when they
+    rule it out, or when it is out from NSE's own by exactly what the split or the rights issue explains. In its place
+    goes NSE's figure when the closes allow that one, else the closes' own."""
+    sym, px, today = d.get('symbol'), _f(d.get('current_price')), date.today().isoformat()
     since = (date.today() - timedelta(days=370)).isoformat()
-    if not px or not (any(ex >= since for ex, _ in actions().get(sym, ()))
+    if not px or not (any(ex >= since for ex, _ in actions().get(sym, []) + rights(sym))
                       or any(new == sym and on >= since for new, on in renames().values())):
         return []
-    year = (date.today() - timedelta(days=365)).isoformat()
-    c = [x for day, x in _closes().get(sym, ()) if day >= year]
-    if len(c) < 200:
+    every = _closes()
+    rows = [x for x in every.get(sym, ()) if x[0] >= (date.today() - timedelta(days=365)).isoformat()]
+    c = [x for _, x in rows]
+    # A company listed since the files begin has all its closes here, however few: Yahoo averages what there is too.
+    if len(c) < 200 and not (len(c) >= 50 and every[sym][0][0] > (date.today() - timedelta(days=350)).isoformat()):
         return []
-    done, (nhi, nlo) = [], _year_range().get(sym, (None, None))
+    k = factor(sym, rows[-1][0], today)          # on the morning of an ex-date the price is still the old one
+    if k != 1 and abs(math.log(px / c[-1] / k)) < abs(math.log(px / c[-1])):
+        c = [x * k for x in c]
+    done, (nhi, hon, nlo, lon) = [], _year_range().get(sym, (None, '', None, ''))
     top, low = max(c + [px]), min(c + [px])
+    nhi = nhi if nhi and top * .995 <= nhi <= top * 1.35 else None
+    nlo = nlo if nlo and low / 1.35 <= nlo <= low * 1.005 else None
 
-    def put(k, v):
-        done.append(f'{k} {d.get(k)} -> {round(v, 2)}')
-        d[k] = round(v, 2)
+    def old_basis(v, nse, on):
+        if not nse:
+            return False
+        out, k = math.log(v / nse), math.log(behind(sym, on, today))
+        return abs(k) > .005 and abs(out) > .003 and abs(out - k) < min(.025, abs(out))
+
+    def put(key, v):
+        done.append(f'{key} {d.get(key)} -> {round(v, 2)}')
+        d[key] = round(v, 2)
     h, l = _f(d.get('52w_high')), _f(d.get('52w_low'))
-    if h and not top * .995 <= h <= top * 1.15:
-        put('52w_high', nhi if nhi and top * .995 <= nhi <= top * 1.35 else top)
-    if l and not low / 1.15 <= l <= low * 1.005:
-        put('52w_low', nlo if nlo and low / 1.35 <= nlo <= low * 1.005 else low)
-    for k, n in (('sma_50', 50), ('sma_200', 200)):
-        v, mean = _f(d.get(k)), sum(c[-n:]) / n
+    if h and (not top * .995 <= h <= top * 1.15 or old_basis(h, nhi, hon)) and h != nhi:
+        put('52w_high', nhi or top)
+    if l and (not low / 1.15 <= l <= low * 1.005 or old_basis(l, nlo, lon)) and l != nlo:
+        put('52w_low', nlo or low)
+    for key, n in (('sma_50', 50), ('sma_200', 200)):
+        v, mean = _f(d.get(key)), sum(c[-n:]) / len(c[-n:])
         if v and abs(v / mean - 1) > .02:
-            put(k, mean)
+            put(key, mean)
     if done:
         h, l = d.get('52w_high'), d.get('52w_low')
         d['52w_from_high_pct'] = round((px - h) / h * 100, 2) if h else None
