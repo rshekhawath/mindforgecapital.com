@@ -3,7 +3,7 @@
    The page stays what v1.2.2 made it (the amount, the rebalance, the holdings). This file adds the member's home for the
    rest of the month, drawn after mfc-simple.js's render() and never inside its sections:
      D1  the month rail           "Dec list ── placed 2 Dec ── holding ── Jan list, Fri 1 Jan"
-     D2  since you started        what the shares cost and are worth; the fee against a 0.94% fund (honest both ways)
+     D2  where you stand          what the shares held now cost and are worth; the fee against a 0.94% fund (honest both ways)
      D3  against a fund           the member's own pick from the homepage, or the category's best; from 30 days in
      D4  the letter, and "Ask me something"
      D5  the red-month card       down 5% since the list, or 10% from the highest seen; nothing to do
@@ -179,18 +179,22 @@
       '<p class="s2-p"><b>Nothing to do until ' + esc(x.s.until()) + '.</b> · <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, a question about this month:') + '" target="_blank" rel="noopener">Talk to me on WhatsApp ↗</a></p>';
   }
 
-  /* ── D2 + D3 · since you started, and against the fund you'd otherwise hold ──────────────────────────── */
+  /* ── D2 + D3 · where you stand, and against the fund you'd otherwise hold ────────────────────────────────
+     v1.4.3: this was headed "Since you started" with the joining date beside it, over figures that cover only the shares
+     held now: anything sold since then, at a gain or a loss, is in neither the cost nor the worth. The heading, the date
+     and the first line now say what they are. (The Quant view's "Since you started" is the recorded orders, sales too.) */
   function sinceHTML(x) {
     if (!on('SINCE') || !x.done || !x.w.live || !(x.w.cost > 0)) return '';
     var a = acct(), started = a && a.started ? a.started : '', fee = feeNow(), val = x.w.val, fund = Math.round(val * FUND_PCT / 100 / 12), li = [];
-    li.push('Your shares cost <b>' + inr(x.w.cost) + '</b> and are worth <b>' + inr(val) + '</b> today: ' + signed(x.w.g) + '.');
+    var sold = x.lists > 1 || (started && (Date.now() - new Date(started).getTime()) / 864e5 > 31) || x.s.ledger().some(function (r) { return r[2] === 'S'; });      // a first month has sold nothing yet
+    li.push('What you hold now cost <b>' + inr(x.w.cost) + '</b> and is worth <b>' + inr(val) + '</b> today: ' + signed(x.w.g) + '.' + (sold ? ' <span class="s2-sub">Anything already sold isn’t counted.</span>' : ''));
     if (fee === 0) li.push('Your plan is free. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money this month.');
     else if (fee == null) {}                     // still loading, or it did not answer
     else if (fee <= fund) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money each month.');
     else if (fee <= fund * 1.1) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month, slightly more than the <b>' + inr(fund) + '</b> a ' + FUND_PCT + '% fund would take from the same money. It stays the same as your money grows.');
     else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '. ' + (x.k === 'sm' && fee > FEE.lm ? 'LargeMidcap (₹699) or MultiAsset (free) fit this amount better.' : 'MultiAsset (free) fits this amount better.'));
     if (x.lists && x.counted) li.push('Time so far: <b>' + x.lists + ' list' + (x.lists === 1 ? '' : 's') + ', ' + Math.max(1, x.min) + ' minute' + (x.min <= 1 ? '' : 's') + '</b>.');
-    return '<div class="s2-top"><h2 id="ret-since-h">Since you started</h2><span class="s2-sub">' + (started ? esc(dayMon(started, true)) : '') + '</span></div>' +
+    return '<div class="s2-top"><h2 id="ret-since-h">Where you stand</h2><span class="s2-sub">' + (started ? 'member since ' + esc(dayMon(started, true)) : '') + '</span></div>' +
       '<ul class="s2-facts">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + vsFund(x, started);
   }
   function vsFund(x, started) {
@@ -399,7 +403,7 @@
     if (!on('KEEP') || !el || !r) return;
     var all = jget('mfc_hold_v1') || {}, want = String(r.strategy || '').replace(/ /g, ' ').trim(), H = null, at = NaN;
     Object.keys(all).forEach(function (k) { if (k.indexOf('demo::') !== 0 && k.replace(/ /g, ' ').trim() === want) { H = (all[k] || {}).h; at = Date.parse((all[k] || {}).t || ''); } });
-    var keys = H ? Object.keys(H).filter(function (t) { return Number(H[t].q) > 0; }).sort() : [];
+    var keys = H ? Object.keys(H).filter(function (t) { return Number(H[t].q) > 0; }).sort() : [], funds = /multiasset/i.test(want);
     if (!keys.length) return;
     var box = D.getElementById('ret-ended');
     if (!box) { box = D.createElement('section'); box.id = 'ret-ended'; box.className = 's2-card ret-card ret-ended'; box.setAttribute('aria-labelledby', 'ret-ended-h'); el.parentNode.insertBefore(box, el.nextSibling); }
@@ -417,7 +421,8 @@
           if (at < Date.parse(z[0] + 'T09:15:00+05:30') || !at && old) { q = Math.floor(q * z[1] + 1e-6); p = p / z[1]; }
         });
         var v = q * (last || p); tot += v; inv += q * p;
-        return '<tr><td><a class="s2-co" href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener"><span class="s2-nm">' + esc(h.n || t) + '</span><span class="s2-tk">' + esc(t) + '</span></a></td>' +
+        var lab = '<span class="s2-nm">' + esc(h.n || t) + '</span><span class="s2-tk">' + esc(t) + '</span>';      // v1.4.3: MultiAsset's are funds: no company page
+        return '<tr><td>' + (funds ? '<span class="s2-co">' + lab + '</span>' : '<a class="s2-co" href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">' + lab + '</a>') + '</td>' +
           '<td class="s2-num s2-c2" data-l="Shares">' + q.toLocaleString('en-IN') + '</td><td class="s2-num s2-c2" data-l="Paid">' + px(p) + '</td><td class="s2-num s2-c2" data-l="' + (day ? esc(dayMon(day + 'T12:00:00+05:30')) : 'Last close') + '">' + px(last) + '</td><td class="s2-num s2-c1">' + inr(v) + '</td></tr>';
       }).join(''), g = Math.round(tot) - Math.round(inv);
       box.innerHTML = '<div class="s2-top"><h2 id="ret-ended-h">Your holdings</h2><span class="s2-sub">Read only' + (day ? ' · closes to ' + esc(dayMon(day + 'T12:00:00+05:30')) : '') + '</span></div>' +
@@ -459,14 +464,15 @@
       localStorage.setItem('mfc_member_v1', JSON.stringify(v));
     } catch (e) {}
   }
-  // S4: one link under the holdings to the member's own names in the Scanner (read there from this device)
+  // S4: one link under the holdings to the member's own names in the Scanner (read there from this device). v1.4.3: not for
+  // MultiAsset, whose eight are funds: the Scanner holds companies, and showed a row of dashes for each
   function mineLink() {
     var s = S(), hold = D.getElementById('s2-hold'), l = D.getElementById('ret-mine');
     var n = 0; try { if (!s.demo()) n = Object.keys(s.holdings() || {}).filter(function (k) { var h = s.holdings()[k]; return h && Number(h.q) > 0; }).length; } catch (e) {}
     if (!hold || !n || !on('EXPLORE')) { if (l) l.remove(); return; }
     if (!l || l.parentNode !== hold) { if (l) l.remove(); l = D.createElement('p'); l.id = 'ret-mine'; l.className = 's2-note ret-mine'; hold.appendChild(l); }
     var bk = /smallmicro/i.test(s.strat()) ? 'sm' : /largemidcap/i.test(s.strat()) ? 'lm' : /multiasset/i.test(s.strat()) ? 'ma' : '1';
-    l.innerHTML = '<a href="/screener/?mine=' + bk + '#mine">See your ' + n + ' in the Scanner →</a> · <a href="/learn/members/">The members’ guide</a>';
+    l.innerHTML = (bk === 'ma' ? '' : '<a href="/screener/?mine=' + bk + '#mine">See your ' + n + ' in the Scanner →</a> · ') + '<a href="/learn/members/">The members’ guide</a>';
   }
   function render() {
     var root = D.getElementById('s2-root'), x = state();
@@ -477,7 +483,7 @@
     var red = redHTML(x); x.red = !!red;
     var html = { 'ret-first': firstHTML(x), 'ret-rail': railHTML(x), 'ret-red': red, 'ret-tpin': tpinHTML(x), 'ret-since': sinceHTML(x), 'ret-goal': goalHTML(x),
                  'ret-letter': letterHTML(x), 'ret-cue': cueHTML(x), 'ret-up': upHTML(x), 'ret-know': knowHTML(x), 'ret-rec': recHTML(x) };
-    var labels = { 'ret-first': 'Before your first orders', 'ret-rail': 'Your month', 'ret-red': 'A red month', 'ret-tpin': 'Before the next list', 'ret-since': 'Since you started',
+    var labels = { 'ret-first': 'Before your first orders', 'ret-rail': 'Your month', 'ret-red': 'A red month', 'ret-tpin': 'Before the next list', 'ret-since': 'Where you stand',
                    'ret-goal': 'Your goal', 'ret-letter': 'The letter', 'ret-cue': 'The 1st, in one tap', 'ret-up': 'A longer plan', 'ret-know': 'One of your holdings',
                    'ret-rec': 'Your record' };
     var el = {}; IDS.forEach(function (id) { el[id] = card(id, labels[id]); });

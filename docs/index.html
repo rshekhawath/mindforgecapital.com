@@ -4029,7 +4029,7 @@ main details:not(.faq-item) > summary > span{ text-wrap:balance; }
   var CV2_FIT_UP = true;   // M5: "Which one is yours?" right after the hero, with the fall drawn to scale; off = after How it works
   var CV2_DEMO = true;     // M6: "Try the ten minutes.": three taps through the sample month, in place of the one picture
   var CV2_FOUNDER = true;  // M7: the founder strip under the hero card; #people shorter on phones
-  var CV2_YEAR = true;     // M8: "What a real year looks like.": every month of the backtest, read from the portfolio pages
+  var CV2_YEAR = true;     // M8: "What a year in the backtest looks like.": every month of the backtest, read from the portfolio pages
   var CV2_RECEIPT = true;  // M9: Find your fund answers with a receipt, and a WhatsApp share (?ref=wa)
   var CV2_CAL = true;      // M11: "Add the 1st to my calendar" (.ics, ?ref=cal), the list-week welcome, "What happens next"
   var CV2_SEAL = false;    // M11: sealed lists (decision N4): needs a fingerprint step in the monthly publish first; nothing renders yet
@@ -4525,6 +4525,7 @@ html[data-perf-hero="off"] .hero-visual .hvf{ display:none !important; }
   border-radius:22px; padding:22px 22px 18px; box-shadow:0 1px 0 rgba(255,255,255,0.6) inset, 0 28px 60px -28px rgba(26,80,216,0.22); }
 html[data-theme="dark"] .hvf{ background:var(--ink2); }
 .hvf .hvn-bar-f{ left:0; transform-origin:left center; }
+.hvf .hvn-bar{ width:min(var(--hvf-track, 100%), 100%); }   /* v1.4.3: both columns' bars on one length (mf-v450-hvf-js sets it) */
 .hvn-bar-f.is-fund{ background:#b45309; }
 html[data-theme="dark"] .hvn-bar-f.is-fund{ background:#f0a836; }
 .hvf-gap{ color:var(--text2); font-weight:650; }
@@ -5259,11 +5260,11 @@ html[data-glossary="off"] .cv2-i{ display:none; }
   html[data-cv2-card="on"] .hvf .hvn-k{ letter-spacing:.06em; }
   html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td > .hvn-bar{ margin:5px 0 4px; }
   html[data-cv2-card="on"] .hvf-t tr[data-hvf] > td > .hvn-gap{ display:none; }   /* the two figures and the shared-scale bars say it */
-  html[data-cv2-card="on"] .hvf-t tr[data-hvf]:not([data-hvf-vs]) > td:first-of-type > .hvn-i{ display:none; }   /* "at ₹15,00,000": the clause below says what the figure includes */
   html[data-cv2-card="on"][data-cv2-founder="on"] .hvf-t tr.cv-sub .cv-own{ display:none; }   /* the founder strip right under the card says it, with the amounts */
   html[data-cv2-card="on"] .hvf .hvf-bt{ display:none; }
   html[data-cv2-card="on"] .hvf .cv2-bt{ display:block; margin-top:6px; }
-  html[data-cv2-card="on"] .hvf-t .cv2-incl{ display:block; margin-top:2px; font-size:12px; line-height:1.4; color:var(--text3); }
+  html[data-cv2-card="on"] .hvf-t .cv2-incl{ display:block; font-size:12px; line-height:1.4; color:var(--text3); }
+  html[data-cv2-card="on"] .hvf-t .hvn-i:has(+ .cv2-incl){ line-height:1.4; }   /* v1.4.3: "at ₹15,00,000" was hidden on phones; it is the first line of the clause below it */
   html[data-cv2-card="on"] .hvf-t tr.cv-sub, html[data-cv2-card="on"] .hvf-t tr.cv-sub td{ display:block; }
   html[data-cv2-card="on"] .hvf .hvf-t tr.cv-sub td{ padding:4px 0 10px; border:0; font-size:12.5px; }
   html[data-cv2-card="on"] .hvf .cv-chip{ font-size:12px; }
@@ -5461,7 +5462,7 @@ html[data-theme="dark"] .cv2-from em{ color:#9dbcff; border-color:rgba(157,188,2
   html[data-cv2-demo="on"] #routine > .container > .why-grid{ display:none; }
 }
 
-/* M8 — what a real year looks like */
+/* M8 — what a year in the backtest looks like */
 .cv2-year{ padding:20px; }
 .cv2-tabs{ display:flex; gap:4px; padding:4px; margin:0 0 14px; max-width:460px; border-radius:999px; border:0.5px solid var(--border2); background:var(--ink2); }
 .cv2-tabs button{ flex:1; min-height:44px; border:0; border-radius:999px; background:transparent; font:inherit; font-size:13.5px; font-weight:650; color:var(--text2); cursor:pointer; }
@@ -6108,6 +6109,23 @@ html[data-theme="dark"] .notwhat-pill i{ color:#f87171; }
         b.parentNode.insertBefore(bar, b.nextSibling);
       });
     });
+    // v1.4.3 — ONE TRACK FOR BOTH COLUMNS. Each bar was a share of its own cell and the cells differ in width, so on a
+    // desktop 18.7% drew shorter than the fund's 16.6% (53px against 57), and on a phone our lead drew longer than it is.
+    // The narrowest cell sets the length, as in the "why this" table below.
+    var tb = card.querySelector('.hvf-t'), tds = [].slice.call(tb.querySelectorAll('tr[data-hvf] > td'));
+    var track = function () {
+      var w = Infinity;
+      tds.forEach(function (td) {
+        if (!td.offsetWidth) return;                  // a phone opens on one portfolio; the other rows have no width yet
+        var cs = getComputedStyle(td);
+        w = Math.min(w, td.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight));
+      });
+      w = isFinite(w) && w > 0 ? Math.floor(w) + 'px' : '';
+      if (w && w !== tb.style.getPropertyValue('--hvf-track')) tb.style.setProperty('--hvf-track', w);
+    };
+    track();
+    if ('ResizeObserver' in window) { var ro = new ResizeObserver(track); tds.forEach(function (td) { ro.observe(td); }); }
+    else window.addEventListener('resize', track);
     requestAnimationFrame(function () { requestAnimationFrame(function () { card.classList.add('hvn-bars-in'); }); });
   }
 })();</script>
@@ -6771,7 +6789,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
 <section class="why-mf hm2" id="cv2-year" aria-labelledby="cv2-year-h">
   <div class="container">
     <div class="section-label">Before you choose</div>
-    <h2 class="why-h2 fade-up" id="cv2-year-h">What a real year looks like.</h2>
+    <h2 class="why-h2 fade-up" id="cv2-year-h">What a year in the backtest looks like.</h2>
     <div class="why-card hm2-box cv2-year">
       <p class="cv2-p" id="cv2-year-sub">Every month of the SmallMicro backtest. Red months happen. The list still arrives on the 1st.</p>
       <div class="cv2-tabs" role="group" aria-label="Portfolio"><button type="button" data-cv2-y="sm" aria-pressed="true">SmallMicro&nbsp;500</button><button type="button" data-cv2-y="lm" aria-pressed="false">LargeMidcap&nbsp;250</button></div>
@@ -6790,7 +6808,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
         <div class="section-label">What each one is</div>
         <h2 class="fade-up">Three portfolios. Most people need one.</h2>
       </div>
-      <p class="fade-up" style="font-size:15px;color:var(--text2);font-weight:300;line-height:1.7;">A free multi-asset portfolio, a large-and-midcap one, and a small-cap one to size smallest.</p>
+      <p class="fade-up" style="font-size:15px;color:var(--text2);font-weight:300;line-height:1.7;">A free multi-asset portfolio, a large-and-midcap one, and a small-cap one that swings hardest.</p>
     </div>
 
     <!-- ── V28.3 · THE TRADE-OFF STRIP ──────────────────────────────────────────
@@ -8117,7 +8135,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
           <a href="signup.html?strategy=smallmicro" class="strat-pick">Start SmallMicro →</a>
           <p class="strat-sla">Nothing auto&#8209;debits&nbsp;· opens within 24 hours of paying</p>
           <details class="cv-more"><summary>Details and performance</summary><div class="cv-more-in">
-        <p class="strat-desc">The one that swings hardest, and the one to size smallest. The same amount in each, changed on the 1st. <span class="perf-line">The backtest shows <!--MFSTAT:sm:alpha_posttax-->+30.37%<!--/MFSTAT--> a year over the Nifty Smallcap&nbsp;250, after tax and before our fee.</span></p>
+        <p class="strat-desc">The one that swings hardest, so keep it a part of your savings, not all of them. The same amount in each, changed on the 1st. <span class="perf-line">The backtest shows <!--MFSTAT:sm:alpha_posttax-->+30.37%<!--/MFSTAT--> a year over the Nifty Smallcap&nbsp;250, after tax and before our fee.</span></p>
         <!-- V43.3 — C4, OFF (PERF_YEARS): the calendar years the backtest's return came from, read from
              screener/backtest-months.json at run time. A performance figure: the owner's and the
              adviser's call. Full calendar years only. -->
@@ -8206,7 +8224,7 @@ html[data-theme="dark"] .gift-tag.reg{ color:var(--accent2); }
             <div class="lbl">A year, 2023&ndash;2026 backtest, after&nbsp;tax</div>
           </div>
           <div class="strat-metric">
-            <div class="val proof-num" data-count="11.60" data-suffix="%" data-decimals="2" style="color:var(--text2);font-size:18px;"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></div>
+            <div class="val proof-num" data-count="11.60" data-suffix="%" data-decimals="1" style="color:var(--text2);font-size:18px;"><!--MFSTAT:ma:bench_cagr_posttax-->11.60%<!--/MFSTAT--></div>
             <div class="lbl">Nifty&nbsp;50, same months, after&nbsp;tax</div>
           </div>
           </div>
@@ -10095,6 +10113,15 @@ function durNote(k){
     }
     requestAnimationFrame(step);
   }
+  // v1.4.3: the marker of MultiAsset's index carries two decimals ("11.60%") beside a return with one, and the hero prints
+  // 11.6%. The text takes the decimals its card asks for, before anything below reads, animates or restores it.
+  [].forEach.call(document.querySelectorAll('.proof-num[data-count][data-decimals]'), function (el) {
+    var d = +el.getAttribute('data-decimals');
+    [].forEach.call(el.childNodes, function (n) {
+      var m = n.nodeType === 3 && /^\s*([+-]?\d+)\.(\d+)%\s*$/.exec(n.nodeValue);
+      if (m && m[2].length > d) n.nodeValue = parseFloat(m[1] + '.' + m[2]).toFixed(d) + '%';
+    });
+  });
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   var nums = document.querySelectorAll('.proof-num[data-count]');
   if (!nums.length) return;
@@ -12459,6 +12486,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   ['sm', 'lm'].forEach(function (k) {
     TURN[k] = { v: numOf(mk(new RegExp('<!--MFTURN:' + k + ':charges_var-->([^<]*)<!--'))), dp: numOf(mk(new RegExp('<!--MFTURN:' + k + ':charges_dp-->([^<]*)<!--'))) };
   });
+  var MINC = {}; K.forEach(function (k) { MINC[k] = numOf(mk(new RegExp('<!--MFMIN:' + k + ':capital-->([^<]*)<!--'))) || 0; });
   var NEG = numOf(mk(/<!--MFRISK:sm:neg-->([^<]*)<!--/)), MON = numOf(mk(/<!--MFRISK:sm:months-->([^<]*)<!--/));
   var ASOF = mk(/<!--MFTURN:charges:asof-->([^<]*)<!--/) || '';
   var FEE = { sm: 14388, lm: 8388, ma: 0 };          // ₹1,199 and ₹699 a month, as the cards print them
@@ -12550,7 +12578,8 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   /* the main buttons carry the fit finder's pick */
   function carry(pick) {
     var k = pick === 'both' ? 'sm' : pick;
-    var href = SLUG[k] ? 'signup.html?strategy=' + SLUG[k] : 'signup.html';
+    // v1.4.3: after "Not this, for now." they open what that answer offers; they had kept the portfolio picked before it
+    var href = SLUG[k] ? 'signup.html?strategy=' + SLUG[k] : 'signup.html' + (pick === 'not' ? '?strategy=multiasset&watch=1' : '');
     $$('.hero-cta-m1, [data-cv-main]').forEach(function (a) { if (!a.getAttribute('data-member-cta')) a.setAttribute('href', href); });   // v1.4.1: not a member's "Open my dashboard"
     $$('a[data-cv2-sample]').forEach(function (a) { a.setAttribute('href', 'dashboard.html?demo=' + (a.getAttribute('data-cv2-sample') === 'first' ? 'first' : 'day') + '&book=' + (k === 'ma' || k === 'lm' ? k : 'sm')); });
     seg(k in SLUG ? k : 'sm');
@@ -12566,25 +12595,30 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   /* which one is yours? */
   var res = D.getElementById('cv-result'), Q1MAP = { '5': 500000, '10': 1000000, '15': 1500000, '25': 2500000 }, lastFit = '';
   function val(n) { var e = D.querySelector('input[name="' + n + '"]:checked'); return e ? e.value : ''; }
+  function band(x) { return x < 7e5 ? '5' : x < 15e5 ? '10' : x < 25e5 ? '15' : '25'; }      // the first question's four answers
   function own(k) { return k === 'sm' ? ' The founder’s own ₹15 lakh is in this list.' : k === 'lm' ? ' The founder’s own ₹10 lakh is in this list.' : ''; }
   function fit(quiet) {
     if (!res || !on('fit')) return;
     var a = val('cvq1'), b = val('cvq2'), c = val('cvq3');
+    // v1.4.3: the first answer follows the amount wherever it is changed. It kept the old band, so "under ₹7L" and then
+    // ₹50 lakh still answered MultiAsset, and "₹25L+" and then ₹5 lakh still answered both paid lists.
+    if (a && a !== band(AMT)) { a = band(AMT); var ra = D.querySelector('input[name="cvq1"][value="' + a + '"]'); if (ra) ra.checked = true; }
     if (!a || !b || !c) { res.hidden = true; lastF = null; return; }
     var pick, h, p;
     if (b === 'lt5' || c === 'sell') {
       pick = 'not'; h = 'Not this, for now.';
-      p = b === 'lt5' ? 'Money you may need within five years is better in an index fund or an FD: a fall like SmallMicro’s took ' + UW.sm + ' months to come back in the test.'
-                      : 'A fall like that would make you sell, and selling at the bottom turns a paper loss into a real one. A low-cost index fund suits that money better.';
+      // v1.4.3: this named an index fund, which falls too: the Quant view's own stress table has the Nifty 50 down 37.1% in early 2020 (quant-base.json, long.ma.covid)
+      p = b === 'lt5' ? 'Money you may need within five years is better in an FD than in shares. A fall like SmallMicro’s took ' + UW.sm + ' months to come back in the test, and an index fund can fall as far.'
+                      : 'A fall like that would make you sell, and selling at the bottom turns a paper loss into a real one. Index funds fall too: the Nifty 50 lost more than a third in early 2020. An FD suits that money better.';
     } else if (a === '5') {
       pick = 'ma'; h = 'MultiAsset, free for good.';
-      p = 'On ' + L(AMT) + ', a flat fee is a large share: LargeMidcap’s ₹699 a month is ' + feePct('lm') + ' a year and SmallMicro’s ₹1,199 is ' + feePct('sm') + ', against ' + TER.toFixed(2) + '% for a typical fund. You can start either at this amount; MultiAsset costs nothing.';
+      p = 'On ' + L(AMT) + ', a flat fee is a large share: LargeMidcap’s ₹699 a month is ' + feePct('lm') + ' a year and SmallMicro’s ₹1,199 is ' + feePct('sm') + ', against ' + TER.toFixed(2) + '% for a typical fund. ' + (AMT >= Math.max(MINC.sm, MINC.lm) ? 'You can start either at this amount' : 'LargeMidcap starts at ' + L(MINC.lm) + ' and SmallMicro at ' + L(MINC.sm)) + '; MultiAsset costs nothing.';
     } else if (a === '10') {
       pick = 'lm'; h = 'LargeMidcap 250, ₹699 a month.';
       p = 'At this size SmallMicro’s ₹1,199 a month usually costs more than a small-cap fund; LargeMidcap’s ₹699 is ' + feePct('lm') + ' a year of ' + L(AMT) + '.' + own('lm');
     } else if (a === '15') {
       pick = 'sm'; h = 'SmallMicro 500, ₹1,199 a month.';
-      p = 'Fifteen lakh or more, five years or longer, and you’d hold through a fall like that. At ' + L(AMT) + ' its flat fee is ' + feePct('sm') + ' a year, and that share falls as your money grows.' + own('sm');
+      p = 'Fifteen lakh or more, five years or longer, and you’d hold through a fall like that. At ' + L(AMT) + ' its flat fee is ' + feePct('sm') + ' a year, and that share falls as your money grows. It swings hardest, so keep it a part of your savings, not all of them.' + own('sm');
     } else {
       pick = 'both'; h = 'SmallMicro 500 and LargeMidcap 250.';
       p = 'This is the founder’s own split: ₹15 lakh in SmallMicro, ₹10 lakh in LargeMidcap. Start with SmallMicro and add LargeMidcap when you like.';
@@ -12595,7 +12629,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
       (pick === 'both' ? '<a href="signup.html?strategy=largemidcap">Or LargeMidcap first&nbsp;&rarr;</a>' : '') +
       '<a href="dashboard.html?demo=first">See it on the sample dashboard&nbsp;&rarr;</a>';
     lastF = { pick: pick, h: h, p: p, a: a, b: b, c: c };
-    if (pick !== 'not') ls('mfc_cv_pick', pick);
+    ls('mfc_cv_pick', pick);              // v1.4.3: "not" too, or a reload brought the earlier pick back
     var card = API.render ? API.render(lastF) : null;   // v1.0.8: the plan card (M4/M5)
     if (card) { res.className = 'cv2-r'; res.innerHTML = card; }
     else {
@@ -12603,13 +12637,13 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
       res.innerHTML = '<h3>→ ' + h + '</h3><p>' + p + '</p><div class="cv-acts">' + acts + '</div>' + (pick === 'not' ? '' : '<p class="cv-nocard">Nothing auto-debits · renew only if you want to</p>');
     }
     res.hidden = false;
-    if (pick !== 'not') carry(pick);
+    carry(pick);
     var key = pick + '|' + a + '|' + b + '|' + c;
     if (!quiet && key !== lastFit) { lastFit = key; T('fit_done', key); }
     changed();
   }
   $$('#fit input[type="radio"]').forEach(function (r) {
-    r.addEventListener('change', function () { if (r.name === 'cvq1') setAmt(Q1MAP[r.value], 'fit'); fit(false); });
+    r.addEventListener('change', function () { if (r.name === 'cvq1') setAmt(band(AMT) === r.value ? AMT : Q1MAP[r.value], 'fit'); fit(false); });   // v1.4.3: ₹50 lakh, set above, stays ₹50 lakh when "₹25L+" is tapped
   });
 
   /* Find your fund: the 187 funds the charts already loaded, no further fetch */
@@ -12666,7 +12700,8 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
       back.innerHTML = 'Welcome back. Your pick: <b>' + (pick === 'both' ? 'SmallMicro 500 and LargeMidcap 250' : NAME[kk]) + '</b> at <b>' + L(AMT) + '</b>. Next list in ' + nx.days + ' day' + (nx.days === 1 ? '' : 's') + '. <a href="signup.html?strategy=' + SLUG[kk] + '" data-cv-main>' + (kk === 'ma' ? 'Start free' : 'Get started') + '&nbsp;&rarr;</a>';
       back.hidden = false; T('return_pick', pick);
     }
-  } else seg('sm');
+  } else if (pick === 'not') carry(pick);
+  else seg('sm');
   ls('mfc_cv_seen', '1');
 
   /* the problem's title when the tips card is off; the chart fold on phones */
@@ -12812,8 +12847,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   function card(st, where) {
     var A = st.amt, k = bk(st.pick), id = 'cv2-m-' + where, h = '';
     if (st.pick === 'not') {
-      h = '<p class="cv2-k">Your plan, so far</p><h3 class="cv2-h">Not this, for now.</h3><p class="cv2-p">' + esc(st.fit && st.fit.p || '') +
-        '</p><p class="cv2-p">An index fund or an FD suits that money better.</p>' +
+      h = '<p class="cv2-k">Your plan, so far</p><h3 class="cv2-h">Not this, for now.</h3><p class="cv2-p">' + esc(st.fit && st.fit.p || 'Money you may need soon, or would pull out in a fall, is better in an FD than in shares.') + '</p>' +
         '<div class="cv-acts"><a class="btn-ghost" href="signup.html?strategy=multiasset&amp;watch=1">Follow MultiAsset on paper, free&nbsp;&rarr;</a><a class="btn-ghost" href="#cv-net">Get the starter checklist&nbsp;&rarr;</a></div>' +
         '<p class="cv2-more"><a href="#fit" data-cv2="change">Change&nbsp;&#9998;</a></p>';
       return '<div class="cv2-plan cv2-not">' + h + '</div>';
@@ -12910,7 +12944,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   }
 
   /* what shows the plan: the sticky bar's "Your plan ▴" on a phone, the offer bar's slot on a desktop */
-  var bar = D.getElementById('mfc-offer-bar'), barOrig = bar ? bar.innerHTML : '';
+  var bar = D.getElementById('mfc-offer-bar'), barOrig = bar ? bar.innerHTML : '', PAPER = 'Follow on paper, free →';
   function chrome() {
     if (!on('plan')) return;
     var st = state(), k = bk(st.pick);
@@ -12918,9 +12952,9 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
     // v1.4.1: a signed-in member's strip and buttons are assets/mfc-offer.js's; a change of amount here put a visitor's words back on them
     if (R.getAttribute('data-member') === 'on' || D.getElementById('mfc-mem-pre')) return;
     var mb = D.querySelector('.mobile-cta-bar .mcta-primary');   // v1.1.0 — W17 #6
-    if (mb) {
-      if (st.pick === 'not') { mb.setAttribute('href', 'signup.html?strategy=multiasset&watch=1'); mb.textContent = 'Start MultiAsset, free →'; }
-      else if (mb.textContent === 'Start MultiAsset, free →') { mb.setAttribute('href', 'signup.html'); mb.textContent = 'Get started →'; }
+    if (mb) {      // v1.4.3: only the words; where it leads is carry()'s, like every main button. It said "Start MultiAsset, free" over a link to follow it on paper
+      if (st.pick === 'not') mb.textContent = PAPER;
+      else if (mb.textContent === PAPER) mb.textContent = 'Get started →';
     }
     if (!bar || !bar.isConnected) return;
     if (!st.set) { bar.innerHTML = barOrig; bar.setAttribute('aria-label', 'Launch offer'); return; }
@@ -13199,7 +13233,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   }
   })();
 
-  /* ── M8: what a real year looks like, read from the portfolio pages' month-by-month grids (.mcal-grid) ─────── */
+  /* ── M8: what a year in the backtest looks like, read from the portfolio pages' month-by-month grids (.mcal-grid) ─────── */
   var yr = D.getElementById('cv2-year'), grid = D.getElementById('cv2-grid'), read = D.getElementById('cv2-read-out'), sum = D.getElementById('cv2-sum'), sub = D.getElementById('cv2-year-sub');
   var PAGE = { sm: 'smallmicro.html', lm: 'largemidcap.html' }, YC = {}, ybook = '', months = [], cur = -1;
   var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -13402,7 +13436,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
 })();
 </script>
 <script>
-/* v1.1.1: a link to a question opens it ("What if I lose money? →" in "What a real year looks like." landed on a closed
+/* v1.1.1: a link to a question opens it ("What if I lose money? →" in "What a year in the backtest looks like." landed on a closed
    answer, one more tap to read it). Any same-page link to a <details>, or to something inside one, opens it first;
    so does arriving with that #address. Links the page already handles (preventDefault) are left alone. */
 (function () {

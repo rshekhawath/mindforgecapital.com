@@ -80,6 +80,8 @@
     var last = past[past.length - 1], guess = addDays(last, 91); while (guess < today()) guess = addDays(guess, 91);
     return { d: guess, sure: 0 };
   }
+  // v1.4.3: a name was cut at 32 letters, mid-word. Whole now; the filings file itself keeps 60, so one that long ends at a word, with an ellipsis
+  function party(n) { n = String(n || ''); return n.length < 60 ? n : n.replace(/\s+\S*$/, '').replace(/[\s\-/.,]+$/, '') + '…'; }
   function flagsFor(m, x) {
     var h = H(), r = xr(x.t) || {}, co = x.co || {}, ev = data.ev || {}, F = [], T = today();
     var nr = nextResults(x.t);
@@ -96,7 +98,7 @@
     var so = co.shares_outstanding, deals = (ev.deals && ev.deals[x.t]) || [], net = {}, sold = 0, who = '';
     deals.forEach(function (d) { if (daysTo(d[0]) >= -30) net[d[2]] = (net[d[2]] || 0) + (d[3] === 'SELL' ? 1 : -1) * (d[4] || 0); });
     Object.keys(net).forEach(function (k) { if (net[k] > 0) { sold += net[k]; if (!who || net[k] > net[who]) who = k; } });
-    if (sold && so > 0 && sold / so >= 0.005) F.push([2, 'Net selling in bulk/block deals: ' + h.f1(sold / so * 100, 1) + '% of shares in 30 days, mostly ' + who.slice(0, 32)]);
+    if (sold && so > 0 && sold / so >= 0.005) F.push([2, 'Net selling in bulk/block deals: ' + h.f1(sold / so * 100, 1) + '% of shares in 30 days, mostly ' + party(who)]);
     if (h.ok(r.d20) && data.xe.d20_median && r.d20 < 0.6 * data.xe.d20_median) F.push([1, 'Delivery ' + h.f1(r.d20, 0) + '%: mostly intraday trading']);
     if (h.ok(x.fh6) && x.fh6 < -0.25) F.push([1, h.pc(-x.fh6, 0) + ' below its 6-month high']);
     if (h.ok(x.posAdv) && x.posAdv > 0.1) F.push([2, 'Your position is ' + h.pc(x.posAdv, 0) + ' of a day’s trading']);
@@ -365,7 +367,7 @@
       up.filter(function (e) { return e[1] !== 'results'; }).map(function (e) { return '<li>' + h.day(e[0], 1) + (e[1] === 'ex' ? ', ex-date: ' : ': ') + h.esc(e[2].replace(/^Ex-date: /, '')) + '</li>'; }).join('') + '</ul>' +
       (rx ? '<div class="q-sub"><h3>How the price took its last results</h3><ul class="q-facts">' + rx + '</ul></div>' : '') +
       '<div class="q-sub"><h3>Bulk and block deals, 90 days</h3>' + (deals.length ? '<div class="q-tw"><table class="q-t q-stack"><thead><tr><th>Date</th><th>Who</th><th>Side</th><th class="q-n">Shares</th><th class="q-n">Price</th></tr></thead><tbody>' +
-        deals.map(function (d) { return '<tr><td>' + h.day(d[0]) + '</td><td data-l="Who">' + h.esc(d[2]) + '<small>' + d[1] + '</small></td><td data-l="Side">' + (d[3] === 'SELL' ? '<span class="q-neg">Sold</span>' : '<span class="q-pos">Bought</span>') + '</td><td class="q-n" data-l="Shares">' + Math.round(d[4] || 0).toLocaleString('en-IN') + '</td><td class="q-n" data-l="Price">₹' + Number(d[5] || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td></tr>'; }).join('') + '</tbody></table></div>'
+        deals.map(function (d) { return '<tr><td>' + h.day(d[0]) + '</td><td data-l="Who">' + h.esc(party(d[2])) + '<small>' + d[1] + '</small></td><td data-l="Side">' + (d[3] === 'SELL' ? '<span class="q-neg">Sold</span>' : '<span class="q-pos">Bought</span>') + '</td><td class="q-n" data-l="Shares">' + Math.round(d[4] || 0).toLocaleString('en-IN') + '</td><td class="q-n" data-l="Price">₹' + Number(d[5] || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         : '<p class="q-note">None.</p>') + '</div>';
   }
   function ownersTab(m, x) {

@@ -504,7 +504,8 @@
   }
   function stockLink(t, name, y) {
     var nse = /\.NS$/i.test(y || '') || !y;
-    var etf = stocks().some(function (s) { return String(s.ticker).toUpperCase() === t && s.industry === 'ETF'; });
+    // v1.4.3: every MultiAsset holding is a fund, the one to sell too (Bharat Bond, off the list, linked to "Stock not found")
+    var etf = /multiasset/i.test(strat()) || stocks().some(function (s) { return String(s.ticker).toUpperCase() === t && s.industry === 'ETF'; });
     var label = '<span class="s2-nm">' + esc(name) + '</span><span class="s2-tk">' + esc(t) + '</span>';
     if (!nse || etf || demo()) return '<span class="s2-co">' + label + '</span>';
     return '<a class="s2-co" href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener" ' +

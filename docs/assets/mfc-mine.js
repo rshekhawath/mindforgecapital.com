@@ -11,7 +11,7 @@
     var all = {}, out = {};
     try { all = JSON.parse(localStorage.getItem('mfc_hold_v1') || '{}') || {}; } catch (e) {}
     Object.keys(all).forEach(function (b) {
-      if (/^demo::/.test(b) || (only && BOOK[only] && !BOOK[only].test(b))) return;   // the sample's book is never "yours"
+      if (/^demo::/.test(b) || BOOK.ma.test(b) || (only && BOOK[only] && !BOOK[only].test(b))) return;   // the sample's book is never "yours"; v1.4.3: nor are MultiAsset's funds companies (each was a row of dashes)
       var h = (all[b] && all[b].h) || {}; Object.keys(h).forEach(function (t) { if (Number(h[t] && h[t].q) > 0 && /^[A-Z0-9&\-]{1,20}$/.test(t)) out[t] = 1; }); });
     return Object.keys(out).sort();
   }
@@ -31,6 +31,13 @@
       return;
     }
     box.innerHTML = '<h2 id="mine-h">Your companies <small>' + T.length + ', from the holdings on this device</small></h2><p class="mfc-mine-n">Loading…</p>';
+    /* v1.4.3: the page is still filling when the browser goes to #mine, so go there again once the table is in, unless the reader has
+       moved, or came Back or reloaded (the browser puts them where they were). The browser's own scroll must be a jump as well: on an
+       iPhone a smooth one was still running and added its distance to this one, which left the heading above the screen */
+    var root = D.documentElement, nav = (W.performance && performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || {};
+    var go = location.hash === '#mine' && nav.type !== 'back_forward' && nav.type !== 'reload', moved = 0;
+    if (go) root.style.scrollBehavior = 'auto';
+    ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach(function (e) { W.addEventListener(e, function () { moved = 1; }, { passive: true, once: true }); });
     try { if (W.mfcTrack) W.mfcTrack('mine_view', here); } catch (e) {}
     Promise.all(T.map(function (t) { return fetch('/screener/co/' + String(t).replace(/[^A-Za-z0-9._-]/g, '_') + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }))
       .then(function (rows) {
@@ -44,6 +51,10 @@
               '<td class="n"><b>' + f(c._overall, 0) + '</b></td><td class="n">' + f(c._q, 0) + '</td><td class="n">' + f(c._v, 0) + '</td><td class="n">' + f(c._g, 0) + '</td>' +
               '<td class="n">' + f(c.pe_ratio) + '</td><td class="n">' + (c.roe == null ? '—' : f(c.roe) + '%') + '</td></tr>';
           }).join('') + '</tbody></table></div><p class="mfc-mine-n">Scores are out of 100. <a href="' + location.pathname + '">Show all companies</a></p>';
+        if (!go) return;
+        if (!moved) box.scrollIntoView({ behavior: 'instant', block: 'start' });
+        var back = function () { setTimeout(function () { root.style.scrollBehavior = ''; }, 500); };
+        if (D.readyState === 'complete') back(); else W.addEventListener('load', back, { once: true });
       });
   });
 })();

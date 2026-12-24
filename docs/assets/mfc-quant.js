@@ -637,7 +637,8 @@
       (m.short ? ' ' + m.short + (m.b === 'ma' ? ' fund' : ' name') + (m.short === 1 ? ' has' : 's have') + ' less than a year of closes; on the missing days ' + (m.short === 1 ? 'it is' : 'they are') + ' taken to move with the index.' : '');
   }
   function lossNote(m) {
-    return 'The replay’s average daily move (' + spc(m.drift, 0) + ' over a year) is taken out of these loss figures, so a hindsight gain cannot shrink them; a month’s figure can then be larger than the worst month above. One month: every run of 21 sessions, overlapping.';
+    // v1.4.3: the move itself, a day. As "+106% over a year" (the daily moves added up) it stood beside "+181%" (the same year compounded) in the note below
+    return 'The replay’s average daily move (' + spc(m.drift / 252, 2) + ') is taken out of these loss figures, so a hindsight gain cannot shrink them; a month’s figure can then be larger than the worst month above. One month: every run of 21 sessions, overlapping.';
   }
   function oosNote(m) {
     var o = m.oos; if (!o) return '';
@@ -968,6 +969,40 @@
     var ex = (buy + sell) * (CH.exch + CH.sebi), ch = (buy + sell) * CH.stt + buy * CH.stamp + ex + ex * CH.gst + nSell * CH.dp;
     return { ch: ch, imp: imp, bps: (ch + imp) / (m.amount || m.value) * 1e4, buy: buy, sell: sell };
   }
+  /* v1.4.3: the quality-against-price chart, placed once for the view and the PDF. The largest value set each scale, so one return
+     on equity of 1,152% pressed every other holding into a line; a P/E over 150, or none, was left out without a word.
+     Now a value that would flatten the rest does not set the scale: it sits at the edge as a triangle, and the note names it
+     and whatever has no P/E or ROE to draw. That is one more than twice the largest ordinary value (ordinary: inside Tukey's
+     outer fence, three times the middle half's width beyond it) or an ROE as far below, so the ordinary ones always keep
+     half the chart; and a P/E over 150 never sets the scale. */
+  function scatter(m) {
+    var P = m.names.filter(function (x) { return x.co && ok(x.co.roe) && ok(x.co.pe_ratio) && x.co.pe_ratio > 0; }), B = m.bstats || {};
+    if (P.length < 3) return null;
+    var most = function (a) { return Math.max.apply(null, a); }, least = function (a) { return Math.min.apply(null, a); };
+    var fence = function (a, up) { var q1 = quant(a, 0.25), q3 = quant(a, 0.75), w = 3 * (q3 - q1); return a.filter(function (v) { return up ? v <= q3 + w : v >= q1 - w; }); };
+    var top = function (a) { var e = most(fence(a, 1)); return most(a.filter(function (v) { return v <= Math.max(e, e * 2); })); };
+    var pe = P.map(function (x) { return x.co.pe_ratio; }), ro = P.map(function (x) { return x.co.roe; }), low = pe.filter(function (v) { return v < 150; });
+    var hi = Math.max(top(ro), B.roe || 0), lo = Math.min(0, least(fence(ro, 0))); lo = Math.min(lo, least(ro.filter(function (v) { return v >= lo - (hi - lo); })));
+    var name = function (x) { return esc(String(x.n || x.t).replace(/\s+(Limited|Ltd\.?)$/i, '')); }, list = function (a) { return a.length > 6 ? a.slice(0, 5).join(', ') + ' and ' + (a.length - 5) + ' more' : a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0]; };
+    return {
+      pe: Math.max(top(low.length ? low : pe), B.pe || 0), hi: hi, lo: lo,
+      at: function (xm, y0, y1) {           // the axes' ends, as drawn: which holdings fit, and what to say of the rest
+        var off = [], none = m.names.filter(function (x) { return P.indexOf(x) < 0; });
+        var pts = P.map(function (x) {
+          var a = x.co.pe_ratio, r = x.co.roe, dx2 = a > xm ? 1 : 0, dy = r > y1 ? 1 : r < y0 ? -1 : 0;
+          if (dx2 || dy) off.push(name(x) + ' (' + [dy && 'ROE ' + (r < 0 ? '−' : '') + Math.round(Math.abs(r)).toLocaleString('en-IN') + '%', dx2 && 'P/E ' + Math.round(a).toLocaleString('en-IN')].filter(Boolean).join(', ') + ')');
+          return { x: x, pe: Math.min(a, xm), roe: Math.max(y0, Math.min(r, y1)), dx: dx2, dy: dy };
+        });
+        return { pts: pts, note: (off.length ? ' Too far out for the scale, so drawn as a triangle at the edge: ' + list(off) + '.' : '') +
+          (none.length ? ' Not on the chart: ' + list(none.map(function (x) { return name(x) + (x.co && ok(x.co.pe_ratio) && x.co.pe_ratio > 0 ? ' (no ROE)' : ' (no P/E)'); })) + '.' : '') };
+      },
+      tri: function (cx, cy, r, dy) {       // points at the edge it is past: up, down or right
+        var n = function (v) { return v.toFixed(1); };
+        return dy ? 'M' + n(cx) + ' ' + n(cy - dy * r) + 'L' + n(cx + r) + ' ' + n(cy + dy * r * 0.8) + 'L' + n(cx - r) + ' ' + n(cy + dy * r * 0.8) + 'Z'
+                  : 'M' + n(cx + r) + ' ' + n(cy) + 'L' + n(cx - r * 0.8) + ' ' + n(cy - r) + 'L' + n(cx - r * 0.8) + ' ' + n(cy + r) + 'Z';
+      }
+    };
+  }
   function q8(m) {
     if (m.b === 'ma') return '';
     var F = m.fund, B = m.bstats || {}, U = m.uni || {}, N = m.names.length;
@@ -979,11 +1014,9 @@
       return '<tr><th scope="row">' + lab + (sm ? ' <small class="q-how">' + sm + '</small>' : '') + '</th>' +
         '<td class="q-n q-you">' + fmt(v.v, kind) + '</td><td class="q-n">' + fmt(b, kind) + '</td><td class="q-n">' + fmt(u, kind) + '</td></tr>'; };
     var grp = function (t) { return '<tr class="q-grp"><th colspan="4" scope="rowgroup">' + t + '</th></tr>'; };
-    var pts = m.names.filter(function (x) { return x.co && ok(x.co.roe) && ok(x.co.pe_ratio) && x.co.pe_ratio > 0 && x.co.pe_ratio < 150; });
-    var sc = '';
-    if (pts.length > 2) {
-      var pe = pts.map(function (x) { return x.co.pe_ratio; }), ro = pts.map(function (x) { return x.co.roe; }), W2 = 420, H2 = 210;
-      var pmx = Math.max.apply(null, pe.concat([B.pe || 0])) * 1.1, lo = Math.min(0, Math.min.apply(null, ro)), rmx = Math.max.apply(null, ro.concat([B.roe || 0])) * 1.12, rmn = lo - (rmx - lo) * 0.08;
+    var s8 = scatter(m), sc = '';
+    if (s8) {
+      var W2 = 420, H2 = 210, pmx = s8.pe * 1.1, lo = s8.lo, rmx = s8.hi * 1.12, rmn = lo - (rmx - lo) * 0.08, at = s8.at(pmx, rmn, rmx);
       var X = function (v) { return v / pmx * W2; }, Y = function (v) { return H2 - (v - rmn) / (rmx - rmn) * H2; };
       var cx = ok(B.pe) ? X(B.pe) : W2 / 2, cy = ok(B.roe) ? Y(B.roe) : H2 / 2;
       sc = '<div class="q-sub q-fsc"><h3>Quality against price</h3><div class="q-sct"><span class="q-sct-y">ROE →</span>' +
@@ -993,9 +1026,13 @@
         '<rect x="' + cx.toFixed(1) + '" y="' + cy.toFixed(1) + '" width="' + (W2 - cx).toFixed(1) + '" height="' + (H2 - cy).toFixed(1) + '" class="q-qd q-qd2"/>' +
         '<rect x="0" y="0" width="' + W2 + '" height="' + H2 + '" class="q-qf"/>' +
         '<line x1="' + cx.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y1="0" y2="' + H2 + '" class="q-cross"/><line y1="' + cy.toFixed(1) + '" y2="' + cy.toFixed(1) + '" x1="0" x2="' + W2 + '" class="q-cross"/>' +
-        pts.map(function (x) { return '<circle cx="' + X(x.co.pe_ratio).toFixed(1) + '" cy="' + Y(x.co.roe).toFixed(1) + '" r="' + (4 + Math.sqrt(x.w) * 18).toFixed(1) + '" class="q-dot"><title>' + esc(x.n) + ': P/E ' + x.co.pe_ratio.toFixed(1) + ', ROE ' + x.co.roe.toFixed(1) + '%</title></circle>'; }).join('') + '</svg>' +
+        at.pts.map(function (o) {
+          var x = o.x, r = 4 + Math.sqrt(x.w) * 18, t = '<title>' + esc(x.n) + ': P/E ' + x.co.pe_ratio.toFixed(1) + ', ROE ' + x.co.roe.toFixed(1) + '%</title>';
+          if (!o.dx && !o.dy) return '<circle cx="' + X(o.pe).toFixed(1) + '" cy="' + Y(o.roe).toFixed(1) + '" r="' + r.toFixed(1) + '" class="q-dot">' + t + '</circle>';
+          return '<path d="' + s8.tri(Math.max(r + 1, Math.min(X(o.pe), W2 - r - 1)), Math.max(r + 1, Math.min(Y(o.roe), H2 - r - 1)), r, o.dy) + '" class="q-dot">' + t + '</path>';
+        }).join('') + '</svg>' +
         '<div class="q-sct-l q-sct-b"><span>cheap, lower quality</span><span>P/E →</span><span>dear, lower quality</span></div></div>' +
-        '<p class="q-note">Each circle is a holding, sized by weight; the dashed lines are the index’s P/E and ROE.</p></div>';
+        '<p class="q-note">Each circle is a holding, sized by weight; the dashed lines are the index’s P/E and ROE.' + at.note + '</p></div>';
     }
     return card('q-fund', 'Fundamentals', '<div class="q-fgrid"><div><div class="q-tw"><table class="q-t q-nostack q-fundt"><thead><tr><th scope="col">Measure</th><th scope="col" class="q-n q-you">Yours</th><th scope="col" class="q-n">Index</th><th scope="col" class="q-n">Market <span class="q-wo">median</span></th></tr></thead><tbody>' +
       grp('Valuation') + row('P/E ' + tip('pe', 'P/E'), F.pe, 'pe', 'f1') + row('Forward P/E', F.pef, 'pef', 'f1') + row('P/B', F.pb, 'pb', 'f2') + row('EV/EBITDA', F.eveb, 'eveb', 'f1') + row('PEG', F.peg, 'peg', 'f2', 'median') +
@@ -1446,7 +1483,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=7'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=8'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};
@@ -1530,7 +1567,7 @@
           // v1.3.4 — and with assets/mfc-quant-report.js (the PDF)
           TIP: TIP, LENS: LENS, shortB: shortB, indKey: indKey, word: word, cell: cell, pcTiny: pcTiny, took: took, exitTile: exitTile, stressData: stressData, btData: btData, sinceStart: sinceStart,
           // v1.3.7 — one source for the words and the sums both print
-          mixTiles: mixTiles, mixRead: mixRead, mixFacts: mixFacts, replayNote: replayNote, lossNote: lossNote, oosNote: oosNote, shape: shape, carries: carries, stressNote: stressNote, shockNote: shockNote,
+          mixTiles: mixTiles, mixRead: mixRead, mixFacts: mixFacts, replayNote: replayNote, lossNote: lossNote, oosNote: oosNote, scatter: scatter, shape: shape, carries: carries, stressNote: stressNote, shockNote: shockNote,
           flagList: flagList, taxNow: taxNow, taxNote: taxNote, hiLo: hiLo, lender: lender, issued: issued, rankWord: rankWord,
           render: function () { if (M) { var y = W.scrollY; render(M); W.scrollTo(0, y); } } }
   };

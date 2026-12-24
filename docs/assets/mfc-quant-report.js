@@ -392,17 +392,21 @@
       { span: 'Quality' }, row('ROE', F.roe, 'roe', 'pp', 'look-through'), row('ROCE', F.roce, 'roce', 'pp', 'median'), row('Net margin', F.nm, 'nm', 'pp', 'median'),
       { span: 'Balance sheet' }, row('Debt to equity', F.de, 'de', 'pp', 'median'), row('Interest cover', F.ic, 'ic', 'f1', 'median'),
       { span: 'Growth' }, row('Revenue growth', F.rg, 'rg', 'pp', 'median'), row('Earnings growth', F.eg, 'eg', 'pp', 'the portfolio’s')];
-    var pts = m.names.filter(function (x) { return x.co && ok(x.co.roe) && ok(x.co.pe_ratio) && x.co.pe_ratio > 0 && x.co.pe_ratio < 150; }), sc = '';
-    if (pts.length > 2) {
-      var w = 276, ht = 190, L = 30, Bm = 24, pe = pts.map(function (x) { return x.co.pe_ratio; }), ro = pts.map(function (x) { return x.co.roe; });
-      var xt = nice(0, Math.max.apply(null, pe.concat([I.pe || 0])) * 1.06, 4), yt = nice(Math.min(0, Math.min.apply(null, ro)), Math.max.apply(null, ro.concat([I.roe || 0])) * 1.08, 4), xm = xt[xt.length - 1], y0 = yt[0], y1 = yt[yt.length - 1];
+    var s8 = h.scatter(m), sc = '';           // v1.4.3: the view's own scale and note (mfc-quant.js)
+    if (s8) {
+      var w = 276, ht = 190, L = 30, Bm = 24;
+      var xt = nice(0, s8.pe * 1.06, 4), yt = nice(s8.lo, s8.hi * 1.08, 4), xm = xt[xt.length - 1], y0 = yt[0], y1 = yt[yt.length - 1], at = s8.at(xm, y0, y1);
       var X = function (v) { return L + v / xm * (w - L - 6); }, Y = function (v) { return 6 + (y1 - v) / (y1 - y0) * (ht - Bm - 6); }, cx = ok(I.pe) ? X(I.pe) : X(xm / 2), cy = ok(I.roe) ? Y(I.roe) : Y((y0 + y1) / 2), g = '';
       g += '<rect x="' + L + '" y="6" width="' + (cx - L).toFixed(1) + '" height="' + (cy - 6).toFixed(1) + '" fill="#eef7f1"/><rect x="' + cx.toFixed(1) + '" y="' + cy.toFixed(1) + '" width="' + (w - 6 - cx).toFixed(1) + '" height="' + (ht - Bm - cy).toFixed(1) + '" fill="#fdf2f0"/>';
-      xt.forEach(function (v) { g += '<line x1="' + X(v).toFixed(1) + '" x2="' + X(v).toFixed(1) + '" y1="6" y2="' + (ht - Bm) + '" stroke="#e4eaf5" stroke-width=".75"/><text x="' + X(v).toFixed(1) + '" y="' + (ht - Bm + 10) + '" text-anchor="middle">' + v + '</text>'; });
+      xt.forEach(function (v) { g += '<line x1="' + X(v).toFixed(1) + '" x2="' + X(v).toFixed(1) + '" y1="6" y2="' + (ht - Bm) + '" stroke="#e4eaf5" stroke-width=".75"/><text x="' + (v === xm ? w : X(v).toFixed(1)) + '" y="' + (ht - Bm + 10) + '" text-anchor="' + (v === xm ? 'end' : 'middle') + '">' + v + '</text>'; });   // the last one ends at the edge: "100" was cut
       yt.forEach(function (v) { g += '<line x1="' + L + '" x2="' + (w - 6) + '" y1="' + Y(v).toFixed(1) + '" y2="' + Y(v).toFixed(1) + '" stroke="#e4eaf5" stroke-width=".75"/><text x="' + (L - 4) + '" y="' + (Y(v) + 3).toFixed(1) + '" text-anchor="end">' + (v < 0 ? '−' : '') + Math.abs(v) + '%</text>'; });
       g += '<line x1="' + cx.toFixed(1) + '" x2="' + cx.toFixed(1) + '" y1="6" y2="' + (ht - Bm) + '" stroke="#475569" stroke-dasharray="3 3" stroke-width=".9"/><line x1="' + L + '" x2="' + (w - 6) + '" y1="' + cy.toFixed(1) + '" y2="' + cy.toFixed(1) + '" stroke="#475569" stroke-dasharray="3 3" stroke-width=".9"/>';
-      g += pts.map(function (x) { return '<circle cx="' + X(x.co.pe_ratio).toFixed(1) + '" cy="' + Y(x.co.roe).toFixed(1) + '" r="' + (2.4 + Math.sqrt(x.w) * 11).toFixed(1) + '" fill="#1a50d8" fill-opacity=".3" stroke="#1a50d8" stroke-width=".9"/>'; }).join('') + '<text x="' + ((L + w) / 2) + '" y="' + (ht - 2) + '" text-anchor="middle">P/E</text>';
-      sc = h3('Quality against price', 'ROE up, P/E across') + '<svg width="' + w + '" height="' + ht + '" viewBox="0 0 ' + w + ' ' + ht + '">' + g + '</svg>' + note('Each circle is a holding, sized by weight; the dashed lines are the index. Green: better quality at a lower price than the index.');
+      g += at.pts.map(function (o) {
+        var r = 2.4 + Math.sqrt(o.x.w) * 11, ink = '" fill="#1a50d8" fill-opacity=".3" stroke="#1a50d8" stroke-width=".9"/>';
+        if (!o.dx && !o.dy) return '<circle cx="' + X(o.pe).toFixed(1) + '" cy="' + Y(o.roe).toFixed(1) + '" r="' + r.toFixed(1) + ink;
+        return '<path d="' + s8.tri(Math.max(L + r + 1, Math.min(X(o.pe), w - 7 - r)), Math.max(7 + r, Math.min(Y(o.roe), ht - Bm - r - 1)), r, o.dy) + ink;
+      }).join('') + '<text x="' + ((L + w) / 2) + '" y="' + (ht - 2) + '" text-anchor="middle">P/E</text>';
+      sc = h3('Quality against price', 'ROE up, P/E across') + '<svg width="' + w + '" height="' + ht + '" viewBox="0 0 ' + w + ' ' + ht + '">' + g + '</svg>' + note('Each circle is a holding, sized by weight; the dashed lines are the index. Green: better quality at a lower price than the index.' + at.note);
     }
     var fl = $$('#q-flags .q-flagl li').map(function (li) { var t = li.querySelector('.q-flt'), s = t.querySelector('small'); return '<li class="' + (li.classList.contains('q-fl-on') ? 'on' : '') + '"><i>' + esc(li.querySelector('.q-flc').textContent) + '</i><span>' + esc(t.firstChild.nodeValue) + (s ? '<small>' + esc(s.textContent) + '</small>' : '') + '</span></li>'; }).join('');
     if (fl) fl += note(clean($('#q-flags > .q-note'))).replace('<p', '<li style="display:block;border:0;padding:0"><p') + '</li>';

@@ -1053,7 +1053,12 @@
 // chips, legends and menu rows that stood too close or out of line at those widths; in the Quant view a "?" note closes on a tap
 // anywhere, no longer cuts its sentence in two, and floats under a table's row; the reminder on the 28th is named on My Account.
 // (mfc-finish.css 4434, mfc-quant.js 19, mfc-quant.css 13, mfc-perf.js 5, mfc-ret.css 4, mfc-account.js 7.)
-const CACHE = 'mfc-v210';
+// v1.4.3 (mfc-v211): the repairs from a review of the live homepage and dashboard. Homepage: the hero's bars share one length, so
+// 18.7% is longer than 16.6% again; "Which one is yours?" follows the amount, and its "Not this, for now." no longer leads to a paid
+// sign-up; the backtest's year is headed as the backtest's. Dashboard: "Where you stand" says it is the shares held now; MultiAsset's
+// funds have no Scanner links; the P/E and ROE chart keeps a far-out holding at its edge instead of flattening the rest.
+// (mfc-ret.js 9, mfc-simple.js 16, mfc-mine.js 3, mfc-quant.js 20, mfc-quant2.js 15, mfc-quant-report.js 8, mfc-quant.css 14.)
+const CACHE = 'mfc-v211';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)
