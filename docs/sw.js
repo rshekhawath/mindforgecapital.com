@@ -1049,7 +1049,11 @@
 // (mfc-chrome.js 4498, mfc-offer.js 4436, mfc-plan.js 6, mfc-simple.js 15,
 // mfc-ret.js 8, mfc-insight.js 23, mfc-deep.js 6, mfc-quant.js 18, mfc-quant2.js 14, mfc-account.js 6, mfc-company.js 4462,
 // mfc-quant.css 12, mfc-finish.css 4433, mfc-countup.js 2461, mfc-dash.js e5b9e021.)
-const CACHE = 'mfc-v209';
+// v1.4.2 (mfc-v210): the same full test on an iPad Pro (and at the 13-inch model's widths), and the repairs from it: captions,
+// chips, legends and menu rows that stood too close or out of line at those widths; in the Quant view a "?" note closes on a tap
+// anywhere, no longer cuts its sentence in two, and floats under a table's row; the reminder on the 28th is named on My Account.
+// (mfc-finish.css 4434, mfc-quant.js 19, mfc-quant.css 13, mfc-perf.js 5, mfc-ret.css 4, mfc-account.js 7.)
+const CACHE = 'mfc-v210';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

@@ -1490,7 +1490,15 @@
     if (openTip && openTip.btn !== b) closeTip();
     if (openTip) { closeTip(); return; }
     var t = D.createElement('span'); t.className = 'q-tipbox'; t.setAttribute('role', 'tooltip'); t.id = 'q-tip-now'; t.textContent = TIP[b.getAttribute('data-tip')] || '';
-    b.after(t); b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-describedby', 'q-tip-now'); openTip = { btn: b, el: t };
+    var li = b.closest('.q-tk, th') ? null : b.closest('li');   // v1.4.2: under the whole line; right after the "?" it cut the sentence in two
+    if (li) li.appendChild(t); else b.after(t); b.setAttribute('aria-expanded', 'true'); b.setAttribute('aria-describedby', 'q-tip-now'); openTip = { btn: b, el: t };
+  }
+  // v1.4.2: a tap anywhere else closes the note. Escape was the only other way, and a phone or a
+  // tablet has no such key, so the note stayed over the figure beside it. The short wait lets the
+  // tap do its own work first: in running text the note takes up room, and closing it moves the page.
+  function tapAway(e) {
+    if (!openTip || (e.target.closest && e.target.closest('[data-tip]'))) return;
+    var was = openTip; setTimeout(function () { if (openTip === was) closeTip(); }, 120);
   }
   function closeTip() { if (!openTip) return; openTip.el.remove(); openTip.btn.setAttribute('aria-expanded', 'false'); openTip.btn.removeAttribute('aria-describedby'); openTip = null; }
   function onInput(e) { if (e.target && e.target.getAttribute('data-q') === 'find' && M) { sheet.q = e.target.value; D.getElementById('q-sheet').innerHTML = sheetRows(M); } }
@@ -1500,7 +1508,7 @@
     prefetch: function () { var b = bookOf(); return Promise.all([J('/screener/quant-base.json'), J('/screener/signals.json')]); },
     show: function () {
       root = D.getElementById('q-root'); if (!root) return Promise.resolve();
-      if (!root._wired) { root._wired = 1; root.addEventListener('click', onClick); root.addEventListener('input', onInput); D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeTip(); }); }
+      if (!root._wired) { root._wired = 1; root.addEventListener('click', onClick); root.addEventListener('input', onInput); D.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeTip(); }); D.addEventListener('pointerup', tapAway); }
       var key = sigNow();
       if (M && !M.fail && M.key === key && root.firstChild) return Promise.resolve();
       if (busy && busyKey === key && key) return busy;
