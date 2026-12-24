@@ -1042,7 +1042,14 @@
 // team cards have the homepage's sizes, two lists line up with their sections, and My Account's three links share one touch height.
 // v1.4.0 (mfc-v208): splits and bonuses reach members' dashboards by themselves, from NSE's list; the notice words any ratio
 // ("Every 3 shares became 4") and no share is lost to rounding (mfc-dash.js 85b67170).
-const CACHE = 'mfc-v208';
+// v1.4.1 (mfc-v209): a full test of the site, the dashboard and the Admin page on phones, iPads and desktops, on every kind of day
+// (month end, a list that is late or early, New Year) and in other time zones, and the repairs from it: every date and day count is
+// India's, "January’s list is out" is said only once it is (list-news.json), the footer's year follows the calendar, sign-out leaves
+// no link behind, hover colours read in both themes, and a page prints whole (sections that fade in were blank sheets).
+// (mfc-chrome.js 4498, mfc-offer.js 4436, mfc-plan.js 6, mfc-simple.js 15,
+// mfc-ret.js 8, mfc-insight.js 23, mfc-deep.js 6, mfc-quant.js 18, mfc-quant2.js 14, mfc-account.js 6, mfc-company.js 4462,
+// mfc-quant.css 12, mfc-finish.css 4433, mfc-countup.js 2461, mfc-dash.js e5b9e021.)
+const CACHE = 'mfc-v209';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

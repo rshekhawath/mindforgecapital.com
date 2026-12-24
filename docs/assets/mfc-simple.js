@@ -77,7 +77,7 @@
   function view() {
     if (!demo()) return '';
     var m = ''; try { m = demoMode; } catch (e) {}
-    return m === 'day' || m === 'bad' ? m : m === '1' ? 'later' : 'first';
+    return m === 'day' || m === 'bad' ? m : m === '1' || m === 'pinned' || m === 'restricted' ? 'later' : 'first';
   }
   function calm() { var v = view(); return v === 'day' || v === 'bad'; }
   function sbook() { try { return demo() ? demoBook : ''; } catch (e) { return ''; } }
@@ -610,6 +610,8 @@
     if (isDone()) return doneHTML(when, n);
     if (fresh() && how() !== 'place') h = howHTML() + h;
     if (mode === 'record' && pend) return h + recordHTML(pend);
+    // v1.4.1: an amount too small for one share of anything is not "your holdings match the model"
+    if (!n && (p.cant || []).length && !Object.keys(holdings()).length) return h + '<p class="s2-done">Nothing to place yet.</p>' + cantHTML(p);
     if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>' + cantHTML(p) + tickHTML(true);
     var batch = nextBatch(p), side = batch[0].side, more = (side === 'SELL' ? p.sells : p.buys).length > batch.length;
     var what = side === 'SELL' ? (p.buys.length ? 'Sales first: their money pays for the buys.' : '') : '';
@@ -668,7 +670,7 @@
   }
   function paperHTML() {
     return '<div class="s2-top"><h2 id="s2-rebal-h">On paper</h2><span class="s2-sub">No money is in</span></div>' +
-      '<p class="s2-p">You’re watching this list with ' + inr(amount()) + ', at the prices it was published at. Nothing to do until <b>' + esc(nextList()) + '</b>.</p>' +
+      '<p class="s2-p">You’re watching this list with ' + inr(amount()) + ', at the prices it was published at. Nothing to do until <b>' + esc(until()) + '</b>.</p>' +
       '<div class="s2-act"><button type="button" class="s2-btn" data-a="real">Place this list for real</button></div>';
   }
   /* v1.0.4 — the one control that switches the page between "doing the rebalance" and "just my portfolio" */
@@ -682,7 +684,7 @@
   function doneHTML(when, n) {
     var e = doneAll()[bookKey()] || {}, k = e.f && Array.isArray(e.l) ? e.l.length : 0, min = Math.max(1, Math.round(spent(0) / 60));
     return '<label class="s2-tick s2-tick-on"><input type="checkbox" data-a="done" checked>' +
-      '<span><b>Done.' + (k ? ' That’s your ' + (NTH[k] || k + 'th') + ' list.' : '') + '</b> <span class="s2-until">Nothing to do until <b>' + esc(nextList()) + '</b>.</span>' +
+      '<span><b id="s2-rebal-h">Done.' + (k ? ' That’s your ' + (NTH[k] || k + 'th') + ' list.' : '') + '</b> <span class="s2-until">Nothing to do until <b>' + esc(until()) + '</b>.</span>' +
       '<span class="s2-tick-sub">Untick to change your amount, your holdings or the orders, then tick it again. A new month’s list unticks it by itself.' +
       (n ? ' ' + n + ' order' + (n === 1 ? '' : 's') + ' still differ from the model.' : '') + '</span></span></label>' +
       (k ? '<p class="s2-calm">' + k + ' list' + (k === 1 ? '' : 's') + ' placed · about ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page in total</p>' : '');
@@ -695,8 +697,22 @@
     return new Date(d.getFullYear(), d.getMonth() + (d.getDate() >= 25 ? 1 : 0), 1);
   }
   function listMonth() { var d = listFirst(); return d ? MONTH[d.getMonth()] : ''; }
+  /* v1.4.1: India's day, on any device's clock. A member in New York read December's dates for the first ten hours of a list day. */
+  function istNow() { return call('mfIst', new Date()) || new Date(); }
+  /* v1.4.1: the 1st has come and the new month's list is not on this page yet (it can be some hours late). "Nothing to do until
+     Mon 1 Feb" then skipped a whole list. A one-month plan stays on its own list, so it waits for none. */
+  function listDue() {
+    var f = listFirst(), n = istNow();
+    return f && !call('_subIsPinned', W._currentSub || {}) && new Date(f.getFullYear(), f.getMonth() + 1, 1) <= n ? MONTH[n.getMonth()] : '';
+  }
+  function until() { var m = listDue(); return m ? m + '’s list is out' : nextList(); }
+  // v1.4.1: on the 1st itself, or after it, a list that isn't out yet "is due any time now"
+  function comes(mo, iso, fmt) {
+    var n = istNow(), t = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
+    return mo + (/^\d{4}-\d\d-\d\d/.test(String(iso || '')) && String(iso).slice(0, 10) <= t ? '’s list is due any time now.' : '’s list comes out on ' + esc(fmt(iso)) + '.');
+  }
   function nextList() {
-    var n = new Date(), f = listFirst(), d = f ? new Date(f.getFullYear(), f.getMonth() + 1, 1) : null;
+    var n = istNow(), f = listFirst(), d = f ? new Date(f.getFullYear(), f.getMonth() + 1, 1) : null;
     if (!d || d <= n) d = new Date(n.getFullYear(), n.getMonth() + 1, 1);
     return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
   }
@@ -704,7 +720,8 @@
   /* v1.2.0 — P1–P7 (RET_RENEW). The member's month in facts (or their whole term), what changes, one default button,
      the longer plans in rupees under it, a free month from an invite, and a quiet
      "Not now" (a month off, MultiAsset, LargeMidcap where the flat fee costs more) beside "Stop here", one tap away.
-     After "I've paid": the times the owner checks payments by hand (Q4, P3). Off: the v1.1.0 card, renewOld(). */
+     After "I've paid": the times the owner checks payments by hand (Q4, P3). Off: the v1.1.0 card, renewOld().
+     v1.4.1: r.first is false once they have paid for a month: only a first paid month is refundable, so the line goes. */
   /* v1.3.8 — a member can have their own price (₹0 included) and any length from a day's look to 12 months, set by the owner in
      admin.html. r.price and r.plans are already theirs, r.months is what they had, and r.own says how the price is theirs. */
   function planNear(m) { m = m == null ? 1 : Number(m); return !(m > 1) ? 1 : m <= 4 ? 3 : m <= 8 ? 6 : 12; }      // the plan offered first: the one nearest what they had
@@ -723,7 +740,7 @@
     var ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var book = String(r.strategy || strat() || '').replace(/^MindForge /, '').replace(/\u00a0/g, ' ');
     var h = '<h2 class="s2-big">' + (had > 1 && !r.expired && until ? 'Your ' + (had === 12 ? 'year' : had + ' months') + ' with ' + esc(book).replace(/ (?=\d)/g, '&nbsp;') + (had === 12 ? ' ends on ' : ' end on ') + esc(until) + '.' :
-      r.out === false ? mo + '’s list comes out on ' + esc(wd(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
+      r.out === false ? comes(mo, r.date, wd) : mo + '’s list is out.') + '</h2>';
     if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
     if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e\u2011mail you. Sagar</p>' + back();
     if (a === 'ask') return h + askedHTML(r, rn.m || mine, mo, back());
@@ -767,9 +784,9 @@
       (next ? '<p class="s2-lead">' + next + '</p>' : '') + go +
       (longer.length ? '<p class="s2-note s2-ahead s2-seps"><span>' + (mine === 1 ? 'Or pay ahead: ' : 'Or: ') + longer.join('</span><span>') + '</span></p>' : '') +
       (Number(r.credit) > 0 ? '<p class="s2-note s2-credit">You have <b>a free month</b> from an invite. <button type="button" class="s2-in-l" data-a="rn-credit">Use it for ' + mo + '</button></p>' : '') +
-      '<p class="s2-note s2-quiet"><button type="button" class="s2-in-l" data-a="rn-not" aria-expanded="' + (rn.not ? 'true' : 'false') + '" aria-controls="s2-not">Not now ›</button> · <button type="button" class="s2-in-l" data-a="rn-stop">Stop here</button></p>' + not +
+      '<p class="s2-note s2-quiet"><button type="button" class="s2-in-l" data-a="rn-not" aria-expanded="' + (rn.not ? 'true" aria-controls="s2-not' : 'false') + '">Not now ›</button> · <button type="button" class="s2-in-l" data-a="rn-stop">Stop here</button></p>' + not +
       '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') +
-      (free ? '' : ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.') + '</p>';
+      (free || r.first === false ? '' : ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.') + '</p>';
     function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
   }
   function touch() { try { return W.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
@@ -791,7 +808,7 @@
   function renewOld(r) {
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), li = [], pp = !!paper();
     var free = !(Number(r.price) > 0), fee = free ? 'Free' : inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
-    var h = '<h2 class="s2-big">' + (r.out === false ? mo + '’s list comes out on ' + esc(dm(r.date)) + '.' : mo + '’s list is out.') + '</h2>';
+    var h = '<h2 class="s2-big">' + (r.out === false ? comes(mo, r.date, dm) : mo + '’s list is out.') + '</h2>';
     if (a === 'paid') return h + '<p class="s2-lead">Thank you. It opens here as soon as the payment shows up, and we’ll e\u2011mail you.</p>' + back('Not paid yet?');
     if (a === 'ask') return h + askedHTML(r, 1, mo, back());
     if (a === 'stop') return h + '<p class="s2-lead">You’ve stopped here, and that’s fine. Your shares stay in your own account' + (until && !r.expired ? ', and your list stays open until ' + esc(until) : '') + '. We won’t ask again.</p>' + back('Changed your mind?');
@@ -812,7 +829,7 @@
       '<div class="s2-three"><button type="button" class="s2-btn" data-a="rn-go">' + (r.out === false ? 'Book ' : 'Open ') + mo + '’s list<small>' + fee + '</small></button>' +
       '<button type="button" class="s2-btn" data-a="rn-free">Move to MultiAsset<small>Free</small></button>' +
       '<button type="button" class="s2-btn" data-a="rn-stop">Stop here<small>Nothing to pay</small></button></div>' +
-      '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') + (free ? '' : ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.') + '</p>';
+      '<p class="s2-note">' + (r.expired ? 'Your shares stay in your own account, whichever you choose.' : 'Your own list stays open below' + (until ? ' until ' + esc(until) : '') + '.') + (free || r.first === false ? '' : ' Your first paid month is <a href="/terms.html#refunds">refundable for ' + (r.refund_days || 7) + ' days</a>.') + '</p>';
     function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
   }
   // no e-mail or name in the link: the owner already has this request, with the member's details, in their own queue
@@ -1165,7 +1182,7 @@
     W.addEventListener('load', back);
     W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent,
       // v1.2.0 — read by assets/mfc-ret.js and assets/mfc-quant.js
-      worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
+      worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listDue: listDue, until: until, istNow: istNow, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
       fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, minutes: function () { return minutes(plan().all.length); }, live: live, inr: inr, esc: esc, pct: pct,
       // v1.3.7: splits that have gone ex after a given day, [[ex-date, new shares for each old one]], for closes that end on that day
       splitsAfter: function (t, iso) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && sp.ex > iso && openMs(sp) <= Date.now() ? [[sp.ex, Number(sp.f)]] : []; },

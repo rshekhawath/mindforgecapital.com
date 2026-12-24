@@ -135,6 +135,11 @@
     // crosses ~88% of the viewport, whatever its height.
     }, { threshold: 0, rootMargin: "0px 0px -12% 0px" });
     byCard.forEach(function (c) { io.observe(c); });
+    window.addEventListener("beforeprint", function () {   // v1.4.1: on paper too, at full length at once
+      Array.prototype.forEach.call(nodes, function (n) {
+        if (n.hasAttribute("data-grow-w") || n.hasAttribute("data-grow-left")) { n.style.transition = "none"; applyGrow(n); }
+      });
+    });
   }
 
   function quantile(sorted, q) {
@@ -179,7 +184,7 @@
     .mfx-desc{font-size:14px;line-height:1.75;color:var(--text2);margin:0}
     .mfx-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
     .mfx-more{appearance:none;-webkit-appearance:none;border:none;background:none;cursor:pointer;font:inherit;font-size:12.5px;font-weight:700;color:var(--accent2);padding:6px 0 0;display:inline-block}
-    .mfx-more:hover{color:var(--accent3);text-decoration:underline}
+    .mfx-more:hover{color:var(--ink-link,var(--accent));text-decoration:underline}
     .mfx-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
     .mfi{width:1.05em;height:1.05em;vertical-align:-0.17em;flex:none}
     .mfx-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--text2);background:var(--ink);border:0.5px solid var(--border2);border-radius:999px;padding:5px 12px;line-height:1.3}

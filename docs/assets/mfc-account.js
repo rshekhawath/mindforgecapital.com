@@ -43,7 +43,7 @@
   /* the calendar: a monthly event at the time the member picks; the file is made on the device */
   var CAL = { '1-0930': ['the 1st, 9:30 am', 'BYMONTHDAY=1', 'T093000'], '1-1900': ['the 1st, 7:00 pm', 'BYMONTHDAY=1', 'T190000'], 'sat-1000': ['the first Saturday, 10:00 am', 'BYDAY=1SA', 'T100000'] };
   function ics(k) {
-    var c = CAL[k], n = new Date(), y = n.getFullYear(), m = n.getMonth() + 1; if (m > 11) { m = 0; y++; }
+    var c = CAL[k], n = new Date(Date.now() + 330 * 60000), y = n.getUTCFullYear(), m = n.getUTCMonth() + 1; if (m > 11) { m = 0; y++; }      // India's month
     var d0 = new Date(y, m, 1);
     if (k === 'sat-1000') while (d0.getDay() !== 6) d0.setDate(d0.getDate() + 1);
     var ds = d0.getFullYear() + String(d0.getMonth() + 1).padStart(2, '0') + String(d0.getDate()).padStart(2, '0');
@@ -85,10 +85,11 @@
           '<small>' + inr(p.price) + (p.save ? ' · save ' + inr(p.save) : '') + '</small></button>';
       });
       h += '</div><p class="acc-note">Nothing auto\u2011debits. Choose one and Sagar sends the payment details on WhatsApp; payments are checked at ' + esc((A.pay_times || ['9 am', '1 pm', '8 pm']).join(', ').replace(/(\d) (?=[ap]m)/g, '$1\u00a0').replace(/, ([^,]*)$/, ' and $1')) + '. ' +
-        'Your first paid month is <a href="/terms.html#refunds">refundable for ' + (A.refund_days || 7) + ' days</a>.</p>' +
+        // v1.4.1: that line is for someone who has not paid yet: a later month is not refunded (terms, section 9)
+        ((A.receipts || []).some(function (r) { return Number(r.amount) > 0; }) ? '' : 'Your first paid month is <a href="/terms.html#refunds">refundable for ' + (A.refund_days || 7) + ' days</a>.') + '</p>' +
         (Number(A.credit) > 0 ? '<p class="acc-note acc-credit">You have <b>a free month</b> from an invite. <button type="button" class="acc-link" data-a="credit">Use it for the next list</button></p>' : '');
     }
-    h += '<p class="acc-row"><a href="/dashboard.html">Change portfolio</a>' + (paid ? ' · <button type="button" class="acc-link" data-a="off">Take a month off</button> · <button type="button" class="acc-link" data-a="stop">Stop</button>' : '') + '</p>' +
+    h += '<p class="acc-row"><a href="/dashboard.html">Change portfolio</a>' + (paid && A.active ? ' · <button type="button" class="acc-link" data-a="off">Take a month off</button> · <button type="button" class="acc-link" data-a="stop">Stop</button>' : '') + '</p>' +
       '<div class="acc-confirm" id="acc-confirm" hidden></div></section>';
     // 2 · receipts
     var R = A.receipts || [];

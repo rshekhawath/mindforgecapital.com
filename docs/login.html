@@ -340,7 +340,7 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="assets/mfc-finish.css?v=4432">
+<link rel="stylesheet" href="assets/mfc-finish.css?v=4433">
 <script>getComputedStyle(document.documentElement).opacity</script>
 <link rel="stylesheet" href="assets/mfc-ambient.css?v=143">
 <script>
@@ -678,7 +678,7 @@ html[data-theme="dark"] .card::after{
         <p class="sr-only" role="status">Step 1 of 3: Account.</p>
       <div class="form-group">
         <label for="email-input">E&#8209;mail or mobile number</label>
-        <input type="text" id="email-input" name="username" placeholder="you@mail.com or 98765 43210" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="send" required>
+        <input type="text" id="email-input" name="username" placeholder="you@example.com or 98765 43210" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="send" required>
       </div>
       <button class="btn" id="send-btn" onclick="requestOTP()">Send one-time code →</button>
       <div class="err-box" id="email-error"></div>
@@ -690,7 +690,7 @@ html[data-theme="dark"] .card::after{
     <!-- STEP 2: OTP -->
     <div id="step-otp" style="display:none;">
       <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12a10 10 0 11-5-8.66"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
-      <h2>Check your inbox</h2>
+      <h2 aria-level="1">Check your inbox</h2>
       <p class="desc" id="otp-desc">We’ve sent a 6&#8209;digit code to your e&#8209;mail. It expires in 10 minutes.</p>
       <ol class="step-indicator" aria-label="Sign-in progress">
         <li class="step-item done"><span class="step-dot" aria-hidden="true"></span><span class="step-name">Account</span></li>
@@ -712,7 +712,7 @@ html[data-theme="dark"] .card::after{
     <!-- STEP 3: Subscriptions list -->
     <div id="step-subs" style="display:none;">
       <div class="card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5" rx="0.6"/><rect x="12" y="9" width="3" height="9" rx="0.6"/><rect x="17" y="5" width="3" height="13" rx="0.6"/></svg></div>
-      <h2>Your subscriptions</h2>
+      <h2 aria-level="1">Your subscriptions</h2>
       <p class="desc" id="subs-desc">Select a strategy to open your dashboard.</p>
       <ol class="step-indicator" aria-label="Sign-in progress">
         <li class="step-item done"><span class="step-dot" aria-hidden="true"></span><span class="step-name">Account</span></li>
@@ -763,7 +763,7 @@ function setBtn(id, loading, text) {
 async function requestOTP() {
   var raw = document.getElementById('email-input').value.trim();
   var id = parseSignInId(raw);
-  if (!id) { showError('email-error', 'Please enter the e-mail address or the 10-digit mobile number you signed up with.'); return; }
+  if (!id) { showError('email-error', 'Please enter the e\u2011mail address or the 10-digit mobile number you signed up with.'); return; }
   hideError('email-error');
   _id = id; _idRaw = raw; _email = id.email || '';
   var email = id.email || '';
@@ -778,12 +778,12 @@ async function requestOTP() {
       // strategy first" — the one reply that reads like a lost registration.
       var when = data.registered_at ? new Date(data.registered_at) : null;
       showError('email-error', 'We have your registration' + (data.strategy ? ' for ' + data.strategy : '') +
-        (when && !isNaN(when.getTime()) ? ', from ' + when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }).replace(/\bSept\b/, 'Sep') : '') +
+        (when && !isNaN(when.getTime()) ? ', from ' + when.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep') : '') +
         '. MultiAsset opens within 24 hours of signing up, and a paid plan within 24 hours of your payment. Not paid yet? Message us on WhatsApp: +91 76010 32082.');
     } else if (data.error) {
       showError('email-error', data.error);
     } else {
-      document.getElementById('otp-desc').textContent = 'We’ve sent a 6-digit code to ' + (email || (data.sent_to ? 'the e-mail on your account, ' + data.sent_to : 'the e-mail on your account')) + '. It expires in 10 minutes.';
+      document.getElementById('otp-desc').textContent = 'We’ve sent a 6-digit code to ' + (email || (data.sent_to ? 'the e\u2011mail on your account, ' + data.sent_to : 'the e\u2011mail on your account')) + '. It expires in 10 minutes.';
       document.getElementById('step-email').style.display = 'none';
       document.getElementById('step-otp').style.display = 'block';
       setTimeout(() => document.getElementById('otp-input').focus(), 100);
@@ -816,7 +816,7 @@ async function verifyOTP() {
       renderSubscriptions(data.subscriptions);
     } else {
       // v1.0.3 — a sign-in by mobile was told "for this email", a thing the member never typed
-      showError('otp-error', 'No active subscriptions found for this ' + (_id && _id.phone ? 'mobile number' : 'e-mail') + '. Please subscribe to a strategy first.');
+      showError('otp-error', 'No active subscriptions found for this ' + (_id && _id.phone ? 'mobile number' : 'e\u2011mail') + '. Please subscribe to a strategy first.');
     }
   } catch(e) {
     showError('otp-error', 'Could not verify. Please try again.');
@@ -891,7 +891,7 @@ function renderSubscriptions(subs) {
     var safeStrat = String(sub.strategy || 'Strategy').replace(/[<>&"']/g, function(c){
       return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c];
     });
-    var dateStr = expiry.toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'}).replace(/\bSept\b/, 'Sep').replace(/\s+/g, '\u00a0');   // V41.3 — one unit
+    var dateStr = expiry.toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}).replace(/\bSept\b/, 'Sep').replace(/\s+/g, '\u00a0');   // V41.3 — one unit
     if (expired && /multiasset/i.test(String(sub.strategy || '').replace(/ /g, ' '))) {
       // V40.3 — B2.3: the free book is not renewed on WhatsApp; there is nothing to
       // pay. It starts again at ₹0 from the same signup the homepage uses.
@@ -1028,7 +1028,7 @@ document.addEventListener('keydown', function(e) {
     var h = document.querySelector('#step-email h1');
     var d = document.querySelector('#step-email .desc');
     if (h) h.textContent = 'Load your strategies';
-    if (d) d.textContent = "Enter the e-mail or mobile number you signed up with. We’ll send a one-time code to your e-mail, then add every strategy you hold to the dashboard switcher.";
+    if (d) d.textContent = "Enter the e\u2011mail or mobile number you signed up with. We’ll send a one-time code to your e\u2011mail, then add every strategy you hold to the dashboard switcher.";
     return;
   }
 
@@ -1068,7 +1068,7 @@ document.addEventListener('keydown', function(e) {
         var list = document.getElementById('resume-books');
         list.innerHTML = rows.map(function (b, i) {
           var exp = new Date(b.expires_at), when = isNaN(exp) ? '' :
-            exp.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).replace(/\bSept\b/, 'Sep').replace(/\s+/g, '\u00a0');
+            exp.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }).replace(/\bSept\b/, 'Sep').replace(/\s+/g, '\u00a0');
           return '<button type="button" class="sub-row" data-i="' + i + '">' +
             '<div><div class="sub-name">' + esc(b.strategy) + '</div>' +
             (when ? '<div class="sub-meta">Access to ' + when + '</div>' : '') + '</div>' +
@@ -1125,8 +1125,8 @@ document.addEventListener('keydown', function(e) {
 })();
 </script>
 
-<script src="assets/mfc-offer.js?v=4435" defer></script>
-<script defer src="assets/mfc-chrome.js?v=4497"></script>
+<script src="assets/mfc-offer.js?v=4436" defer></script>
+<script defer src="assets/mfc-chrome.js?v=4498"></script>
 
 
 <!-- ═══ V34.5 · THE MOBILE FORM PASS ═════════════════════════════════════════

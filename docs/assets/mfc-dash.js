@@ -109,6 +109,17 @@ function clearDashSession(opts){
   try { sessionStorage.removeItem(DASH_TOKEN_KEY); } catch(e){}
   if (!opts.keepRegistry) clearStratRegistry();          // V21.3: drop the saved strategy⇄token map on sign-out
   if (!opts.keepRegistry) _mfLastForget();               // V44.3: and the saved picks with it
+  if (!opts.keepRegistry) _mfTokKeysForget();            // v1.4.1
+}
+/* v1.4.1: three small per-link caches (the alert switch, the last visit, today's prices) carry the link's token in their KEY, so a
+   signed-out browser still held a working link. All of them go on sign-out; a dead link's own three go with it. */
+function _mfTokKeysForget(tok){
+  try {
+    var pre = ['mfc_notif_', 'mfc_lastvisit_', 'mfc_livepx_'], keep = /^(anon|demo.{0,12})$/;
+    Object.keys(localStorage).forEach(function(k){
+      pre.forEach(function(p){ if (k.indexOf(p) === 0 && (tok ? k === p + tok : !keep.test(k.slice(p.length)))) localStorage.removeItem(k); });
+    });
+  } catch(e){}
 }
 
 // ── V21.3: STRATEGY SWITCHER — a cookie-persisted registry of the strategies this
@@ -182,6 +193,7 @@ function clearStratRegistry(){
 function removeStratByToken(tok){
   if (!tok) return;
   _mfLastForget(tok);                                    // V44.3: this token's saved picks too
+  _mfTokKeysForget(tok);
   var reg = readStratRegistry(), changed = false;
   Object.keys(reg).forEach(function(k){ if (reg[k] === tok){ delete reg[k]; changed = true; } });
   if (!changed) return;
@@ -615,8 +627,9 @@ function _csHoldUntil(ticker){
   var h = window._mfRules.h;
   if (!_csOn() || !(h > 0)) return null;
   var at = _csPrevBuyTick(ticker); if (!at) return null;
+  at = mfIst(at);
   var until = new Date(at.getFullYear(), at.getMonth(), at.getDate() + h);
-  var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  var now = mfIst(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return until > today ? until : null;
 }
 function _csUnknownBuy(ticker){ return _csOn() && window._mfRules.h > 0 && !_csPrevBuyTick(ticker); }
@@ -766,12 +779,12 @@ window.mfcSampleGo = function (mode, book) {
 function _demoData(mode) { return _sampleLay(_demoFixture(mode)); }
 function _demoFixture(mode) {
   const now = new Date();
-  const exp = new Date(); exp.setDate(exp.getDate() + 18);
+  const exp = new Date(Date.now() + 18 * 864e5);
   // V28.2: subscribed_at drives the real billing-term length (see
   // subscriptionTermDays). Dating it "today" made the fixture a 18-day term, which
   // no plan sells — back-date it 12 days so the demo shows a representative
   // 30-day monthly cycle, 12 days consumed.
-  const sub0 = new Date(); sub0.setDate(sub0.getDate() - 12);
+  const sub0 = new Date(Date.now() - 12 * 864e5);
   /* V39.1 — ?demo=1 is the homepage's "See the member dashboard (sample)" link, so
      it must show the state a new member is actually in: a 12-month term, the
      current book, no renewal chrome. V35.3 had made it a PINNED monthly member one
@@ -780,7 +793,7 @@ function _demoFixture(mode) {
      notice and a WhatsApp button. That state lives on as the test-only
      ?demo=pinned. The steady run_id is the last month-end, so it never goes stale. */
   const steady = mode !== 'pinned';
-  if (steady) { exp.setDate(exp.getDate() + 182); sub0.setDate(sub0.getDate() - 153); }
+  if (steady) { exp.setTime(exp.getTime() + 182 * 864e5); sub0.setTime(sub0.getTime() - 153 * 864e5); }
   const _me = new Date(now.getFullYear(), now.getMonth(), 0);
   const steadyRun = _me.getFullYear() + String(_me.getMonth() + 1).padStart(2, '0') +
                     String(_me.getDate()).padStart(2, '0') + '_090000_';
@@ -1065,6 +1078,12 @@ function firstName(name){
 function daysBetween(a, b){
   return Math.ceil((b.getTime() - a.getTime()) / (1000*60*60*24));
 }
+/* v1.4.1: the same between two wall-clock times (mfIst() below, the 1st of a month). Where the device's own clock changes for
+   summer, one of those days is 23 or 25 hours long, so they are counted by their parts. */
+function mfDays(a, b){
+  var u = function (d) { return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()); };
+  return Math.ceil((u(b) - u(a)) / 864e5);
+}
 
 function nextRebalanceDate(now){
   // Next month rebalance: 1st of next month, IST
@@ -1120,13 +1139,13 @@ function _mfData(k){
 function _lateJoinState(now){
   var st = { show: false };
   try {
-    now = now || new Date();
+    now = now || mfIst();
     var su = window._currentSub || {};
     var key = _strategyPerfKey(String(su.strategy || currentStrategy || ''));
     var med = key ? _mfData(key + ':median') : '';
-    var joined = su.subscribed_at ? new Date(su.subscribed_at) : null;
+    var joined = su.subscribed_at ? mfIst(new Date(su.subscribed_at)) : null;
     var nextReb = nextRebalanceDate(now);
-    var daysToReb = Math.max(0, daysBetween(now, nextReb));
+    var daysToReb = Math.max(0, mfDays(now, nextReb));
     var cycStart = new Date(nextReb.getTime()); cycStart.setMonth(cycStart.getMonth() - 1);
     var firstCycle = !(window._bookDiff && window._bookDiff.known);
     var ticked = false;
@@ -1171,6 +1190,7 @@ function renderCycleRail(now, expiry, nextReb, daysLeft, daysToReb){
   var card = document.getElementById('cyc-card');
   if (!card) return;
   if (!isFinite(daysLeft) || !isFinite(daysToReb)) { card.style.display = 'none'; return; }
+  expiry = mfIst(expiry);   // v1.4.1: `now` and `nextReb` are Indian days too, so the calendar file below carries the same date
 
   var fmt = function(d){ return mfDate(d, {day:'numeric', month:'short'}); };
   /* V41.7 — the access date carries its year when it is not this year's. A 12-month
@@ -1461,7 +1481,7 @@ function _stratExpWrite(m){ try { localStorage.setItem(_devKey(_STRAT_EXP_KEY), 
 function _stratExpLabel(iso){
   if (!iso) return '';
   var d = new Date(iso); if (isNaN(d)) return '';
-  return (d < new Date() ? 'Access ended ' : 'Access to ') + mfDate(d, { day:'numeric', month:'short', year:'numeric' });
+  return (d < new Date() ? 'Access ended ' : 'Access to ') + mfDate(d, { day:'numeric', month:'short', year:'numeric', timeZone:'Asia/Kolkata' });
 }
 
 function setupStrategySwitcher(activeStrategy){
@@ -1921,7 +1941,7 @@ function renderDashboard(sub, stocks) {
   } catch (e) {}
   // expiry-date span lives inside the pill that we re-render below — defensive
   const _exp = document.getElementById('expiry-date');
-  if (_exp) _exp.textContent = mfDate(expiry, {day:'numeric',month:'short',year:'numeric'});
+  if (_exp) _exp.textContent = mfDate(expiry, {day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
 
   currentStrategy = sub.strategy || '';
   // V35.3 — the order checklist is cycle-scoped from this release. Adopt any
@@ -1968,7 +1988,7 @@ function renderDashboard(sub, stocks) {
   const knowTerm = cycleDays !== null;
   const consumed = knowTerm ? Math.min(cycleDays, Math.max(0, cycleDays - daysLeft)) : 0;
   const progPct = knowTerm ? (consumed / cycleDays) * 100 : 0;
-  const expiryStr = mfDate(expiry, {day:'numeric',month:'short',year:'numeric'});
+  const expiryStr = mfDate(expiry, {day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'});
   // v1.1.0 — a one-month SmallMicro or LargeMidcap plan renews from its own card once the next list is out (W15).
   // v1.3.8 — a longer one too: its card is on the page for the last 14 days, so a second "Renew on WhatsApp" up here is gone (and one with nothing to pay has nothing to discuss)
   const renewBtn = _subIsFree(sub) ? _freeRenewCta() : '';      // V39.1 — ₹0 needs no chat
@@ -2001,13 +2021,14 @@ function renderDashboard(sub, stocks) {
   // went with them. Both quantities they showed survive: position in the billing
   // term is still drawn by the status pill's .sub-prog fill from this same
   // progPct, and position in the monthly cycle is what the rail below draws.
-  const nextReb = nextRebalanceDate(now);
-  const daysToReb = Math.max(0, daysBetween(now, nextReb));
+  const nowIst = mfIst(now);
+  const nextReb = nextRebalanceDate(nowIst);
+  const daysToReb = Math.max(0, mfDays(nowIst, nextReb));
 
   // V28.2 — the cycle rail. Both countdowns on ONE axis (0 = today, full track =
   // whichever event lands later), so "does my access reach the next set of picks?"
   // is read off the bar lengths instead of subtracted in the reader's head.
-  renderCycleRail(now, expiry, nextReb, daysLeft, daysToReb);
+  renderCycleRail(nowIst, expiry, nextReb, daysLeft, daysToReb);
   // V35.3 — deliberately NOT hung off the live-price path the benchmark row uses:
   // that path never runs without prices (and never in demo), and whether a newer
   // book exists has nothing to do with whether a quote came back.
@@ -2750,6 +2771,14 @@ function fmtPrice(v){
    and a non-breaking space there would not parse. */
 function mfDate(d, opts) {
   try { return _mfBindDate(d.toLocaleDateString('en-IN', opts)); } catch (e) { return ''; }
+}
+/* v1.4.1: the wall clock in India at that moment, as a Date whose local parts read it. Lists, plans and sessions are all Indian
+   days: a member abroad read a plan's end here a day off the one on their account page and in their e-mails. India has no
+   daylight saving, so this is plain arithmetic. A real timestamp is formatted with timeZone instead; a date built from its
+   parts (a rebalance, a 1st) is already an Indian day and is formatted as it is. */
+function mfIst(d) {
+  var t = new Date((d ? d.getTime() : Date.now()) + 330 * 60000);
+  return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes(), t.getUTCSeconds());
 }
 function mfDateTime(d, opts) {
   try { return _mfBindDate(d.toLocaleString('en-IN', opts)); } catch (e) { return ''; }
@@ -3923,7 +3952,7 @@ function renderTable(stocks) {
     </div>`;
   }).join('');
 
-  document.getElementById('last-update-time').textContent = new Date().toLocaleTimeString('en-IN');
+  document.getElementById('last-update-time').textContent = new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' });
   refreshBoughtProgress();
   // V14.3: re-apply live prices/returns after any re-render (sort, filter, capital).
   if (window._livePx) paintLivePrices();
@@ -5626,7 +5655,7 @@ function _csPreclearText(){
   hb.forEach(function(h){
     lines.push('SELL  ' + pad(id(h.ticker, h.name)) + (h.qty > 0 ? h.qty + ' shares   ' : '') + 'on or after ' + mfDate(h.until, { day: 'numeric', month: 'short', year: 'numeric' }));
   });
-  return 'Orders I intend to place in my own account — ' + mfDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric' }) + '\n' + lines.join('\n');
+  return 'Orders I intend to place in my own account — ' + mfDate(new Date(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) + '\n' + lines.join('\n');
 }
 function csCopyPreclear(){
   var t = _csPreclearText();
@@ -7043,8 +7072,8 @@ function refreshHowto() {
 
     var days = null, rebLabel = '';
     try {
-      var now = new Date(), nx = nextRebalanceDate(now);
-      days = Math.max(0, daysBetween(now, nx));
+      var now = mfIst(), nx = nextRebalanceDate(now);
+      days = Math.max(0, mfDays(now, nx));
       rebLabel = mfDate(nx, { day: 'numeric', month: 'short' });
     } catch (e) {}
 
@@ -9453,7 +9482,7 @@ function renderBookChange(diff, stocks){
   if (when){
     var w = diff.prevWhen ? new Date(diff.prevWhen) : null;
     when.textContent = (w && !isNaN(w.getTime()))
-      ? ('vs the set you last opened on ' + mfDate(w, {day:'numeric',month:'short',year:'numeric'}))
+      ? ('vs the set you last opened on ' + mfDate(w, {day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Kolkata'}))
       : 'vs your previous set';
   }
   var line = document.getElementById('chg-line');
@@ -10009,10 +10038,10 @@ function setProfitUnavailable(){
    fetch, which is the pre-existing behaviour and is never worse than it was. */
 function _asOfLabel(){
   var at = Number(window._pxAt) || 0;
-  if (!at) return 'As of ' + mfDateTime(new Date(), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  if (!at) return 'As of ' + mfDateTime(new Date(), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
   var age = Date.now() - at;
   if (age < 60000) return 'Prices just now';
-  return 'Prices as of ' + mfDateTime(new Date(at), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  return 'Prices as of ' + mfDateTime(new Date(at), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'});
 }
 function _retPct(rec, live){ return rec > 0 ? ((live - rec) / rec * 100) : null; }
 // V14.6: count the headline % up from 0 on first paint (a tactile premium touch,
@@ -10353,7 +10382,7 @@ function renderProfitHeadline(){
     // V45.0 — CALM_PILL: the label says how many days the figure covers ("· 12 days")
     var _nd = 0;
     if (rebal && document.documentElement.getAttribute('data-calm-pill') === 'on') {
-      var _a0 = new Date(rebal.getTime()), _a1 = new Date(); _a0.setHours(0,0,0,0); _a1.setHours(0,0,0,0);
+      var _a0 = new Date(rebal.getTime()), _a1 = mfIst(); _a0.setHours(0,0,0,0); _a1.setHours(0,0,0,0);
       _nd = Math.max(1, Math.round((_a1 - _a0) / 864e5));
     }
     d.textContent = _nd ? '\u00a0· ' + _nd + ' day' + (_nd === 1 ? '' : 's') : '';
@@ -10785,7 +10814,7 @@ function renderTrackRecord(){
     var rbIso = (rb && !isNaN(rb.getTime())) ? (rb.getFullYear() + '-' + String(rb.getMonth() + 1).padStart(2, '0') + '-' + String(rb.getDate()).padStart(2, '0')) : '';
     if (lastR && !lastR.sealed && !lastR.pending && pa && bn && !bn.asOf && isFinite(pa.port) && isFinite(bn.bench) &&
         Math.abs(pa.port - bn.model) < 0.005 && rbIso && String(lastR.when).slice(0, 10) === rbIso) {
-      var _t = new Date();
+      var _t = mfIst();
       lastR.live = pa.port; lastR.bench = bn.bench;
       lastR.through = _t.getFullYear() + '-' + String(_t.getMonth() + 1).padStart(2, '0') + '-' + String(_t.getDate()).padStart(2, '0');
     }
@@ -11147,12 +11176,12 @@ function renderBenchCompare(port){
     var ga=String(d.generated_at); if(!/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(ga)) ga+='+05:30';
     var t=new Date(ga); if(isNaN(t))return;
     // V45.0 — PILLS_CALM: a date reads calmer than a clock ("updated 13 Nov", not "13h ago")
-    if(document.documentElement.getAttribute('data-pills-calm')==='on'){ when.textContent='updated '+mfDate(t, {day:'numeric',month:'short'}); pill.style.display=''; return; }
+    if(document.documentElement.getAttribute('data-pills-calm')==='on'){ when.textContent='updated '+mfDate(t, {day:'numeric',month:'short',timeZone:'Asia/Kolkata'}); pill.style.display=''; return; }
     var mins=Math.max(0,Math.round((Date.now()-t.getTime())/60000));
     var label;
     if(mins<60) label=mins+'m ago';
     else if(mins<60*24){ var h=Math.round(mins/60); label=h+'h ago'; }
-    else label=mfDate(t, {day:'numeric',month:'short'});
+    else label=mfDate(t, {day:'numeric',month:'short',timeZone:'Asia/Kolkata'});
     when.textContent='refreshed '+label;
     pill.style.display='';
   }).catch(function(){});

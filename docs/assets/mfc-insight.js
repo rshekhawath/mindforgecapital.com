@@ -63,6 +63,9 @@
     return !!(c && c.sealed && c.data_through && c.rebalance_date &&
               String(c.data_through).slice(0, 10) <= String(c.rebalance_date).slice(0, 10));
   }
+  /* v1.4.1: India's wall clock (mfc-dash.js), so "today", the day someone joined and a plan's end are the same on any device */
+  function ist(d) { return typeof W.mfIst === 'function' ? W.mfIst(d) : d || new Date(); }
+  function daysTo(a, b) { return typeof W.mfDays === 'function' ? W.mfDays(a, b) : Math.ceil((b.getTime() - a.getTime()) / 864e5); }
   function dshort(d) {
     if (!d) return '';
     try { return W.mfDate(d, { day: 'numeric', month: 'short' }); } catch (e) {}
@@ -521,7 +524,7 @@
         '<p class="mi-p">On a member’s dashboard this card shows how the model portfolio has done since the day they joined, against its index, and on their own amount in rupees once they enter it. It never shows a forecast.</p>' + feeBlock(s));
       return;
     }
-    var sub = s.sub || {}, now = Date.now(), start = sub.subscribed_at ? new Date(sub.subscribed_at) : null;
+    var sub = s.sub || {}, now = ist().getTime(), start = sub.subscribed_at ? ist(new Date(sub.subscribed_at)) : null;
     if (!start || isNaN(start.getTime())) { hide('mi-since'); return; }
     var startIso = iso(start).slice(0, 10), k = s.key;
     var cyc = ((hist && hist.cycles) || []).filter(function (c) {
@@ -553,9 +556,9 @@
         (neg && mon && dd ? ' Expect down months: in the backtest, ' + esc(neg) + ' of ' + esc(mon) + ' months ended down, and the deepest fall was ' + esc(dd) + '.' : '') + '</p>' +
         '<p class="mi-note">The model’s record at published prices, not your account: your broker’s holdings and Tax P&amp;L show your own.</p>';
     }
-    var exp = sub.expires_at ? new Date(sub.expires_at) : null;
+    var exp = sub.expires_at ? ist(new Date(sub.expires_at)) : null;
     if (exp && !isNaN(exp.getTime())) {
-      var left = Math.ceil((exp.getTime() - now) / 864e5);
+      var left = daysTo(ist(), exp);
       if (left >= 0 && left <= 14) html += '<p class="mi-note">Your access runs to <b>' + esc(dlong(exp)) + '</b> (' + plural(left, 'day') + ').</p>';
     }
     show(el, html + feeBlock(s));
@@ -566,7 +569,7 @@
   // profit card has priced it against the same moment's index (window._profitAbs + window._benchNow, written by
   // mfc-dash.js), so this card, the profit card and "Every month so far" print one figure for the cycle.
   function sinceData(s, hist) {
-    var sub = s.sub || {}, start = sub.subscribed_at ? new Date(sub.subscribed_at) : null;
+    var sub = s.sub || {}, start = sub.subscribed_at ? ist(new Date(sub.subscribed_at)) : null;
     if (!s.key || !start || isNaN(start.getTime())) return null;
     var startIso = iso(start).slice(0, 10), k = s.key;
     var cyc = ((hist && hist.cycles) || []).filter(function (c) {
@@ -626,8 +629,8 @@
         '<p class="mi-p">On a member’s dashboard this card comes first: what to do next, how the model portfolio has done since the day they joined (in rupees on their own amount), what a year costs all in, and what they own. It never shows a forecast.</p>');
       return;
     }
-    var now = new Date(), next = typeof W.nextRebalanceDate === 'function' ? W.nextRebalanceDate(now) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    var dn = Math.max(0, Math.ceil((next.getTime() - now.getTime()) / 864e5));
+    var now = ist(), next = typeof W.nextRebalanceDate === 'function' ? W.nextRebalanceDate(now) : new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    var dn = Math.max(0, daysTo(now, next));
     var nextDay = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][next.getDay()] + ' ' + dshort(next);
     var left = pendingOrders(), first = typeof W._isFirstMonth === 'function' && W._isFirstMonth();
     var needCap = !(s.capEntered && s.capital > 0), rows = [];
@@ -684,9 +687,9 @@
         (neg && mon && dd ? ' Expect down months: in the backtest, ' + esc(neg) + ' of ' + esc(mon) + ' months ended down, and the deepest fall was ' + esc(dd) + '.' : '') + '</p>';
     }
     more += feeBlock(s);
-    var exp = (s.sub || {}).expires_at ? new Date(s.sub.expires_at) : null, endNote = '';
+    var exp = (s.sub || {}).expires_at ? ist(new Date(s.sub.expires_at)) : null, endNote = '';
     if (exp && !isNaN(exp.getTime())) {
-      var lft = Math.ceil((exp.getTime() - now.getTime()) / 864e5);
+      var lft = daysTo(now, exp);
       if (lft >= 0 && lft <= 14) endNote = '<p class="mi-note">Your access runs to <b>' + esc(dlong(exp)) + '</b> (' + plural(lft, 'day') + ').</p>';
     }
     var basis = sd && sd.n
@@ -847,8 +850,9 @@
 
     // what happens next — a process fact, never advice
     var left = pendingOrders();
-    var next = new Date(); next = new Date(next.getFullYear(), next.getMonth() + 1, 1);
-    parts.push(left ? 'You still have ' + plural(left, 'order') + ' to place this month.' : 'The next list lands on ' + esc(dshort(next)) + '.');
+    var next = ist(); next = new Date(next.getFullYear(), next.getMonth() + 1, 1);
+    var due = W.mfcSimple && W.mfcSimple.listDue ? W.mfcSimple.listDue() : '';      // v1.4.1: the 1st has come and the list hasn't
+    parts.push(left ? 'You still have ' + plural(left, 'order') + ' to place this month.' : due ? due + '’s list is due any time now.' : 'The next list lands on ' + esc(dshort(next)) + '.');
 
     show(el, '<div class="mi-head"><h2>' + (PLAIN_ALWAYS ? 'This month, in plain words' : 'Your month in one paragraph') + '</h2><span class="mi-sub">' + (flag('plain-stats') ? 'Today’s prices' : 'Live prices') + '</span></div>' +
       '<p class="mi-p">' + parts.join(' ') + '</p>' +
@@ -877,7 +881,7 @@
       W.__miNormal = { n: months.length, below: below, above: above };
       // calendar days, midnight to midnight: a rounded elapsed time read 21 after noon on a 20-day cycle
       var dayN = null;
-      if (s.rebal) { var d0 = new Date(s.rebal.getTime()), d1 = new Date(); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); dayN = Math.max(1, Math.round((d1 - d0) / 864e5)); }
+      if (s.rebal) { var d0 = new Date(s.rebal.getTime()), d1 = ist(); d0.setHours(0, 0, 0, 0); d1.setHours(0, 0, 0, 0); dayN = Math.max(1, Math.round((d1 - d0) / 864e5)); }
       // v1.2.1 PLAIN_STATS: "8 in 10 months" for "the middle 80%", "a typical month" for "the median month".
       // PART_MONTH_QUIET: the range alone; this cycle stays a dot on the bar, its figure is in the profit card.
       var ps = flag('plain-stats'), quiet = flag('part-month-quiet');
@@ -1052,7 +1056,7 @@
     if (mk.vix && mk.vix.last != null) rows.push(['Volatility', 'India VIX <b>' + mk.vix.last.toFixed(1) + '</b> — higher than ' + mk.vix.pctile_1y + '% of the past year’s readings.']);
     if (mk.flows && !WEATHER_LITE) {
       var f = mk.flows;
-      rows.push(['Flows', 'Over the last ' + f.days + ' sessions FIIs sold on <b>' + f.fii_sell_days + '</b> (net ' + crore(f.fii_net_cr) + ') and DIIs bought on <b>' + f.dii_buy_days + '</b> (net ' + crore(f.dii_net_cr) + ').']);
+      rows.push(['Flows', 'Over the last ' + f.days + ' sessions on record, FIIs sold on <b>' + f.fii_sell_days + '</b> (net ' + crore(f.fii_net_cr) + ') and DIIs bought on <b>' + f.dii_buy_days + '</b> (net ' + crore(f.dii_net_cr) + ').']);
     }
     if (mk.size && mk.size.cyc != null) {
       var sc = mk.indices.smallcap250, lg = n50;
@@ -1389,7 +1393,7 @@
     }
     if (!n || !n.title || !n.body) { hide('mi-note'); return; }
     var paras = String(n.body).split(/\n\s*\n/).map(function (p) { return '<p class="mi-p">' + esc(p.trim()).replace(/\n/g, '<br>') + '</p>'; }).join('');
-    var when = n.published_at ? dlong(new Date(n.published_at)) : '';
+    var when = n.published_at ? dlong(ist(new Date(n.published_at))) : '';
     show(el, '<div class="mi-head"><h2>A note from the analyst</h2><span class="mi-sub">' + esc(when) + (n.cycle ? ' · ' + esc(n.cycle) : '') + '</span></div>' +
       '<h3>' + esc(n.title) + '</h3>' + paras +
       (n.author ? '<p class="mi-sign">— ' + esc(n.author) + '</p>' : '') +
@@ -1401,10 +1405,10 @@
     var el = card('mi-review', 'insight');
     before(el, D.getElementById('mi-narr') || D.getElementById('profit-card'));
     if (SINCE_START || s.demo || !s.key || s.key === 'ma' || !hist || !hist.cycles) { hide('mi-review'); return; }
-    var sub = s.sub || {}, now = Date.now();
-    var exp = sub.expires_at ? new Date(sub.expires_at) : null, start = sub.subscribed_at ? new Date(sub.subscribed_at) : null;
+    var sub = s.sub || {}, now = ist().getTime();
+    var exp = sub.expires_at ? ist(new Date(sub.expires_at)) : null, start = sub.subscribed_at ? ist(new Date(sub.subscribed_at)) : null;
     if (!exp || isNaN(exp.getTime()) || !start || isNaN(start.getTime())) { hide('mi-review'); return; }
-    var daysLeft = Math.ceil((exp.getTime() - now) / 864e5);
+    var daysLeft = daysTo(ist(), exp);
     var monthsIn = (now - start.getTime()) / (30.44 * 864e5);
     var anniv = [3, 6, 12].some(function (m) { return monthsIn >= m && monthsIn < m + 0.2; });
     if (!(daysLeft <= 14 && daysLeft >= 0) && !anniv) { hide('mi-review'); return; }

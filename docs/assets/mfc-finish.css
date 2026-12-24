@@ -3635,3 +3635,29 @@ a[href^="tel:"]{ white-space:nowrap; }   /* v1.3.9: at 360 and 375px the phone n
   html .mcal-grid{ min-width:0; border-spacing:2px; }
   html .mcal-grid .mcal-c{ padding-left:1px; padding-right:1px; }
 }
+
+/* v1.4.1: WHAT FADES IN IS ON PAPER TOO. Sections wait at opacity 0 until a script shows them as the reader scrolls. Printed or saved
+   as a PDF before that, /learn/ had two blank sheets of five; with scripts switched off or blocked, /learn/, /strategies.html and the
+   calculators were empty below the menu. The comparison bars of the strategy pages and the small lines in the Strategies card wait for
+   the same scroll. `html` and !important, because this file is linked before each page's own <style>. */
+@media print{
+  html :is(.fade-up, .fade-seq > *, .reveal, [data-mfrv], .mf179-val, .mf179-dot){
+    opacity:1 !important; transform:none !important; transition:none !important; animation:none !important; }
+  html .mf179-fill{ transform:none !important; animation:none !important; }
+  html .mf179-line{ stroke-dashoffset:0 !important; animation:none !important; }
+  /* the phone's button bar of the Strategies and strategy pages was printed at the foot of every sheet, over a line of text */
+  html .mobile-cta-bar{ display:none !important; }
+  /* a gradient ring cut out with a mask covers its whole card in Apple's PDF viewer */
+  html :is(.strat-card, .hv-card, .ph-kpi-card)::before, html .strat-card.featured::after{ display:none !important; }
+  /* and a soft shadow becomes a solid block of its colour (Preview, Files, Mail) */
+  html :is(*, #_#_), html :is(*, #_#_)::before, html :is(*, #_#_)::after{ box-shadow:none !important; text-shadow:none !important; }   /* the unused #_#_ outranks the pages' own !important shadows */
+  /* a chart stays with its title, a card in one piece, a heading with what follows it */
+  html :is(figure, .bt-chart-full, .chart-card, .stat-card, .pillar, .strat-card, .hv-card, #hvf){ break-inside:avoid; }
+  html :is(h1, h2, h3, h4, .section-label){ break-after:avoid; }
+  /* a table's heading is repeated on the next sheet, but without anything positioned: "a year, ___ and our fee (___)" */
+  html button.gl{ position:static !important; }
+  html button.gl::after{ content:none !important; }
+}
+@media (scripting:none){
+  html :is(.fade-up, .fade-seq > *, .reveal){ opacity:1 !important; transform:none !important; }
+}

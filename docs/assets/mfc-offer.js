@@ -40,28 +40,58 @@
     try {
       var D = document, W = window, M = {}; try { M = JSON.parse(lget("mfc_member_v1") || "{}") || {}; } catch (e) {}
       var MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-      var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], now = new Date();
-      var nx = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      // v1.4.1: India's calendar, on any device
+      var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], ist = new Date(Date.now() + 330 * 60000);
+      var now = new Date(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()), nx = new Date(now.getFullYear(), now.getMonth() + 1, 1), nx2 = new Date(now.getFullYear(), now.getMonth() + 2, 1);
       function fmt(d) { return DAYS[d.getDay()] + " " + d.getDate() + " " + MON[d.getMonth()].slice(0, 3); }
       function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-      var thisMon = MON[now.getMonth()], nextMon = MON[nx.getMonth()], done = M.d === thisMon, early = now.getDate() <= 7;
-      var exp = M.x ? new Date(M.x) : null, endsSoon = Number(M.m) === 1 && exp && exp - now < 7 * 864e5 && exp > now;
-      var inDays = Math.max(1, Math.round((nx - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5));
-      // 1 · the strip
-      var bar = D.getElementById("mfc-offer-bar"), dismissed = false;
-      try { dismissed = sessionStorage.getItem("mfc-offer-dismissed") === "1"; } catch (e) {}
-      if (bar && !dismissed) {
-        var txt = early && !done ? "<strong>" + thisMon + "’s list is out</strong>"
-          : endsSoon ? "<strong>" + nextMon + "’s list comes out " + fmt(nx) + "</strong>"
-          : "<strong>Your next list: " + fmt(nx) + "</strong><span class=\"mfc-offer-sub\"> · <a href=\"/account/#calendar\" style=\"color:inherit\">Add to calendar</a></span>";
-        var cta = early && !done ? ["/dashboard.html", "Open it →"] : endsSoon ? ["/account/#plan", "Book it →"] : ["/dashboard.html", "Open my dashboard →"];
-        var inner = bar.querySelector(".mfc-offer-inner");
-        if (inner) {
+      var thisMon = MON[now.getMonth()], nextMon = MON[nx.getMonth()], early = now.getDate() <= 7, late = now.getDate() >= 25;
+      // what the dashboard last said was placed; a month's name alone would come back a year later
+      var fresh = M.t && Date.now() - Date.parse(M.t) < 62 * 864e5, did = fresh ? M.d : "", shown = fresh ? M.l : "", one = Number(M.m) === 1;
+      var exp = M.x ? new Date(M.x) : null, ended = !!exp && exp <= new Date(), endsSoon = one && exp && !ended && exp - Date.now() < 7 * 864e5;
+      var inDays = Math.max(1, Math.round((nx - now) / 864e5));
+      /* 1 · the strip, and on the homepage the welcome line (S2).
+         v1.4.1: only list-news.json, written with each publish, knows whether a month's list is out. On the 1st it can be some
+         hours late, and it can be up from about the 25th; the calendar alone said "January’s list is out" beside a dashboard
+         that was still waiting for it. `news` is the newest month out ("2027-01"), or "" when it isn't known: then the
+         calendar decides, as before. A one-month plan has the list it bought, so a new one is booked, not waiting. */
+      function draw(news) {
+        function ym(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
+        // the month whose list has just come out: the file says so, or this member's own dashboard has shown it
+        var up = early && (!news || news >= ym(now) || shown === thisMon) ? thisMon : late && (news >= ym(nx) || shown === nextMon) ? nextMon : "";
+        var wait = early && !up && did !== thisMon, done = !!did && did === (up || thisMon), then = up === nextMon ? nx2 : nx, mine = !one || !shown || shown === up;
+        var dash = ["/dashboard.html", "Open my dashboard →"], book = ["/account/#plan", "Book it →"], txt, cta = dash;
+        if (up && !done) { txt = "<strong>" + up + "’s list is out</strong>"; cta = mine || ended ? ["/dashboard.html", "Open it →"] : book; }
+        else if (wait) { txt = "<strong>" + thisMon + "’s list is on its way</strong>"; if (one && !ended) cta = book; }
+        else if (endsSoon && !up) { txt = "<strong>" + nextMon + "’s list comes out " + fmt(nx) + "</strong>"; cta = book; }
+        else txt = "<strong>" + (ended ? "The" : "Your") + " next list: " + fmt(then) + "</strong><span class=\"mfc-offer-sub\"> · <a href=\"/account/#calendar\" style=\"color:inherit\">Add to calendar</a></span>";
+        var bar = D.getElementById("mfc-offer-bar"), inner = bar && bar.querySelector(".mfc-offer-inner"), dismissed = false;
+        try { dismissed = sessionStorage.getItem("mfc-offer-dismissed") === "1"; } catch (e) {}
+        if (inner && !dismissed) {
           var g = inner.querySelector(".mfc-offer-gift"); if (g) g.textContent = "📅";
-          var tx = inner.querySelector(".mfc-offer-text"); if (tx) tx.innerHTML = txt;
+          var tx = inner.querySelector(".mfc-offer-text"); if (tx && tx.innerHTML !== txt) tx.innerHTML = txt;
           var a = inner.querySelector(".mfc-offer-cta"); if (a) { a.setAttribute("href", cta[0]); a.textContent = cta[1]; }
           bar.setAttribute("aria-label", "Your next list");
         }
+        var back = D.getElementById("cv-back");
+        if (!back) return;
+        var hi = M.n ? "Welcome back, " + esc(M.n) + ". " : "Welcome back. ", bk = M.b ? esc(M.b) + " " : "", open = " <a href=\"/dashboard.html\">Open my dashboard&nbsp;&rarr;</a>";
+        back.setAttribute("data-member", "1");
+        back.innerHTML = done ? "Done for " + did + ". Nothing to do until <b>" + fmt(then) + "</b>." + open
+          : up ? hi + up + "’s list is out." + (mine && !ended ? " It’s waiting on your dashboard: about 10 minutes. <a href=\"/dashboard.html\">Open it&nbsp;&rarr;</a>" : ended ? open : " <a href=\"/account/#plan\">Book it&nbsp;&rarr;</a>")
+          : wait ? hi + thisMon + "’s list is on its way. Nothing to do until it’s out." + open
+          : hi + nextMon + "’s " + bk + "list: <b>" + fmt(nx) + "</b>, in " + inDays + " day" + (inDays === 1 ? "" : "s") + "." + open;
+        back.hidden = false;
+      }
+      draw("");
+      if ((early || late) && W.fetch) {      // the only days it matters: the strip and the line keep their place, unread, until the answer (or 1.5 s)
+        var hold = D.createElement("style"); hold.textContent = "#mfc-offer-bar .mfc-offer-inner,#cv-back{visibility:hidden}"; D.head.appendChild(hold);
+        var show = function () { if (hold.parentNode) hold.parentNode.removeChild(hold); };
+        setTimeout(show, 1500);
+        fetch("/assets/list-news.json", { cache: "no-cache" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && /^\d{4}-\d\d$/.test(j.month)) draw(j.month);
+          show();
+        }).catch(show);
       }
       // 2 · the nav
       Array.prototype.forEach.call(D.querySelectorAll("nav a, .footer-links a"), function (a) {
@@ -110,16 +140,8 @@
       });
       var go = D.getElementById("mctaGo"); if (go && own) go.textContent = "Open my dashboard →";
       W.addEventListener("load", function () { setTimeout(buttons, 600); setTimeout(buttons, 2500); });
-      // 4 · the homepage: the welcome line and the closing section (S2)
-      var back = D.getElementById("cv-back");
-      if (back) {
-        var hi = M.n ? "Welcome back, " + esc(M.n) + ". " : "Welcome back. ", bk = M.b ? esc(M.b) + " " : "";
-        back.setAttribute("data-member", "1");
-        back.innerHTML = done ? "Done for " + thisMon + ". Nothing to do until <b>" + fmt(nx) + "</b>. <a href=\"/dashboard.html\">Open my dashboard&nbsp;&rarr;</a>"
-          : early ? hi + thisMon + "’s list is out. It’s waiting on your dashboard: about 10 minutes. <a href=\"/dashboard.html\">Open it&nbsp;&rarr;</a>"
-          : hi + nextMon + "’s " + bk + "list: <b>" + fmt(nx) + "</b>, in " + inDays + " day" + (inDays === 1 ? "" : "s") + ". <a href=\"/dashboard.html\">Open my dashboard&nbsp;&rarr;</a>";
-        back.hidden = false;
-      }
+      W.addEventListener("mfc-cv-change", function () { setTimeout(buttons, 0); });   // v1.4.1: the homepage's plan card is drawn again with each change
+      // 4 · the homepage: the closing section (S2)
       var end = D.querySelector(".hm2-end");
       if (end) {
         var h2 = end.querySelector("h2"), lead = end.querySelector(".hm2-lead"), lab = end.querySelector(".section-label");
@@ -127,7 +149,7 @@
         if (h2) h2.textContent = "Your month, on one page.";
         if (lead) lead.textContent = "Your list, what you hold and your next 1st are on your dashboard. Your plan and receipts are on your account page.";
         Array.prototype.forEach.call(end.querySelectorAll(".cv2-nextw, .cv-free-link, .cv-nocard, .cv-next-line, .cv-net, noscript, [data-cv2-sample], .cv2-cal"), function (x) { x.hidden = true; x.style.display = "none"; });
-        var m = end.querySelector("[data-cv-main]"); if (m) { m.setAttribute("href", "/dashboard.html"); m.textContent = "Open my dashboard →"; }
+        var m = end.querySelector("[data-cv-main]"); if (m) { m.setAttribute("href", "/dashboard.html"); m.textContent = "Open my dashboard →"; m.setAttribute("data-member-cta", "1"); }
       }
       document.documentElement.setAttribute("data-member", "on");
     } catch (e) {}

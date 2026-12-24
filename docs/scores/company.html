@@ -61,7 +61,11 @@
 var MFC_OG     = "https://mindforgecapital.com/assets/og-card.png";
 var MFC_OG_ALT = "MindForge Capital — systematic, factor-based investing for India";
 (function(){try{
-  var raw = new URLSearchParams(location.search).get("symbol") || "RELIANCE";
+  /* v1.4.1: opened with no ?symbol=, this page shows one company as an example. The address now says which, so every script
+     here reads the same one (the data loader found none, and the page said it couldn't find RELIANCE). */
+  var q = new URLSearchParams(location.search);
+  if (!q.get("symbol")) { q.set("symbol", "RELIANCE"); history.replaceState(null, "", location.pathname + "?" + q.toString() + location.hash); }
+  var raw = q.get("symbol");
   var sym = raw.toUpperCase().replace(/[^A-Z0-9&.\-]/g, "").slice(0, 24);
   if (!sym) return;
   var canon = "https://mindforgecapital.com/scores/company.html?symbol=" + encodeURIComponent(sym);
@@ -123,7 +127,7 @@ var MFC_OG_ALT = "MindForge Capital — systematic, factor-based investing for I
      export_static.py so the page stops needing the universe at all. -->
 <script>window.MFC_USE_FULL=1;/* V44.3: this flag means "detail page": scores-engine loads screener/co/<SYM>.json, one stock with its scores worked out by the export (about 1.4 KB). What follows is the V36.6 note. V36.6: this flag now means "detail page" — scores-engine loads screener/stocks-universe.json (80 of 100 fields, 0.75 MB gzipped vs 1.64 MB for stocks.json) plus screener/prose/<SYM>.json for the business description. Same rendered output; 54% less over the wire. V37.8 widened the field list from 39 -> 80 (see export_static.py's _COMPANY_FIELDS): the original 39 covered only assets/mfc-company.js's seven renderers and left ten of company.html's OWN renderers reading fields the bundle never carried — day_change, most of Financials/Ratios/Shareholding, the SMA-crossover flags and the 52-week range all showed "—" in production until this widening. */</script>
 <script src="scores-engine.js?v=4430"></script>
-<script src="../assets/mfc-company.js?v=4461"></script>
+<script src="../assets/mfc-company.js?v=4462"></script>
 <style>
 :root{
   --ink:#f0f5ff;--ink2:#ffffff;--ink3:#e4eeff;
@@ -212,7 +216,7 @@ nav{position:sticky;top:0;z-index:200;background:rgba(240,245,255,0.96);backdrop
 .price-block{text-align:right;flex-shrink:0}
 .current-price{font-size:34px;font-weight:800;color:var(--white);letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1}
 .price-change{font-size:13px;font-weight:600;margin-top:4px}
-.chg-pos{color:var(--data-strong)}.chg-neg{color:var(--red)}
+.chg-pos{color:var(--data-strong)}.chg-neg{color:var(--ink-neg,var(--red))}.chg-flat{color:var(--text3)}
 .price-note{font-size:11px;color:var(--text3);margin-top:4px}
 
 /* ── SCORECARD ── */
@@ -568,7 +572,7 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="../assets/mfc-finish.css?v=4432">
+<link rel="stylesheet" href="../assets/mfc-finish.css?v=4433">
 <script>getComputedStyle(document.documentElement).opacity</script>
 <style id="mf-v317-skip">
 /* V31.7 — WCAG 2.4.1 (Bypass Blocks). Thirteen pages on this site have shipped a
@@ -1061,6 +1065,7 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
 .sc-chg .sc-chip{padding:3px 9px;border-radius:7px;font-variant-numeric:tabular-nums;}
 .sc-chg.up{color:var(--data-strong);} .sc-chg.up .sc-chip{background:rgba(5,150,105,.12);}
 .sc-chg.down{color:var(--data-bad);} .sc-chg.down .sc-chip{background:rgba(220,38,38,.10);}
+.sc-chg.flat{color:var(--text3);} .sc-chg.flat .sc-chip{background:rgb(100 116 139 / .10);color:inherit;}
 .sc-chg .sc-period{color:var(--text3);font-weight:600;}
 .sc-rangebadge{font-size:11px;color:var(--text3);text-align:right;line-height:1.6;}
 .sc-tabs{display:flex;gap:2px;padding:14px 14px 0;flex-wrap:wrap;}
@@ -1115,6 +1120,7 @@ html[data-theme="dark"] .pe-line{stroke:var(--accent3);}
     else if(range==="1mo"||range==="6mo"||range==="ytd") o={day:"numeric",month:"short"};
     else if(range==="1y") o={day:"numeric",month:"short",year:"2-digit"};
     else o={month:"short",year:"numeric"};
+    o.timeZone="Asia/Kolkata";   // v1.4.1: NSE's own hours and days, wherever this is read
     return d.toLocaleString("en-IN",o).replace(",","").replace(/\bSept\b/,"Sep");
   }
 
@@ -1155,9 +1161,9 @@ html[data-theme="dark"] .pe-line{stroke:var(--accent3);}
     if(!pr) return;
     if(!stats){ cg.className="sc-chg"; cg.innerHTML=""; return; }
     pr.textContent=rupee(stats.price);
-    var diff=stats.price-stats.base, pct=stats.base?diff/stats.base*100:0, up=diff>=0;
-    cg.className="sc-chg "+(up?"up":"down");
-    cg.innerHTML='<span class="sc-chip">'+(up?"▲":"▼")+" "+rupee(Math.abs(diff))+" ("+Math.abs(pct).toFixed(2)+"%)</span>"
+    var diff=stats.price-stats.base, pct=stats.base?diff/stats.base*100:0, up=diff>0, flat=Math.abs(pct)<=0.049;   // v1.4.1: flat, as in the header above
+    cg.className="sc-chg "+(flat?"flat":up?"up":"down");
+    cg.innerHTML='<span class="sc-chip">'+(flat?"→":up?"▲":"▼")+" "+rupee(Math.abs(diff))+" ("+Math.abs(pct).toFixed(2)+"%)</span>"
       +'<span class="sc-period">'+stats.label+(stats.when?(" · "+stats.when):"")+"</span>";
     if(rb&&series&&series.points&&series.points.length){
       var cs=series.points.map(function(p){return p[1];});
@@ -1248,7 +1254,7 @@ html[data-theme="dark"] .pe-line{stroke:var(--accent3);}
     }).catch(function(e){
       if(S.range!==range) return;
       S.series=null;
-      if(plot) plot.innerHTML='<div class="sc-err"><strong>Chart unavailable</strong><small>'+(IS_DEV?"":"Live charts need the chart endpoint deployed. ")+"Couldn’t load price history right now.</small></div>";
+      if(plot) plot.innerHTML='<div class="sc-err"><strong>Chart unavailable</strong><small>The price history didn’t load. Please try again in a minute.</small></div>';
       setHeader(null,null);
     });
   }
@@ -1455,13 +1461,15 @@ MFCScores.load().then(()=>{
   toast(`Error: ${e.message}`,"error",8000);
 });
 
+// v1.4.1: a flat day is not an up day. The ±0.049 band and the "→" are the Scanner's (fmtChange); this page drew 0.00% as a green ▲.
+const chgFlat=v=>Math.abs(v)<=0.049,chgCls=v=>chgFlat(v)?"chg-flat":v>0?"chg-pos":"chg-neg",chgArw=v=>chgFlat(v)?"→":v>0?"▲":"▼";
 function renderHero(){
   document.getElementById("companyName").textContent=D.name||SYMBOL;
   document.getElementById("companySymbol").textContent=SYMBOL;
   const p=D.current_price;
   document.getElementById("currentPrice").textContent=p?fmtI(p,"₹"):"₹—";
   const ch=D.day_change;
-  if(ch!=null){const cls=ch>=0?"chg-pos":"chg-neg";document.getElementById("priceChange").innerHTML=`<span class="${cls}">${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(2)}% today</span>`;}
+  if(ch!=null)document.getElementById("priceChange").innerHTML=`<span class="${chgCls(ch)}">${chgArw(ch)} ${Math.abs(ch).toFixed(2)}% today</span>`;
   // V40.2 — the averages read in the same line as the price, so they take the
   // price's own en-IN grouping ("₹1,281.86", not "₹1281.86")
   const px2=v=>fmtI(v,"₹");
@@ -1897,8 +1905,8 @@ function renderKPIs(){
 function renderPriceTrend(){
   const el=document.getElementById("priceTrend");
   const cur=D.current_price,ch=D.day_change;
-  const chCls=ch==null?"":(ch>=0?"chg-pos":"chg-neg");
-  const chTxt=ch==null?"":`${ch>=0?"▲":"▼"} ${Math.abs(ch).toFixed(2)}% today`;
+  const chCls=ch==null?"":chgCls(ch);
+  const chTxt=ch==null?"":`${chgArw(ch)} ${Math.abs(ch).toFixed(2)}% today`;
   function bar(label,sma){
     if(!cur||!sma)return`<div class="trend-line"><div class="tl-label">${label}</div><div class="trend-track"><div class="trend-mid"></div></div><div class="trend-val">—</div></div>`;
     const pct=(cur/sma-1)*100,clamped=Math.max(-25,Math.min(25,pct)),up=pct>=0,halfPct=Math.abs(clamped)/25*50;
@@ -2150,7 +2158,7 @@ document.getElementById("openScreener").addEventListener("click",(e)=>{e.prevent
   if(msg)msg.addEventListener('click',function(){try{sessionStorage.setItem(DISMISS_KEY,'1');}catch(_){}});
 })();
 </script>
-<script src="../assets/mfc-offer.js?v=4435" defer></script>
+<script src="../assets/mfc-offer.js?v=4436" defer></script>
 <style id="mf-navfix-sis">
 /* V10.x — longer nav labels (Scanner / Integrity Score) collapse to
    the hamburger menu earlier (<=1024px) so they never wrap or cramp on tablets.
@@ -2168,6 +2176,6 @@ document.getElementById("openScreener").addEventListener("click",(e)=>{e.prevent
 /* V43.7 — a type floor on phones: these labels were 10-10.5px. */
 @media (max-width:600px){ html .kpi-card .kpi-label, html .kpi-card .kpi-sub, html .ratio-item .ri-label, html .fb-hint, html .range-labels span, html #scRank .sc-rank-top{ font-size:11px; } }
 </style>
-<script defer src="../assets/mfc-chrome.js?v=4497"></script>
+<script defer src="../assets/mfc-chrome.js?v=4498"></script>
 </body>
 </html>

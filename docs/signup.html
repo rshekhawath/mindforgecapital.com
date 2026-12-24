@@ -351,7 +351,7 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="assets/mfc-finish.css?v=4432">
+<link rel="stylesheet" href="assets/mfc-finish.css?v=4433">
 <script>getComputedStyle(document.documentElement).opacity</script>
 <link rel="stylesheet" href="assets/mfc-ambient.css?v=143">
 <!-- V25.7: this page had no structured data at all, so Google had
@@ -605,6 +605,7 @@ html[data-theme="dark"] .su-tick a{ color:#9dbcff; }
 .su-face b{ display:block; font-size:14.5px; line-height:1.4; color:var(--text); }
 .su-face b a{ color:var(--ink-link,#0951c6); text-decoration:underline; text-underline-offset:2px; }
 html[data-theme="dark"] .su-face b a{ color:#9dbcff; }
+.su-face b a{ display:inline-block; padding:12px 0; margin:-12px 0; }   /* v1.4.1: a finger's height, with nothing moved */
 .su-face small{ display:block; font-size:12.5px; line-height:1.5; color:var(--text3); }
 .su-gap{ animation:su-gap .5s ease 2; border-color:var(--data-bad,#c92020) !important; }
 @keyframes su-gap{ 50%{ box-shadow:0 0 0 5px rgba(220,38,38,.18); } }
@@ -747,7 +748,7 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
           <path class="si-check" fill="none" stroke="#059669" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M15 27.5l7.5 7.5L37.5 19" pathLength="1"/>
         </svg>
       </div>
-      <h2 id="ok-h" tabindex="-1">One moment.</h2>
+      <h2 id="ok-h" tabindex="-1" aria-level="1">One moment.</h2>
       <p class="desc" id="ok-p" role="status"></p>
 
       <form id="ok-code" novalidate hidden>
@@ -788,7 +789,7 @@ html[data-theme="dark"] .su-fine a{ color:#9dbcff; }
   <p><span class="sebi-line">SEBI-Registered Research&nbsp;Analyst&nbsp;· <span style="white-space:nowrap">Reg.&nbsp;No.&nbsp;INH000032179</span>&nbsp;· <span style="white-space:nowrap">BSE&nbsp;Enlistment&nbsp;No.&nbsp;7719</span>&nbsp;· Sagar&nbsp;Shekhawath&nbsp;· <a href="/disclosures.html" style="color:inherit;text-decoration:underline;">Disclosures &amp; Investor&nbsp;Charter</a></span><br><span class="mfc-ra-addr" style="display:inline-block;margin-top:6px;">Address: IIIrd Floor, Shri Building, Sairam Nagar Colony, Karmanghat, Hyderabad-500079&nbsp;· Phone:&nbsp;<a href="tel:+917601032082" style="color:inherit;">+91-7601032082</a></span><br><span class="mfc-mr-warn" style="display:inline-block;margin-top:6px;opacity:.9;max-width:32em;">Investment in securities market are subject to market risks. Read all the related documents carefully before investing. Registration granted by SEBI, enlistment with BSE and certification from NISM in no way guarantee performance of the intermediary or provide any assurance of returns to investors.</span><br>© 2026 MindForge Capital · <a href="privacy.html" style="color:var(--ink-link);">Privacy</a> · <a href="terms.html" style="color:var(--ink-link);">Terms</a></p>
 </footer>
 
-<script src="assets/mfc-plan.js?v=5"></script>
+<script src="assets/mfc-plan.js?v=6"></script>
 <script>
 var WHATSAPP_NUMBER = '917601032082';
 var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxOAkgF6naSDlx8q4mt1n3vJvd1gywpYT_iiYvt94ddYeqaniNI4ggM7idJTJHhA6RH8w/exec';
@@ -876,6 +877,7 @@ function mfcValidMobile(d){
       $('su-line').innerHTML = S.months !== '1' ? 'The current list as soon as it’s paid, then a new one on the 1st of every month.'
         : nextOne() ? 'One list: <b>' + NX.month + '’s</b>, out on ' + nb(NX.long) + '. The one after it is yours only if you renew.'
         : S.out ? 'One list: <b>' + NX.month + '’s</b>, just out. The next one is yours only if you renew.'
+        : S.due ? 'One list: the newest one on the day yours opens. The one after it is yours only if you renew.'
         : 'One list: the current one. The next comes out on ' + nb(NX.text) + ', and it’s yours only if you renew.';
       $('su-total-l').textContent = nb(name(k)) + ', ' + nb(d.label);
       $('su-total-v').textContent = inr(total(k, S.months));
@@ -900,7 +902,7 @@ function mfcValidMobile(d){
   function check() {
     if (!S.k) { gap($('su-pick'), 'Please choose a portfolio first.'); return false; }
     if (F.n.value.trim().length < 2) { gap(F.n, 'Please type your name.'); return false; }
-    if (!mfcValidEmail(F.e.value)) { gap(F.e, F.e.value.trim() ? 'That e-mail doesn’t look right. It should read like name@example.com.' : 'Please type your e-mail. Your dashboard link goes there.'); return false; }
+    if (!mfcValidEmail(F.e.value)) { gap(F.e, F.e.value.trim() ? 'That e\u2011mail doesn’t look right. It should read like name@example.com.' : 'Please type your e\u2011mail. Your dashboard link goes there.'); return false; }
     if (!mfcValidMobile(F.p.value)) { gap(F.p, F.p.value.trim() ? 'That mobile number doesn’t look right. It’s 10 digits and starts with 6, 7, 8 or 9.' : 'Please type your 10-digit mobile number.'); return false; }
     if (!$('reg-tnc').checked) { gap($('reg-tnc'), 'One tick left: please read the line about risks and tick it.', $('su-tick')); return false; }
     err(''); return true;
@@ -963,15 +965,15 @@ function mfcValidMobile(d){
       acts += '<p class="su-fine">Nothing auto-debits. If it isn’t for you, tell us within 7 days of paying and your first month is refunded in full.</p>';
     }
     else if (kind === 'mail') { h = 'You’re in' + hi + '.'; p = 'Your dashboard link is on its way to ' + P.esc(o.email) + '. It takes a minute or two. If it isn’t there, look in your spam folder.'; }
-    else { h = 'Got it' + hi + '.'; p = 'Your dashboard link comes by e-mail within 24 hours, to ' + P.esc(o.email) + '. Nothing to pay.'; acts = '<a class="mp-btn" href="dashboard.html?demo=first">See a sample until then</a>'; }
+    else { h = 'Got it' + hi + '.'; p = 'Your dashboard link comes by e\u2011mail within 24 hours, to ' + P.esc(o.email) + '. Nothing to pay.'; acts = '<a class="mp-btn" href="dashboard.html?demo=first">See a sample until then</a>'; }
     $('ok-h').textContent = h; $('ok-p').innerHTML = (kind === 'wait' ? '<span class="spinner su-spin"></span>' : '') + p;
     var A = $('ok-acts'); A.innerHTML = acts; show(A, !!acts);
     var n = kind !== 'wait' && kind !== 'open'; show($('ok-next'), n);
     if (n) {
       P.set({ pick: k });
-      $('ok-next-k').innerHTML = free(k) ? '<b>' + nb(NX.text) + ':</b> your next list comes out' : S.out ? 'Keep it somewhere you’ll find it' : '<b>' + nb(NX.text) + ':</b> a new list comes out';
+      $('ok-next-k').innerHTML = free(k) ? '<b>' + (S.due ? 'Any time now' : nb(NX.text)) + ':</b> your next list comes out' : S.out ? 'Keep it somewhere you’ll find it' : '<b>' + (S.due ? 'Any time now' : nb(NX.text)) + ':</b> a new list comes out';
       var ib = $('ok-iab'); show(ib, !!P.inApp);
-      if (P.inApp) ib.innerHTML = 'You’re in ' + P.inApp + '’s browser, and it forgets. Later, open <b>mindforgecapital.com</b> in Chrome or Safari and sign in with the same e-mail.';
+      if (P.inApp) ib.innerHTML = 'You’re in ' + P.inApp + '’s browser, and it forgets. Later, open <b>mindforgecapital.com</b> in Chrome or Safari and sign in with the same e\u2011mail.';
     }
     try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
     if (kind !== 'wait') { try { (kind === 'code' ? $('code-in') : $('ok-h')).focus({ preventScroll: true }); } catch (e) {} }
@@ -982,7 +984,7 @@ function mfcValidMobile(d){
   function cerr(m) { var b = $('code-err'); b.textContent = m || ''; b.style.display = m ? 'block' : 'none'; }
   function verify() {
     var c = $('code-in').value.trim(), o = cur && cur.o; if (vb || !o) return;
-    if (c.length !== 6) { cerr('The code has 6 digits. It’s in the e-mail we just sent.'); $('code-in').focus(); return; }
+    if (c.length !== 6) { cerr('The code has 6 digits. It’s in the e\u2011mail we just sent.'); $('code-in').focus(); return; }
     vb = true; vsent = c; cerr(''); var b = $('code-btn'), was = b.innerHTML; b.innerHTML = '<span class="spinner"></span>Opening…';
     fetch(APPS_SCRIPT_URL + '?action=verify_otp&email=' + encodeURIComponent(o.email) + '&otp=' + encodeURIComponent(c)).then(function (r) { return r.json(); }).then(function (d) {
       vb = false; b.innerHTML = was;
@@ -1038,6 +1040,8 @@ function mfcValidMobile(d){
 
   /* in a month's last days the new list may already be out: then that is the current one */
   if (NX.late) P.news().then(function (n) { var d = NX.date, ym = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); if (n && n.month === ym) { S.out = true; paint(); } }).catch(function () {});
+  // v1.4.1: in a month's first week, before its list is out, "the next" is this month's, not the 1st of the month after
+  else if (NX.dom <= 7) P.news().then(function (n) { if (P.month(n) && !P.after(n)) { S.due = true; paint(); } }).catch(function () {});
 
   paint();
   if (S.k && P.ls('mfc_cv_pick') !== 'both') P.set({ pick: S.k });
@@ -1082,8 +1086,8 @@ function mfcValidMobile(d){
 
 
 <script>document.documentElement.classList.add('mfc-offer-off')</script>
-<script src="assets/mfc-offer.js?v=4435" defer></script>
-<script defer src="assets/mfc-chrome.js?v=4497"></script>
+<script src="assets/mfc-offer.js?v=4436" defer></script>
+<script defer src="assets/mfc-chrome.js?v=4498"></script>
 
 
 </body>

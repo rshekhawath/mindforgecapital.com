@@ -25,7 +25,7 @@
       .then(function (a) { data = { xe: a[0], ev: a[1], rm: a[2], mac: a[3] }; return data; });
     return loading;
   }
-  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function today() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }      // India's day (v1.4.1), as in mfc-quant.js
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'], WDS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
   function daysTo(iso) { return Math.round((new Date(iso + 'T12:00:00Z') - new Date(today() + 'T12:00:00Z')) / 864e5); }
@@ -133,7 +133,7 @@
   var CAL_F = [['all', 'All'], ['stk', 'Your stocks'], ['in', 'India'], ['gl', 'Global']];
   function isoL(d) { return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function listEnd() {                         // the day the next list is out: this rebalance runs until then
-    var s = H().S(), f = null, now = new Date(); try { f = s && s.listFirst ? s.listFirst() : null; } catch (e) {}
+    var s = H().S(), f = null, T = today().split('-'), now = new Date(+T[0], T[1] - 1, +T[2]); try { f = s && s.listFirst ? s.listFirst() : null; } catch (e) {}
     var d = f ? new Date(f.getFullYear(), f.getMonth() + 1, 1) : null;
     if (!d || d <= now) d = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     return isoL(d);

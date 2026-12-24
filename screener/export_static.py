@@ -356,7 +356,7 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
     <button class="nav-hamburger" aria-label="Open menu" aria-expanded="false" aria-controls="primary-nav"><span></span><span></span><span></span></button>
   </div>
 </nav>
-<p id="mf-ribbon" class="mf-ribbon"><span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span><a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e-mail</a></p>
+<p id="mf-ribbon" class="mf-ribbon"><span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span><a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e&#8209;mail</a></p>
 
 <!-- V32.0: these 28 pages carried a skip link to #main-content and no <main>
      landmark, so the keyboard bypass worked and the screen-reader one did not.

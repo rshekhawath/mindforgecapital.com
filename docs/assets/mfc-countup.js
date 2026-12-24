@@ -130,5 +130,9 @@
         t.node.nodeValue = t.orig;
       });
     }, 7000);
+    // v1.4.1: a page printed before a tile was scrolled to showed "0.0%" in it
+    window.addEventListener("beforeprint", function () {
+      targets.forEach(function (t) { t.el.dataset.mfcCounted = "1"; io.unobserve(t.el); t.node.nodeValue = t.orig; });
+    });
   });
 })();

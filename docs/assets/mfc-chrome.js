@@ -77,7 +77,7 @@
       r.id = 'mf-ribbon';
       r.className = 'mf-ribbon';
       r.innerHTML = '<span>MindForge publishes a researched stock portfolio every month: about ten minutes on the 1st, in your own broker.</span>' +
-        '<a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e-mail</a>';
+        '<a href="/how-it-works/">How it works</a><a href="/learn/#fr-h-learn">The Factor Report by e\u2011mail</a>';
       nav.parentNode.insertBefore(r, nav.nextSibling);
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
@@ -814,4 +814,22 @@
     }
   }
   if (D.readyState === 'complete') run(); else W.addEventListener('load', run);
+})();
+
+/* ── THE YEAR IN THE FOOTER (v1.4.1) ───────────────────────────────────────────────────────────────────────
+   Every footer has its year typed, so on 1 January they would all have been a year behind. A later year, India's,
+   takes its place; the typed one stays for a browser without scripts. */
+(function () {
+  "use strict";
+  function run() {
+    var y = new Date(Date.now() + 330 * 60000).getUTCFullYear();
+    [].forEach.call(document.querySelectorAll("footer"), function (f) {
+      var w = document.createTreeWalker(f, NodeFilter.SHOW_TEXT, null), n;
+      while ((n = w.nextNode())) {
+        var m = /©\s*(20\d\d)/.exec(n.data);
+        if (m && +m[1] < y) n.data = n.data.replace(m[0], m[0].replace(m[1], y));
+      }
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
 })();

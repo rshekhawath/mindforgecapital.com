@@ -111,7 +111,7 @@
       if (n.vs200 != null) rows.push(['Trend', 'The Nifty 50 is <b>' + Math.abs(n.vs200).toFixed(1) + '% ' + (n.vs200 >= 0 ? 'above' : 'below') + '</b> its 200\u2011day average.']);
       if (mk.breadth) rows.push(['Breadth', '<b>' + Math.round(mk.breadth.above200) + '%</b> of ' + Number(mk.breadth.n).toLocaleString('en-IN') + ' NSE stocks are above their 200\u2011day average, and ' + Math.round(mk.breadth.above50) + '% above their 50\u2011day.']);
       if (mk.vix && mk.vix.last != null) rows.push(['Volatility', 'India VIX <b>' + mk.vix.last.toFixed(1) + '</b>, higher than ' + mk.vix.pctile_1y + '% of the past year’s readings.']);
-      if (mk.flows) rows.push(['Flows', 'Over the last ' + mk.flows.days + ' sessions FIIs sold on <b>' + mk.flows.fii_sell_days + '</b> (net ' + crore(mk.flows.fii_net_cr) + ') and DIIs bought on <b>' + mk.flows.dii_buy_days + '</b> (net ' + crore(mk.flows.dii_net_cr) + ').']);
+      if (mk.flows) rows.push(['Flows', 'Over the last ' + mk.flows.days + ' sessions on record, FIIs sold on <b>' + mk.flows.fii_sell_days + '</b> (net ' + crore(mk.flows.fii_net_cr) + ') and DIIs bought on <b>' + mk.flows.dii_buy_days + '</b> (net ' + crore(mk.flows.dii_net_cr) + ').']);
       var sc = mk.indices.smallcap250;
       if (sc && sc.m1 != null && n.m1 != null) rows.push(['Size', 'Over the last month the Nifty Smallcap 250 moved <span class="' + tone(sc.m1) + '">' + sgn(sc.m1, 1) + '</span> against <span class="' + tone(n.m1) + '">' + sgn(n.m1, 1) + '</span> for the Nifty 50.']);
       var ss = (mk.styles || []).filter(function (x) { return x.m1 != null; }).sort(function (a, b) { return b.m1 - a.m1; });

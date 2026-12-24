@@ -56,9 +56,10 @@
   };
   P.inr = function (x) { x = Math.round(x); var s = String(Math.abs(x)), l = s.slice(-3), r = s.slice(0, -3); return (x < 0 ? '−' : '') + '₹' + (r ? r.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + ',' + l : l); };
 
-  /* the next list: the 1st of next month, on this phone's calendar */
+  /* the next list: the 1st of next month, by India's calendar (v1.4.1: it was this phone's) */
+  function ist() { var t = new Date(Date.now() + 330 * 60000); return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate(), t.getUTCHours(), t.getUTCMinutes()); }
   P.next = (function () {
-    var n = new Date(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    var n = ist(), d = new Date(n.getFullYear(), n.getMonth() + 1, 1), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
     var MO = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     var DY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], SH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     var days = Math.round((d - t0) / 864e5);
@@ -92,18 +93,20 @@
       '&dates=' + ymd + 'T133000Z/' + ymd + 'T134500Z&details=' +
       encodeURIComponent('A new MindForge list comes out today. If your plan includes it, open your dashboard and place it. If not, today is the day to start or renew. ' + SITE + '/?p=' + P.code() + '&ref=cal');
   };
+  var TURN = '';                               // 'early' | 'late' | '': turn(), below
   P.sync = function () {
     $$('a[data-mp="wa-self"]').forEach(function (a) { a.href = P.waUrl('self'); });
     $$('a[data-mp="wa-friend"]').forEach(function (a) { a.href = P.waUrl('friend'); });
     $$('a[data-mp="gcal"]').forEach(function (a) { a.href = P.gcalUrl(); });
     /* from the 25th a 1-month paid plan starts with the next list (signup.html, nextOne()) */
-    $$('[data-mp-startline]').forEach(function (e) { e.textContent = P.next.late ? 'Start now and a paid plan begins with ' + P.next.month + '’s list, on ' + P.next.text + '.' : 'Start now and you get the current one too.'; });
+    $$('[data-mp-startline]').forEach(function (e) { e.textContent = TURN === 'early' ? 'Start now and you get ' + P.next.month + '’s list, just out.' : P.next.late ? 'Start now and a 1\u2011month plan begins with ' + P.next.month + '’s list, on ' + P.next.text + '.' : 'Start now and you get the current one too.'; });
     /* links that should carry the amount to the next page */
     var amt = P.amt(), A = amt || 1500000, k = P.pick(), kk = k === 'both' ? 'sm' : k;
     $$('[data-mp-amt]').forEach(function (e) { var b = e.closest && e.closest('[data-k]'); e.textContent = P.lakh(amtFor(b ? b.getAttribute('data-k') : 'sm')); });
     $$('[data-mp-amtset]').forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-mp-amtset') === A)); });
     $$('[data-mp-fall]').forEach(function (e) { var f = P.fig(e.getAttribute('data-mp-fall')); if (f.dd) e.textContent = P.inr(-A * f.dd / 100); });
     $$('a[data-mp-start]').forEach(function (a) {
+      if (a.getAttribute('data-member-cta')) return;      // v1.4.1: a member's "Open my dashboard" keeps leading there (mfc-offer.js)
       var w = a.getAttribute('data-mp-start') === 'watch', q = a.getAttribute('data-mp-k') || kk;
       a.href = '/signup.html?strategy=' + (w ? 'multiasset&watch=1' : P.SLUG[q || 'sm']);
     });
@@ -171,6 +174,14 @@
     return newsP;
   };
 
+  /* v1.4.1: the list after the one that is out ("Mon 1 Feb" once January's is up, even on 28 Dec). '' when this month's own list
+     has not come yet, so no page names a day it is not coming on. */
+  P.after = function (j) {
+    var m = /^(\d{4})-(\d\d)$/.exec((j && j.month) || ''); if (!m) return P.next.text;
+    var d = new Date(+m[1], +m[2], 1);
+    return d <= ist() ? '' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' 1 ' + MON[d.getMonth()].slice(0, 3);
+  };
+
   /* five real names from the list in force, and what became of last month's five. The names are in the page (MFTOP markers);
      the counts are in list-news.json, and a count that isn't known yet is left out, never guessed */
   var WORD = ['none', 'one', 'two', 'three', 'four', 'five'], MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -188,7 +199,8 @@
       if (box.getAttribute('data-k') !== k) return;
       var f = (j[k] && j[k].five) || {}, mo = P.month(j), line = $$('[data-mp-news]', box)[0];
       if (mo) $$('[data-mp-month]', box).forEach(function (e) { e.textContent = mo + '’s'; });
-      if (line && f.stayed != null && f.left != null) line.textContent = 'Last month’s five: ' + (f.left === 0 ? 'all five stayed' : f.stayed === 0 ? 'all five left' : WORD[f.stayed] + ' stayed, ' + WORD[f.left] + ' left') + '. The next list comes out on ' + P.next.text + '.';
+      if (line && f.stayed != null && f.left != null) line.textContent = 'Last month’s five: ' + (f.left === 0 ? 'all five stayed' : f.stayed === 0 ? 'all five left' : WORD[f.stayed] + ' stayed, ' + WORD[f.left] + ' left') + '. ' + (P.after(j) ? 'The next list comes out on ' + P.after(j) + '.' : 'The next list is due any day now.');
+      else if (line) line.textContent = (P.after(j) ? 'The next list comes out on ' + P.after(j) : 'The next list is due any day now') + '. Come back and see which of these five are still in it.';
     }).catch(function () {});
     P.sync();
   }
@@ -200,12 +212,36 @@
   P.newsLine = function (j, k) {
     var x = j && j[k === 'both' ? 'sm' : k || 'sm'], mo = P.month(j), m = /^(\d{4})-(\d\d)$/.exec((j && j.month) || '');
     if (!x || !mo || !m || x.changed == null || x.stayed == null) return '';
-    var d = (Date.now() - new Date(+m[1], +m[2] - 1, 1).getTime()) / 864e5;
+    var d = (ist().getTime() - new Date(+m[1], +m[2] - 1, 1).getTime()) / 864e5;
     return d >= -7 && d < 7 ? mo + '’s list is out: ' + x.changed + ' changed, ' + x.stayed + ' stayed.' : '';
   };
+  /* v1.4.1: list-news.json against the calendar, for the homepage's "Next list". 'early': next month's list is out already, so the
+     next is the one after it. 'late': this month's isn't out yet, so the next is this one, whatever day it is. */
+  function turn(j) {
+    var n = ist(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate()), d = P.next.date, X = W.mfcCvNext, a, days;
+    TURN = !P.month(j) ? '' : j.month >= d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) ? 'early' : P.after(j) ? '' : 'late';
+    if (!TURN) return;
+    if (TURN === 'early') {
+      a = new Date(d.getFullYear(), d.getMonth() + 1, 1); days = Math.round((a - t0) / 864e5);
+      P.next.date = a; P.next.text = P.after(j); P.next.days = days;        // the calendar links and the WhatsApp note follow
+      if (X) { X.date = a; X.text = P.next.text; X.days = days; X.out = true; X.then = MON[a.getMonth()]; }
+    } else {                               // the plan card, the bar, the note to oneself and the demo name the list that is due, not the one after it
+      P.next.text = MON[n.getMonth()] + '’s, any time now';
+      if (X) { X.soon = true; X.month = MON[n.getMonth()]; X.after = X.text; X.text = P.next.text; }
+      $$('[data-cv2-month]').forEach(function (e) { e.textContent = MON[n.getMonth()]; });
+    }
+    $$('[data-cv-next]').forEach(function (e) { e.textContent = TURN === 'early' ? P.next.text : MON[n.getMonth()] + '’s'; });
+    $$('[data-cv-next-in]').forEach(function (e) { e.textContent = TURN === 'early' ? '(in ' + days + ' days)' : '(any time now)'; });
+    try { W.dispatchEvent(new CustomEvent('mfc-cv-change')); } catch (_) { P.sync(); }
+  }
   function since(j) {
+    turn(j);
     var k = P.pick() || 'sm', line = P.newsLine(j, k), f = (j[k === 'both' ? 'sm' : k] || {}).five || {};
-    if (!line) return;
+    if (!line) {                             // v1.4.1: in the first week, that the list is out is said only when it is
+      var n = ist();
+      if (j && n.getDate() <= 7 && j.month === n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2)) $$('#cv-back [data-mp-since]').forEach(function (e) { e.textContent = 'The ' + P.month(j) + ' list is out; members are placing it this week.'; });
+      return;
+    }
     $$('[data-mp-newsline]').forEach(function (e) { e.textContent = line; e.hidden = false; });
     $$('[data-mp-newsline-off]').forEach(function (e) { e.hidden = true; });
     $$('#cv-back [data-mp-since]').forEach(function (e) {    // the returning visitor: what changed since they were here

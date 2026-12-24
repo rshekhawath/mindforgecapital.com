@@ -1363,7 +1363,7 @@
     if (m.fail) { root.innerHTML = '<section class="q-card"><p class="q-p">' + esc(m.fail) + '</p><div class="q-act"><button type="button" class="s2-btn" data-q="retry">Try again</button></div></section>'; return; }
     if (!m.demo) m.realised = lots(m);
     var secs = m.b === 'ma' ? MA_SECS : SECS, s = S();
-    var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amt) + '</h1>' +
+    var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h" aria-level="2">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amt) + '</h1>' +
       '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : m.src === 'model' ? '<b>This month’s list, as if you had placed it:</b> no holdings are recorded yet. ' : '') + (m.liveN ? 'Values at today’s prices · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated after the close on most trading days.') + '</p></div>' +
       '<div class="q-act"><button type="button" class="s2-btn" data-q="print">Quant report (PDF)</button></div></div>';
     var out = '';
@@ -1404,8 +1404,8 @@
     for (i = 0; i < links.length; i++) { if (links[i] === cur) { if (!links[i].hasAttribute('aria-current')) links[i].setAttribute('aria-current', 'true'); } else if (links[i].hasAttribute('aria-current')) links[i].removeAttribute('aria-current'); }
     if (cur !== bar._cur) {
       bar._cur = cur;
-      if (cur && bar.scrollWidth > bar.clientWidth) {
-        var x = Math.max(0, Math.min(bar.scrollWidth - bar.clientWidth, cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2));
+      if (bar.scrollWidth > bar.clientWidth) {   // above every section again (a jump to the top): the bar goes back to its first chip
+        var x = cur ? Math.max(0, Math.min(bar.scrollWidth - bar.clientWidth, cur.offsetLeft - (bar.clientWidth - cur.offsetWidth) / 2)) : 0;
         try { bar.scrollTo({ left: x, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); } catch (e) { bar.scrollLeft = x; }
       }
     }

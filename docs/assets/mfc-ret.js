@@ -105,13 +105,14 @@
   }
 
   /* ── the month ───────────────────────────────────────────────────────────────────────────────────────── */
+  function now() { var s = S(); return s && s.istNow ? s.istNow() : new Date(); }      // v1.4.1: India's clock, on any device
   function nextFirst() {
-    var s = S(), lf = s && s.listFirst(), n = new Date();
+    var s = S(), lf = s && s.listFirst(), n = now();
     var d = lf ? new Date(lf.getFullYear(), lf.getMonth() + 1, 1) : null;
     if (!d || d <= n) d = new Date(n.getFullYear(), n.getMonth() + 1, 1);
     return d;
   }
-  function daysTo(d) { return Math.ceil((d.getTime() - Date.now()) / 864e5); }
+  function daysTo(d) { return W.mfDays ? W.mfDays(now(), d) : Math.ceil((d.getTime() - now().getTime()) / 864e5); }
   function listOf(id) {                          // a list's id (its run, 20261127_0900, or d2026-12-01) -> its month, 2026-12
     var m = /(\d{4})-?(\d\d)-?(\d\d)/.exec(String(id || ''));
     if (!m) return '';
@@ -138,10 +139,10 @@
   /* ── D1 · the month rail ─────────────────────────────────────────────────────────────────────────────── */
   function railHTML(x) {
     if (!on('RAIL') || x.paper || x.fresh) return '';
-    var s = x.s, mo = s.listMonth(), nx = s.nextList(), nm = String(nx).split(' ')[2] || 'next';
+    var s = x.s, mo = s.listMonth(), nx = s.nextList(), nm = String(nx).split(' ')[2] || 'next', due = s.listDue();   // v1.4.1: due = the 1st has come, its list hasn't
     var li = x.done
-      ? [(mo ? mo.slice(0, 3) : 'This') + ' list', 'placed' + (x.e.t ? ' ' + dayMon(x.e.t) : '') + (x.lists === 1 && x.counted && x.min ? ', ' + x.min + ' min' : ''), 'holding', nm + ' list, ' + nx]
-      : [(mo ? mo.slice(0, 3) : 'This') + ' list is out', s.minutes ? s.minutes() : 'about 10 minutes', 'then nothing until ' + nx];
+      ? [(mo ? mo.slice(0, 3) : 'This') + ' list', 'placed' + (x.e.t ? ' ' + dayMon(x.e.t) : '') + (x.lists === 1 && x.counted && x.min ? ', ' + x.min + ' min' : ''), 'holding', due ? due.slice(0, 3) + ' list, any time now' : nm + ' list, ' + nx]
+      : [(mo ? mo.slice(0, 3) : 'This') + ' list is out', s.minutes ? s.minutes() : 'about 10 minutes', 'then nothing until ' + s.until()];
     return '<ol class="ret-rail" aria-label="Your month">' + li.map(function (t, i) { return '<li' + (x.done && i < 3 ? ' class="ret-past"' : !x.done && i === 0 ? ' class="ret-now"' : '') + '>' + esc(t) + '</li>'; }).join('') + '</ol>';
   }
 
@@ -175,7 +176,7 @@
       (worst ? ' The worst stretch was <b class="s2-nw">' + esc(worst) + '</b>' + (isFinite(wv) && amt ? ' (' + lakh(amt * wv / 100) + ' on ' + lakh(amt) + ')' : '') + (uw ? ' and took ' + esc(uw) + ' months to get back' : '') + '.' : '') + ' <span class="s2-sub">Backtest.</span></p>' +
       (fit === 'hold' || fit === 'add' ? '<p class="s2-p"><b>When you joined, you said you’d ' + (fit === 'add' ? 'add more' : 'hold') + '.</b></p>' : '') +
       (OWN[x.k] ? '<p class="s2-p">My own ' + OWN[x.k] + ' is in the same list. I’m holding it.</p>' : '') +
-      '<p class="s2-p"><b>Nothing to do until ' + esc(x.s.nextList()) + '.</b> · <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, a question about this month:') + '" target="_blank" rel="noopener">Talk to me on WhatsApp ↗</a></p>';
+      '<p class="s2-p"><b>Nothing to do until ' + esc(x.s.until()) + '.</b> · <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, a question about this month:') + '" target="_blank" rel="noopener">Talk to me on WhatsApp ↗</a></p>';
   }
 
   /* ── D2 + D3 · since you started, and against the fund you'd otherwise hold ──────────────────────────── */
@@ -302,7 +303,7 @@
       '<button type="submit" class="s2-btn">Get the calendar file</button></div></form>';
   }
   function calFile(when) {
-    var n = new Date(), d0;
+    var n = now(), d0;
     if (/^sat/.test(when)) {                    // the next first Saturday
       for (var k = 0; k < 3 && !d0; k++) { var f = new Date(n.getFullYear(), n.getMonth() + k, 1); while (f.getDay() !== 6) f.setDate(f.getDate() + 1); if (f > n) d0 = f; }
     } else d0 = new Date(n.getFullYear(), n.getMonth() + 1, 1);
@@ -319,7 +320,7 @@
   function firstHTML(x) {
     if (!on('FIRST') || !x.fresh) return '';
     var f = (mine('mfc_ret_fit_v1') || {}).a || '';
-    return '<p class="s2-p"><b>New to placing orders?</b> Book 15 minutes with me before you start. <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, I’d like to book 15 minutes before I place my first MindForge orders.') + '" target="_blank" rel="noopener" data-r="book15">Book it on WhatsApp ↗</a> <span class="s2-sub">Sagar</span></p>' +
+    return '<p class="s2-p"><b>New to placing orders?</b> Book 15 minutes with me before you start. <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, I’d like to book 15 minutes before I place my first MindForge orders.') + '" target="_blank" rel="noopener" data-r="book15">Book it on WhatsApp\u00a0↗</a> <span class="s2-sub">Sagar</span></p>' +
       '<ul class="ret-checks"><li><b>Is your demat ready?</b> Your broker’s Holdings page opens without asking for anything.</li>' +
       '<li><b>Can it approve a sale (TPIN or DDPI)?</b> Next month’s list will have sells. <a href="/learn/members/#sells">How, in 2 minutes →</a></li></ul>' +
       '<form class="ret-fit" data-rf="fit"><fieldset><legend class="ret-leg"><b>If it falls by a quarter, I will…</b></legend><div class="ret-chips">' +
@@ -446,14 +447,15 @@
   function after(ref, el) { if (ref && ref.parentNode && ref.nextSibling !== el) ref.parentNode.insertBefore(el, ref.nextSibling); return el; }
   function before(ref, el) { if (ref && ref.parentNode && ref.previousSibling !== el) ref.parentNode.insertBefore(el, ref); return el; }
   var IDS = ['ret-first', 'ret-rail', 'ret-red', 'ret-tpin', 'ret-since', 'ret-goal', 'ret-letter', 'ret-cue', 'ret-up', 'ret-know', 'ret-rec'];
-  // S1/S2: what the public pages need to greet a member, kept on this device: first name, portfolio, done or not, the next list.
+  // S1/S2: what the public pages need to greet a member, kept on this device: first name, portfolio, done or not, the month of
+  // the list on the dashboard (v1.4.1), the next list.
   // No amounts, no e-mail, no token. assets/mfc-offer.js reads it.
   function keepMember(x) {
     try {
       var s = S(); if (!s || s.demo()) return;
       var a = data.acct || {}, o = {}; try { o = JSON.parse(localStorage.getItem('mfc_member_v1') || '{}') || {}; } catch (e) {}
       var v = { n: a.name || o.n || '', b: String(s.strat() || '').replace(/^MindForge\s+/, '').replace(/\u00a0/g, ' '), d: x.done ? (s.listMonth() || '') : '',
-                nx: s.nextList() || '', m: a.months || o.m || 0, x: a.expires_at || o.x || '', t: new Date().toISOString().slice(0, 10) };
+                l: s.listMonth() || '', nx: s.nextList() || '', m: a.months || o.m || 0, x: a.expires_at || o.x || '', t: new Date().toISOString().slice(0, 10) };
       localStorage.setItem('mfc_member_v1', JSON.stringify(v));
     } catch (e) {}
   }

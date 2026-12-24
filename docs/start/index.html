@@ -58,7 +58,7 @@ function sync(){var t=R.getAttribute('data-theme');b.innerHTML=t==='dark'?SUN:MO
 sync();b.addEventListener('click',function(){var t=R.getAttribute('data-theme')==='dark'?'light':'dark';try{R.classList.add('mfc-theming');clearTimeout(R._thmT);R._thmT=setTimeout(function(){R.classList.remove('mfc-theming');},560);}catch(e){}apply(t);try{localStorage.setItem('mfc-theme',t);}catch(e){}sync();});
 var ham=inner.querySelector('.nav-hamburger');if(ham)inner.insertBefore(b,ham);else{var lk=inner.querySelector('.nav-links');(lk||inner).appendChild(b);}}
 if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else build();})();</script>
-<link rel="stylesheet" href="/assets/mfc-finish.css?v=4432">
+<link rel="stylesheet" href="/assets/mfc-finish.css?v=4433">
 <script>getComputedStyle(document.documentElement).opacity</script>
 <link rel="stylesheet" href="/assets/mfc-deep.css?v=10">
 <link rel="stylesheet" href="/assets/mfc-plan.css?v=1">
@@ -641,10 +641,10 @@ html[data-theme="dark"] .st-long > summary{ color:#9dbcff; }
   <a class="is-go" href="/signup.html?strategy=smallmicro" data-mp-start>Get started&nbsp;&rarr;</a>
 </div>
 
-<script src="/assets/mfc-plan.js?v=5" defer></script>
-<script src="/assets/mfc-deep.js?v=5" defer></script>
-<script src="/assets/mfc-offer.js?v=4435" defer></script>
-<script defer src="/assets/mfc-chrome.js?v=4497"></script>
+<script src="/assets/mfc-plan.js?v=6" defer></script>
+<script src="/assets/mfc-deep.js?v=6" defer></script>
+<script src="/assets/mfc-offer.js?v=4436" defer></script>
+<script defer src="/assets/mfc-chrome.js?v=4498"></script>
 <link rel="stylesheet" href="/assets/mfc-chrome.css?v=11">
 <script>
 /* the scroll-progress bar this page declares in its own markup (the same v3.4
@@ -705,6 +705,7 @@ var CHECKLIST_MAIL = true, INDEX_HISTORY_LINE = true;
   function fig(k) { var m = new RegExp('<!--MFSTAT:' + k + ':max_dd-->[^0-9]*([0-9.]+)%').exec(D.body.innerHTML); return m ? parseFloat(m[1]) : 0; }
   function draw() { [].slice.call(D.querySelectorAll('[data-st-w]')).forEach(function (i) { i.style.width = fig(i.getAttribute('data-st-w')) + '%'; }); }
   if (falls) { if ('IntersectionObserver' in window) { var io = new IntersectionObserver(function (en) { if (en.some(function (e) { return e.isIntersecting; })) { io.disconnect(); draw(); } }, { threshold: .3 }); io.observe(falls); } else draw(); }
+  if (falls) window.addEventListener('beforeprint', function () { [].forEach.call(D.querySelectorAll('[data-st-w]'), function (i) { i.style.transition = 'none'; }); draw(); });   // v1.4.1: on paper too
   var send = D.getElementById('st-send');
   function tr(n) { try { if (window.mfcTrack) window.mfcTrack(n, location.pathname); } catch (e) {} }
   if (send) send.addEventListener('click', function () {
@@ -736,12 +737,14 @@ var CHECKLIST_MAIL = true, INDEX_HISTORY_LINE = true;
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var mail = D.getElementById('st-mail'), note = D.getElementById('st-list-note'), go = D.getElementById('st-list-go');
+      // v1.4.1: the same check as the site's other forms (a browser lets "a@b" through), and Send works again after it has sent
+      if (!/^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(mail.value.trim())) { note.textContent = 'Please enter a valid e\u2011mail address.'; mail.focus(); return; }
       go.disabled = true;
       tr('checklist_mail');
       fetch('https://script.google.com/macros/s/AKfycbxOAkgF6naSDlx8q4mt1n3vJvd1gywpYT_iiYvt94ddYeqaniNI4ggM7idJTJHhA6RH8w/exec', {
         method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'subscribe_start', email: mail.value.trim(), source: 'start' })
       }).then(function (r) { return r.json(); }).then(function (d) {
-        if (d && d.status === 'ok') { note.textContent = 'Sent. Check your inbox, and your spam folder if it isn\u2019t there.'; form.reset(); }
+        if (d && d.status === 'ok') { note.textContent = 'Sent. Check your inbox, and your spam folder if it isn\u2019t there.'; form.reset(); go.disabled = false; }
         else { note.textContent = (d && d.error) || 'That did not go through. Please try again.'; go.disabled = false; }
       }).catch(function () { note.textContent = 'That did not go through. Please try again.'; go.disabled = false; });
     });
