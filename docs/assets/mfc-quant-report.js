@@ -280,12 +280,12 @@
 
   function secModel() {
     var bk = r2 && r2.book(m), rm = r2 && r2.rm(); if (!bk || !rm || !bk.d) return null;
-    var ns = rm.nsec, st = rm.factors.slice(ns).map(function (n, j) { return { n: n, d: bk.d[ns + j], c: bk.cF[ns + j] }; }), mx = Math.max.apply(null, st.map(function (s) { return Math.abs(s.d) || 0; }).concat([0.5]));
-    var rows = bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; }).slice(0, st.length), cm = rows[0].ctr;
+    var ps = r2.parts(bk), mx = Math.max.apply(null, ps.map(function (p) { return Math.abs(p[1]); }).concat([0.01]));      // v1.4.4: the tilts themselves are in the next section, once
+    var rows = bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; }).slice(0, Math.max(8, ps.length)), cm = rows[0].ctr;
     var cal = $$('#q2-rm > .q-note').map(clean).pop() || '';
     return { t: 'Risk model', s: stampOf('q2-rm'), b: [
       { h: read(reading('q2-rm')), keep: 1 }, { h: tiles(tilesOf('#q2-rm')) },
-      { h: two(h3('Style tilts against the index', 'in standard deviations') + '<ul class="bars x">' + st.map(function (s) { return '<li><span>' + esc(s.n) + '</span>' + dbar(s.d, mx) + '<span>' + (s.d < 0 ? '−' : '+') + h.f1(Math.abs(s.d), 2) + ' <small>' + (ok(s.c) ? (Math.abs(s.c) < 0.005 ? '0%' : h.pc(s.c, 0)) + ' of risk' : '') + '</small></span></li>'; }).join('') + '</ul>' + note('One unit is the spread across all NSE stocks (in the next section, across the index’s own). “Of risk”: the style’s share of the risk taken against the index.'),
+      { h: two(h3('Where the risk against the index comes from') + '<ul class="bars x">' + ps.map(function (p) { return '<li><span>' + esc(p[0]) + '</span>' + bar(p[1], mx, p[1] < 0 ? '#b42318' : '') + '<span>' + r2.share(p[1]) + '</span></li>'; }).join('') + '</ul>' + note(r2.partsNote),
         h3('Where the forecast risk comes from', 'share / weight') + '<ul class="bars x">' + rows.map(function (r) { return '<li><span>' + esc(r.x.n) + '</span>' + bar(r.ctr, cm) + '<span>' + h.pc(r.ctr, 1) + ' <small>/ ' + h.pc(r.w) + '</small></span></li>'; }).join('') + '</ul>') },
       { h: note(cal) }] };
   }
@@ -294,7 +294,7 @@
     var B = [], st = (m.d.mkt && m.d.mkt.styles) || [], TL = m.tilts || [];
     var lens = h.LENS.map(function (l) { var s = 0, w = 0; m.names.forEach(function (x) { var v = x.co && x.co[l[0]]; if (ok(v)) { s += x.w * v; w += x.w; } }); return [l[1], w > 0.4 ? s / w : NaN, l[2]]; });
     B.push({ h: read(reading('q-factors')), keep: 1 });
-    var left = h3('Style tilts, from the holdings', '±3 standard deviations') + '<ul class="bars x">' + TL.map(function (t) { return '<li><span>' + esc(t.name) + '</span>' + dbar(t.z, 3) + '<span>' + h.f1(t.z, 2) + ' <small>' + h.word(t.z) + '</small></span></li>'; }).join('') + '</ul>' + note('0 is the ' + sShort() + '’s own companies, weighted by size.');
+    var left = h3('Style tilts, against the index', '±3 standard deviations') + '<ul class="bars x">' + TL.map(function (t) { return '<li><span>' + esc(t.name) + '</span>' + dbar(t.z, 3) + '<span>' + h.sg2(t.z) + ' <small>' + h.word(t.z) + '</small></span></li>'; }).join('') + '</ul>' + note(esc(h.tiltNote(m)));
     var right = h3('Integrity Score lenses', '0 to 100, by weight') + '<ul class="bars">' + lens.map(function (l) { return '<li><span>' + l[0] + '</span>' + bar(l[1], 100, l[2]) + '<span>' + h.f1(l[1], 0) + '</span></li>'; }).join('') + '</ul>' +
       (st.length ? h3('Style indices') + T([['Index'], ['A month', 1], ['This rebalance', 1]], st.map(function (x) { return [esc(x.name), col(x.m1, h.spc(x.m1 / 100)), col(x.cyc, h.spc(x.cyc / 100))]; }), { cls: 'dense' }) : '');
     B.push({ h: two(left, right) });

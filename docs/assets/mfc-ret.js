@@ -354,13 +354,16 @@
     if (!c) return '';
     var ind = String(c.industry || '').trim(), sec = String(c.sector || '').trim(), facts = [];
     if (c.market_cap_cr) facts.push(['Market value', '₹' + Math.round(c.market_cap_cr).toLocaleString('en-IN') + ' crore']);
-    if (c._overall != null) facts.push(['Integrity Score', Number(c._overall).toFixed(0) + ' of 100']);
+    /* v1.4.4: the score with its place among all the NSE's companies (_uniRank of _uniTotal, screener/export_static.py). "35 of 100"
+       alone read as a warning about something we had picked; well below the middle, the note says why a pick can stand there. */
+    var rk = Number(c._uniRank), of = Number(c._uniTotal), kn = rk > 0 && of > 1, hi = kn ? Math.min(99, Math.round((of - rk) / (of - 1) * 100)) : 0, low = kn && hi < 40;
+    if (c._overall != null) facts.push(['Integrity Score', Number(c._overall).toFixed(0) + ' of 100', !kn ? '' : hi < 1 ? 'among the lowest on the NSE' : 'higher than ' + hi + '% of NSE companies']);
     if (c.revenue_cr) facts.push(['Revenue, last year', '₹' + Math.round(c.revenue_cr).toLocaleString('en-IN') + ' crore']);
     if (c.employees) facts.push(['People', Number(c.employees).toLocaleString('en-IN')]);
     return '<div class="s2-top"><h2 id="ret-know-h">This week, meet one of yours</h2></div>' +
       '<p class="s2-p"><b>' + esc(c.name || x.H[t].n || t) + '</b> <span class="s2-tk">' + esc(t) + '</span>' + (ind ? ' · ' + esc(ind) + (sec && sec !== ind ? ' <span class="s2-sub">(' + esc(sec) + ')</span>' : '') : '') + '</p>' +
-      (facts.length ? '<dl class="s2-mk ret-dl">' + facts.map(function (f) { return '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>' : '') +
-      '<p class="s2-note"><a href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">Open in the Scanner →</a> · Business facts only, not a reason it was picked.</p>';
+      (facts.length ? '<dl class="s2-mk ret-dl">' + facts.map(function (f) { return '<div><dt>' + f[0] + '</dt><dd>' + esc(f[1]) + (f[2] ? '<span class="s2-tk ret-rank">' + esc(f[2]) + '</span>' : '') + '</dd></div>'; }).join('') + '</dl>' : '') +
+      '<p class="s2-note"><a href="/screener/company.html?symbol=' + encodeURIComponent(t) + '" target="_blank" rel="noopener">Open in the Scanner →</a> · Business facts only, not a reason it was picked.' + (low ? ' The model picks by its own rules, so a pick can have a low Integrity Score.' : '') + '</p>';
   }
   function newNames(x) {                         // during the rebalance: what each new name does, from the list itself
     if (!on('KNOW') || x.done) return;

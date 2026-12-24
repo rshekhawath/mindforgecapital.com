@@ -5162,7 +5162,12 @@ html[data-cv2-founder="on"] .hero-content > .cv2-founder{ display:grid; max-widt
   html[data-cv2-card="on"] .hvf .hvf-all[hidden]{ display:none; }
 }
 html[data-theme="dark"] .hvf .hvf-all{ color:#9dbcff; }
-#problem .mp-burns{ max-width:760px; margin:0; }   /* left, under its heading, like the year card (it sat centred, 148px in at 1440) */
+#problem .mp-burns{ max-width:none; margin:0; }   /* v1.4.4: as wide as every other card on the page; at 760px it left the right third empty on a desktop */
+@media (min-width:1000px){                           /* the answer on the left, its link on the right */
+  #problem .mp-ans:not([hidden]){ display:flex; align-items:center; justify-content:space-between; gap:40px; }
+  #problem .mp-ans p{ max-width:72ch; }
+  #problem .mp-ans p + p{ margin:0; flex:none; }
+}
 /* v1.0.8's tidy rule makes every #problem card an icon-and-text grid on phones; this card has no icon, so it stays a block
    (it sat 48px in from the left of its own card, behind an empty 36px column). */
 @media (max-width:600px){ html[data-cv2-tidy="on"] #problem .why-card.mp-burns{ display:block; } }
@@ -13233,24 +13238,26 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
   }
   })();
 
-  /* ── M8: what a year in the backtest looks like, read from the portfolio pages' month-by-month grids (.mcal-grid) ─────── */
+  /* ── M8: what a year in the backtest looks like: the portfolio pages' month-by-month grids, as data (screener/backtest-months.json,
+     written from those pages at each publish and each daily refresh). v1.4.4: 2 KB for both; it used to download a whole portfolio
+     page, 199 KB, to read one table. The colours follow the pages' own steps: 2, 5 and 10%. ─────── */
   var yr = D.getElementById('cv2-year'), grid = D.getElementById('cv2-grid'), read = D.getElementById('cv2-read-out'), sum = D.getElementById('cv2-sum'), sub = D.getElementById('cv2-year-sub');
-  var PAGE = { sm: 'smallmicro.html', lm: 'largemidcap.html' }, YC = {}, ybook = '', months = [], cur = -1;
+  var PAGE = { sm: 'smallmicro.html', lm: 'largemidcap.html' }, YJ = null, ybook = '', months = [], cur = -1;
   var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function getYear(k) {
-    if (!YC[k]) YC[k] = fetch(PAGE[k], { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (h) {
-      var doc = new DOMParser().parseFromString(h, 'text/html'), g = doc.querySelector('table.mcal-grid'), out = [];
-      if (!g) throw new Error('no grid');
-      [].forEach.call(g.querySelectorAll('tbody tr'), function (tr) {
-        var y = (tr.querySelector('th') || {}).textContent, tds = tr.querySelectorAll('td');
-        for (var i = 0; i < 12; i++) {
-          var td = tds[i], t = td ? td.textContent.replace(/−/g, '-').trim() : '', band = td && /mcal-([pn][1-4])/.exec(td.className);
-          out.push({ y: String(y).trim(), m: i, v: t === '' ? null : parseFloat(t), b: band ? band[1] : '' });
-        }
-      });
+    if (!YJ) {
+      YJ = fetch('screener/backtest-months.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+      YJ.catch(function () { YJ = null; });            // a later tap asks again
+    }
+    return YJ.then(function (d) {
+      var ms = d.books[k].months, at = {}, out = [];
+      ms.forEach(function (x) { at[x[0]] = Number(x[1]); });
+      for (var y = +ms[0][0].slice(0, 4), last = +ms[ms.length - 1][0].slice(0, 4); y <= last; y++) for (var i = 0; i < 12; i++) {
+        var v = at[y + '-' + ('0' + (i + 1)).slice(-2)];
+        out.push({ y: String(y), m: i, v: isFinite(v) ? v : null });
+      }
       return out;
     });
-    return YC[k];
   }
   function show(i, quiet) {
     var o = months[i]; if (!o || o.v == null) return;
@@ -13275,7 +13282,7 @@ if (INDEX_HISTORY_LINE) { document.querySelectorAll('[data-idx-line]').forEach(f
         if (o.v == null) html += '<i class="cv2-sq e" aria-hidden="true"></i>';
         else {
           n++; if (o.v < 0) neg++; last = i;
-          var band = o.b || (o.v >= 0 ? 'p' : 'n') + (Math.abs(o.v) < 2 ? 1 : Math.abs(o.v) < 5 ? 2 : Math.abs(o.v) < 10 ? 3 : 4);
+          var band = (o.v >= 0 ? 'p' : 'n') + (Math.abs(o.v) < 2 ? 1 : Math.abs(o.v) < 5 ? 2 : Math.abs(o.v) < 10 ? 3 : 4);
           html += '<button type="button" class="cv2-sq ' + band + '" data-i="' + i + '" tabindex="-1" aria-pressed="false" aria-label="' + MN[o.m] + ' ' + esc(o.y) + ': ' + (o.v < 0 ? 'minus ' : 'plus ') + Math.abs(o.v).toFixed(1) + '%"></button>';
         }
       });

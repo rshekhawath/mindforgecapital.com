@@ -533,10 +533,11 @@
       // v1.1.0 device QA: every line counts from what the shares cost (the table's "Total invested" / "Put in, on paper"),
       // and says so in rupees. Whole shares leave some of the amount unspent, so "Watching ₹15,00,000" over "₹15,41,618 ·
       // +₹44,898" did not add up, and on the 1st the same money read "your ₹15,00,000 is now ₹15,44,898".
-      var w = worth(H), day = view() === 'bad' && W._sampleView ? 'on ' + dm(W._sampleView.to) : w.live ? 'today' : 'at the prices ' + (pp ? 'on the list' : 'you paid');
+      // v1.4.4: with the day's move on the line, the move carries the date and the value has none (it read "₹15,26,858 today · +0.40% today")
+      var w = worth(H), mv = dn && w.d != null, day = mv ? '' : view() === 'bad' && W._sampleView ? ' on ' + dm(W._sampleView.to) : w.live ? ' today' : ' at the prices ' + (pp ? 'on the list' : 'you paid');
       // v1.3.7: each part wraps whole and .s2-seps draws the dots, so on a phone no line starts with one
-      pl = '<p class="s2-pl s2-seps">' + [(pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b> ' + day,
-        dn && w.d != null ? '<span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> ' + lastSes() : '',
+      pl = '<p class="s2-pl s2-seps">' + [(pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b>' + day,
+        mv ? '<span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> ' + lastSes() : '',
         w.live && w.cost > 0 ? gain(w.g, w.pc) + ' on the ' + inr(w.cost) + (pp ? ' put in' : ' you paid') : ''].filter(Boolean).map(function (x) { return '<span>' + x + '</span>'; }).join(' ') + '</p>';
     }
     return amt + pl;
@@ -687,7 +688,7 @@
     return '<label class="s2-tick s2-tick-on"><input type="checkbox" data-a="done" checked>' +
       '<span><b id="s2-rebal-h">Done.' + (k ? ' That’s your ' + (NTH[k] || k + 'th') + ' list.' : '') + '</b> <span class="s2-until">Nothing to do until <b>' + esc(until()) + '</b>.</span>' +
       '<span class="s2-tick-sub">Untick to change your amount, your holdings or the orders, then tick it again. A new month’s list unticks it by itself.' +
-      (n ? ' ' + n + ' order' + (n === 1 ? '' : 's') + ' still differ from the model.' : '') + '</span></span></label>' +
+      (n ? ' ' + n + (n === 1 ? ' order still differs' : ' orders still differ') + ' from the model.' : '') + '</span></span></label>' +
       (k ? '<p class="s2-calm">' + k + ' list' + (k === 1 ? '' : 's') + ' placed · about ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page in total</p>' : '');
   }
   /* The next list: the 1st of the month after the list on the screen ("Fri 1 Jan"). A list comes out up to a few days

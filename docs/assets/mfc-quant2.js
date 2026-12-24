@@ -212,27 +212,37 @@
     H().track('quant_ics', calF + ':' + E.length);
   }
 
+  /* v1.4.4 — the model's style tilts are shown once, in "Factors and style" (H().tiltsFrom); this card says what the risk
+     against the index is made of. The rows add up to 100%: the companies, the sectors, each style worth 0.5% or more, the rest. */
+  function styleTilts(bk) { var rm = data.rm, ns = rm.nsec; return rm.factors.slice(ns).map(function (n, j) { return { k: (rm.styles || [])[j], name: n, z: bk.d[ns + j] }; }); }
+  function activeParts(bk) {
+    var rm = data.rm, ns = rm.nsec, all = bk.aF + bk.aS, st = rm.factors.slice(ns).map(function (n, j) { return [n, bk.cF[ns + j]]; }).sort(function (a, z) { return z[1] - a[1]; });
+    var big = st.filter(function (s) { return Math.abs(s[1]) >= 0.005; }), rest = st.filter(function (s) { return Math.abs(s[1]) < 0.005; });
+    return [['The companies themselves', bk.aS / all], ['Sectors', bk.cF.slice(0, ns).reduce(function (a, v) { return a + v; }, 0)]].concat(big)
+      .concat(rest.length ? [[big.length ? 'The other ' + (rest.length === 1 ? 'style' : rest.length + ' styles') : 'All ' + rest.length + ' styles', rest.reduce(function (a, s) { return a + s[1]; }, 0)]] : []);
+  }
+  var PARTS_NOTE = 'Shares of the forecast tracking error (its variance). A minus offsets another bet. How far each style is from the index is in Factors and style.';
+  function share(v) { return Math.abs(v) < 0.005 ? '0%' : H().pc(v, 0); }
+
   /* ── the risk model card ──────────────────────────────────────────────────────────────────────── */
   function rmCard(m, bk) {
-    var h = H(), rm = data.rm, ns = rm.nsec, cal = rm.cal || {};
-    var st = rm.factors.slice(ns).map(function (nm, j) { return { n: nm, a: bk.xp[ns + j], d: bk.d ? bk.d[ns + j] : NaN, c: bk.cF ? bk.cF[ns + j] : NaN }; });
-    var mx = Math.max.apply(null, st.map(function (s) { return Math.abs(s.d) || 0; }).concat([0.5]));
+    var h = H(), rm = data.rm, ns = rm.nsec, cal = rm.cal || {}, parts = bk.d ? activeParts(bk) : [];
+    var st = rm.factors.slice(ns).map(function (nm, j) { return { n: nm, c: bk.cF ? bk.cF[ns + j] : NaN }; });
+    var mx = Math.max.apply(null, parts.map(function (p) { return Math.abs(p[1]); }).concat([0.01]));
     var secC = bk.cF ? bk.cF.slice(0, ns).reduce(function (a, v) { return a + v; }, 0) : NaN, styC = bk.cF ? bk.cF.slice(ns).reduce(function (a, v) { return a + v; }, 0) : NaN;
-    var top = st.slice().sort(function (a, z) { return Math.abs(z.c || 0) - Math.abs(a.c || 0); })[0];
-    var tilts = '<ul class="q-tilts q2-tilts">' + st.map(function (s) {
-      var v = s.d, w = Math.min(50, Math.abs(v) / mx * 50);
-      return '<li><span class="q-bl">' + h.esc(s.n) + '</span><span class="q-dbar"><span class="q-dmid"></span><span class="' + (v >= 0 ? 'q-dpos' : 'q-dneg') + '" style="' + (v >= 0 ? 'left:50%' : 'right:50%') + ';width:' + w.toFixed(1) + '%"></span></span><span class="q-bv">' + (v >= 0 ? '+' : '−') + h.f1(Math.abs(v), 2) + '<small>' + (h.ok(s.c) ? (Math.abs(s.c) < 0.005 ? '0' : h.pc(s.c, 0).replace('%', '')) + '% of active risk' : '') + '</small></span></li>'; }).join('') + '</ul>';
+    var top = st.slice().sort(function (a, z) { return (z.c || 0) - (a.c || 0); })[0];
     var calTxt = cal.bench ? 'Tested out of sample over the last ' + cal.days + ' sessions (' + h.dayY(cal.from) + ' to ' + h.dayY(cal.to) + '): on the index, the days’ actual swings were <b>' + h.f1(cal.bench.bias, 2) + '×</b> the forecast (1.00 is exact) and losses passed the 95% line on <b>' + h.pc(cal.bench.breach, 1) + '</b> of days (5% expected); on 100 random 15-stock portfolios, ' + h.f1(cal.rand.bias, 2) + '× (middle 80%: ' + h.f1(cal.rand.bias_p10, 2) + '–' + h.f1(cal.rand.bias_p90, 2) + '). ' + (cal.bench.bias < 0.9 ? 'The model has leaned cautious: it forecast more risk than came.' : cal.bench.bias > 1.1 ? 'Risk ran above the forecast.' : 'Close to exact.') : '';
     var body = '<div class="q-tiles"><div class="q-tile"><div class="q-tk">Forecast volatility</div><div class="q-tv">' + h.pc(bk.sigma) + '</div><div class="q-ts">index ' + h.pc(bk.bsig) + ' · a year</div></div>' +
       '<div class="q-tile"><div class="q-tk">Forecast tracking error</div><div class="q-tv">' + h.pc(bk.te) + '</div><div class="q-ts">against the ' + h.esc(m.bname.replace(/ TRI$/, '')) + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">Beta (model)</div><div class="q-tv">' + h.f1(bk.beta, 2) + '</div><div class="q-ts">history said ' + h.f1(m.beta, 2) + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">Active risk from</div><div class="q-tv q-tvs">' + h.pc(bk.aS / (bk.aF + bk.aS), 0) + ' stocks</div><div class="q-ts">sectors ' + h.pc(secC, 0) + ' · styles ' + h.pc(styC, 0) + '</div></div></div>' +
-      '<div class="q-sub"><h3>Style tilts against the index</h3>' + tilts + '<p class="q-note">Standard deviations from the index’s own average company (cap-weighted 0; the market’s spread is 1). Each style is a textbook measure on public data, set against the whole NSE market every day.</p></div>' +
+      (parts.length ? '<div class="q-sub"><h3>Where the risk against the index comes from</h3><ul class="q-bars">' + parts.map(function (p) {
+        return '<li><span class="q-bl">' + h.esc(p[0]) + '</span>' + h.bar(p[1], mx, p[1] < 0 ? 'q-dneg' : '') + '<span class="q-bv">' + share(p[1]) + '</span></li>'; }).join('') + '</ul><p class="q-note">' + PARTS_NOTE + '</p></div>' : '') +
       '<div class="q-sub"><h3>Where the portfolio’s risk comes from, by holding</h3><ul class="q-bars">' + bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; }).slice(0, 8).map(function (r) {
         return '<li><span class="q-bl">' + h.esc(r.x.n) + '</span>' + h.bar(r.ctr, Math.max.apply(null, bk.rows.map(function (q) { return q.ctr; })), '') + '<span class="q-bv">' + h.pc(r.ctr, 0) + '<small>weight ' + h.pc(r.w, 1) + '</small></span></li>'; }).join('') + '</ul></div>' +
       '<p class="q-note">' + calTxt + (bk.cov < 0.98 ? ' Covers ' + h.pc(bk.cov, 0) + ' of the portfolio; the rest has too short a history for the model.' : '') + '</p>';
     return h.card('q2-rm', 'Risk model', body, { stamp: 'Fitted on ' + data.rm.est_n.toLocaleString('en-IN') + ' NSE stocks to ' + h.day(data.rm.as_of),
-      reading: 'Forecast tracking error <b>' + h.pc(bk.te) + '</b> a year' + (top && h.ok(top.c) ? '; the biggest single style bet is <b>' + h.esc(top.n.toLowerCase()) + '</b> (' + (top.d >= 0 ? '+' : '−') + h.f1(Math.abs(top.d), 2) + ' sd), ' + h.pc(top.c, 0) + ' of the active risk.' : '.') });
+      reading: 'Forecast tracking error <b>' + h.pc(bk.te) + '</b> a year' + (top && top.c >= 0.005 ? '. Of the styles, <b>' + h.esc(top.n.toLowerCase()) + '</b> adds the most: ' + h.pc(top.c, 0) + ' of the risk against the index.' : '.') });
   }
 
   /* ── before you trade, capacity, crash gauge, macro ───────────────────────────────────────────── */
@@ -505,7 +515,8 @@
       if (!root.isConnected || W.mfcQuant._m() !== m) return;
       if (m.b !== 'ma') {
         annotate(m);
-        var bk = book(m), demo = m.demo, s = H().S(), listOut = !demo && !s.isDone() && !s.isPaper() && s.listMonth();
+        var bk = book(m); H().tiltsFrom(m, bk && bk.d ? styleTilts(bk) : null);      // v1.4.4: first, so a card that fails below can't hold them back
+        var demo = m.demo, s = H().S(), listOut = !demo && !s.isDone() && !s.isPaper() && s.listMonth();
         if (listOut) {
           var tg = {}; try { tg = s.targets() || {}; } catch (e) {}
           var held = {}; m.names.forEach(function (x) { held[x.t] = 1; }); data.qxCache = data.qxCache || {};
@@ -531,5 +542,5 @@
   }
   W.mfcQuant2 = { after: after, open: open, since: function (m, s2) { return since(m, s2); }, close: close, _book: function () { return M && data ? book(M) : null; },
     // v1.3.4 — read by assets/mfc-quant-report.js (the PDF)
-    _r: { need: need, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd } };
+    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd } };
 })();

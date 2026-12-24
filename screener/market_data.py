@@ -34,8 +34,9 @@ run writes yesterday's close under today's date, a mid-session run an intraday
 price. That is fine for a sparkline and wrong for a return over an exact window
 (rebuilding the benchmark from it missed by 1–2 points). NSE's daily bhavcopy
 carries the official close of every listed equity and ETF under its own trading
-date, so every return here is close-to-close on real sessions. Yahoo supplies
-only what the bhavcopy does not: index levels and India VIX.
+date, so every return here is close-to-close on real sessions. The indices and
+India VIX are not in the bhavcopy: Yahoo supplies their history, and NSE's own
+daily index file the last sessions (v1.4.4, see official_tail).
 
 Run by commands/refresh-stocks.command after live_perf.py. NON-FATAL by
 construction: each file is built on its own and written atomically, and a
@@ -43,6 +44,7 @@ failure keeps the previous file rather than writing a partial one.
 
     python3 screener/market_data.py          # build and write
     python3 screener/market_data.py --dry    # build, print a summary, write nothing
+    python3 screener/market_data.py --months # only backtest-months.json (runner/inject_site_stats.py, at a publish)
 """
 import csv, io, json, math, os, re, sys, time, zipfile, html as _html
 from datetime import date, datetime, timedelta, timezone
@@ -67,6 +69,10 @@ INDICES = {
     'nifty500':    ('^CRSLDX',            'Nifty 500'),
 }
 VIX = '^INDIAVIX'
+# v1.4.4 — the same series as NSE names them in its daily index file
+NSE_INDEX = {t: name for t, name in INDICES.values()}
+NSE_INDEX[VIX] = 'India VIX'
+INDEX_DAYS = 10        # sessions read from that file at each run
 # Style leadership, read through ETFs that track NSE's factor indices (the
 # bhavcopy carries the ETFs with official closes; nothing carries the indices).
 STYLES = [
@@ -252,6 +258,62 @@ def yahoo_closes(tickers):
         if len(out) < len(tickers):
             time.sleep(10)
     return out
+
+
+def fetch_index_closes(day):
+    """{index name: official close} for one session, from the file NSE publishes each evening (every index and India VIX),
+    cached; None if it has none for that day, or the file it sends is for another."""
+    os.makedirs(os.path.join(CACHE, 'idx'), exist_ok=True)
+    p = os.path.join(CACHE, 'idx', f'ind_{day:%Y%m%d}.csv')
+    if not os.path.exists(p):
+        try:
+            import requests
+            r = requests.get(f'https://nsearchives.nseindia.com/content/indices/ind_close_all_{day:%d%m%Y}.csv', headers=UA, timeout=25)
+            if r.status_code != 200 or not r.text.startswith('Index Name,Index Date') or f'{day:%d-%m-%Y}' not in r.text[:400]:
+                return None
+            with open(p, 'w', encoding='utf-8') as f:
+                f.write(r.text)
+        except Exception:
+            return None
+    out = {}
+    with open(p, encoding='utf-8') as f:
+        for row in csv.DictReader(f):
+            try:
+                v = float(row['Closing Index Value'])
+            except (TypeError, ValueError, KeyError):
+                continue
+            if v > 0:
+                out[row['Index Name'].strip().lower()] = v
+    return out
+
+
+def official_tail(ycl, sessions):
+    """The last INDEX_DAYS sessions of every index series, from NSE's own closes.
+
+    Yahoo is often a session late with some of them: on 24 Dec 2026 the dashboard's card, dated 23 Dec, showed the Midcap 150,
+    the Smallcap 250 and India VIX of the 22nd, and the benchmark's return since the rebalance stopped a day before its
+    industries' did. NSE's figure wins where both have the day (they agree to the paisa); a day NSE's file doesn't have keeps
+    Yahoo's, and a series still short of the last session is marked stale by build_market, as before."""
+    days = [d for d, _ in sessions[-INDEX_DAYS:]]
+    got = {d: fetch_index_closes(date.fromisoformat(d)) or {} for d in days}
+    log(f'NSE index closes: {sum(1 for d in days if got[d])} of {len(days)} sessions')
+    for t, name in NSE_INDEX.items():
+        if not ycl.get(t):
+            continue                                   # no history to add them to: the averages need it
+        s, new = dict(ycl[t]), []
+        for d in days:
+            v = got[d].get(name.lower())
+            if v is None:
+                continue
+            if d not in s:
+                new.append(d)
+            elif abs(v / s[d] - 1) > 0.002:
+                log(f'WARNING: {name} on {d}: Yahoo {s[d]:.2f}, NSE {v:.2f} — using NSE')
+            s[d] = v
+        ycl[t] = sorted(s.items())
+        if new:
+            log(f'{name}: {", ".join(new)} from NSE (Yahoo had none)')
+    return ycl
 
 
 def upto(series, iso):
@@ -511,7 +573,7 @@ def build_market(ycl, sessions, snap, rebal, as_of, prev, cons500):
             'styles': 'Each style is read through an ETF that tracks the named NSE factor index.',
             'industries': 'Free-float weighted move of the Nifty 500’s constituents in each NSE industry.',
         },
-        'sources': 'NSE bhavcopy (official closes), Yahoo Finance (index levels, India VIX), '
+        'sources': 'NSE (official closes of stocks, indices and India VIX), Yahoo Finance (index history), '
                    'NSE FII/DII provisional data, the MindForge stock snapshot.',
     }
 
@@ -709,7 +771,21 @@ def build_backtest_months():
             'books': out}
 
 
+def write_months():
+    """backtest-months.json, only when a month moved: the daily refresh and every publish call this. True if it was written."""
+    p = os.path.join(SCR, 'backtest-months.json')
+    bm, was = build_backtest_months(), read_json(p, {}) or {}
+    if not bm['books'] or all(bm[k] == was.get(k) for k in ('books', 'basis')):
+        log('backtest-months: unchanged' if bm['books'] else 'backtest-months: no calendar found on the strategy pages — keeping the previous file')
+        return False
+    write_json(p, bm)
+    return True
+
+
 def main():
+    if '--months' in sys.argv:             # v1.4.4: at a publish, so the homepage's calendar moves with the strategy pages
+        write_months()
+        return
     t0 = time.time()
     print('» market_data: building the dashboard’s market files', flush=True)
     perf = read_json(os.path.join(DOCS, 'live-perf.json'), {}) or {}
@@ -734,6 +810,10 @@ def main():
         log(f'yahoo: {len(ycl)}/{len(INDICES) + 1} index series')
     except Exception as e:
         log(f'yahoo failed: {e}')
+    try:
+        ycl = official_tail(ycl, sessions)
+    except Exception as e:
+        log(f'NSE index closes failed: {e} — keeping Yahoo’s')
 
     cons = {k: fetch_constituents(k) for k in CONSTITUENTS}
     log('constituents: ' + ', '.join(f'{k} {len(v)}' for k, v in cons.items()))
@@ -804,9 +884,7 @@ def main():
         log(f'nse-holidays.json failed: {e} — keeping the previous file')
 
     try:
-        bm = build_backtest_months()
-        if bm['books']:
-            write_json(os.path.join(SCR, 'backtest-months.json'), bm)
+        write_months()
     except Exception as e:
         log(f'backtest-months.json failed: {e} — keeping the previous file')
 

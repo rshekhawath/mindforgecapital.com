@@ -1058,7 +1058,13 @@
 // sign-up; the backtest's year is headed as the backtest's. Dashboard: "Where you stand" says it is the shares held now; MultiAsset's
 // funds have no Scanner links; the P/E and ROE chart keeps a far-out holding at its edge instead of flattening the rest.
 // (mfc-ret.js 9, mfc-simple.js 16, mfc-mine.js 3, mfc-quant.js 20, mfc-quant2.js 15, mfc-quant-report.js 8, mfc-quant.css 14.)
-const CACHE = 'mfc-v211';
+// v1.4.4 (mfc-v212): the six smaller things left over from that review. Quant view: one set of style tilts, the risk model's, in
+// "Factors and style"; the risk card says what the risk against the index is made of. Dashboard: "today" once on the holdings line;
+// the Integrity Score says where it stands among NSE companies. Homepage: the backtest's calendar reads the 2 KB months file, not a
+// whole strategy page; "Which of these happened to you?" is as wide as the cards around it. The market card's Midcap 150, Smallcap
+// 250 and India VIX come from NSE's own evening file, so they are no longer a session behind.
+// (mfc-quant.js 21, mfc-quant2.js 16, mfc-quant-report.js 9, mfc-quant.css 15, mfc-ret.js 10, mfc-ret.css 5, mfc-simple.js 17.)
+const CACHE = 'mfc-v212';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

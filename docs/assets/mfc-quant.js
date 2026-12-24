@@ -70,7 +70,7 @@
     calmar: 'Return a year divided by the largest fall.',
     capture: 'How much of the index’s average up day (or down day) the portfolio took.',
     rshare: 'Each name’s share of the portfolio’s total risk, from its weight, its swings and how it moves with the rest.',
-    tilt: 'The portfolio’s average, weighted by holding, against the index’s own companies, in standard deviations. 0 is the index.',
+    tilt: 'How far the portfolio’s average is from the index’s, weighted by holding. 0 is the index; 1 is one standard deviation, the usual spread between companies.',
     brinson: 'Splits the gap to the index into being heavier or lighter in an industry (allocation) and picking better or worse within it (selection).',
     impact: 'An estimate of how far your own order moves the price: the square-root rule traders use. An estimate, not a quote.',
     pe: 'Price over a year’s earnings, combined across holdings by weight of earnings (harmonic), so loss-makers don’t break it.',
@@ -413,7 +413,7 @@
       Object.keys(cons).forEach(function (k) { if (!seen[k]) as += cons[k]; });
       m.active = as / 2;
     }
-    // Q3: holdings-based tilts
+    // Q3: holdings-based tilts. v1.4.4: only a stand-in for the risk model's, which replace them once its file is in (tiltsFrom, below)
     var fc = base.fcols || [], ref = base.ref && base.ref[b];
     if (ref && b !== 'ma') m.tilts = STYLE.map(function (st) {
       var k = fc.indexOf(st[0]); if (k < 0 || !ref[k]) return null;
@@ -682,15 +682,40 @@
       ind.map(function (p) { return '<li><span class="q-bl">' + esc(p[0]) + '</span>' + bar(p[1], ind[0][1]) + '<span class="q-bv">' + pc(p[1]) + '</span></li>'; }).join('') + '</ul></div>' +
       '<p class="q-read">' + carries(m) + '</p></div>';
   }
+  /* v1.4.4 — one set of style tilts. This card and the risk model's each worked them out, one on the spread between the
+     index's own companies and one on the spread across the whole market, so "Size" read −0.33 here and −0.11 in the card
+     above. The model's are the ones shown, here and in the PDF; the risk card says what each adds to the risk instead.
+     The ones worked out in this file stand in only when the model can't be read. The list is drawn once it is known which,
+     so no figure changes on the screen. */
+  function sg2(z) { if (!ok(z)) return '—'; var t = f1(Math.abs(z), 2); return +t === 0 ? t : (z < 0 ? '−' : '+') + t; }
+  function tiltNote(m) { return '0 is the ' + shortB(m) + '’s own average company, weighted by size. 1 is the usual spread between ' + (m.tiltMkt ? 'NSE' : 'its') + ' companies (one standard deviation).'; }
+  function tiltBox(m) {
+    if (!m.tiltOk && W.mfcQuant2) return '';
+    return '<h3>Style tilts, against the index ' + tip('tilt', 'tilt') + '</h3><ul class="q-tilts">' + (m.tilts || []).map(function (t) {
+      return '<li><span class="q-bl">' + esc(t.name) + '</span>' + dbar(t.z) + '<span class="q-bv">' + sg2(t.z) + ' <small>' + word(t.z) + '</small></span></li>'; }).join('') + '</ul>' +
+      '<p class="q-note">' + esc(tiltNote(m)) + ' Bars run to ±3. Textbook measures on public data.</p>';
+  }
+  function tiltRead(m) {
+    var st = (m.d.mkt && m.d.mkt.styles) || [], big = null;
+    if (!m.tiltOk && W.mfcQuant2) return '';
+    (m.tilts || []).forEach(function (t) { if (ok(t.z) && (!big || Math.abs(t.z) > Math.abs(big.z))) big = t; });
+    var stMap = { mom12: 'momentum', roe: 'quality', ey: 'value', bp: 'value', vol120: 'lowvol' }, sw = big && st.filter(function (s2) { return s2.key === stMap[big.k]; })[0];
+    return big ? (Math.abs(big.z) < 0.35 ? 'No style tilt to speak of; the largest is <b>' : 'Your strongest tilt is <b>') + esc(big.name.toLowerCase()) + '</b>, ' + sg2(big.z) + (sw ? '. NSE’s ' + esc(sw.name) + ' index is ' + (sw.m1 < 0 ? 'down ' : 'up ') + Math.abs(sw.m1).toFixed(1) + '% over the past month.' : '.') : '';
+  }
+  function tiltsFrom(m, model) {               // called by mfc-quant2.js when its files are in: the model's tilts, or null when there is no model
+    if (model) { m.tilts = model; m.tiltMkt = 1; }
+    m.tiltOk = 1;
+    var c = D.getElementById('q-factors'), b = c && c.querySelector('.q-tiltbox'); if (!b) return;
+    b.innerHTML = tiltBox(m); b.hidden = false;
+    var r = [].filter.call(c.children, function (x) { return x.classList.contains('q-read'); })[0], t = tiltRead(m);
+    if (!r && t) { r = D.createElement('p'); r.className = 'q-read'; c.insertBefore(r, c.querySelector('.q-ask')); }
+    if (r) r.innerHTML = t;
+  }
   function q3(m) {
     if (m.b === 'ma') return '';
-    var st = (m.d.mkt && m.d.mkt.styles) || [], big = null;
-    (m.tilts || []).forEach(function (t) { if (ok(t.z) && (!big || Math.abs(t.z) > Math.abs(big.z))) big = t; });
+    var st = (m.d.mkt && m.d.mkt.styles) || [];
     var lensRow = LENS.map(function (l) { var s2 = 0, ws = 0; m.names.forEach(function (x) { var v = x.co && x.co[l[0]]; if (ok(v)) { s2 += x.w * v; ws += x.w; } }); return [l[1], ws > 0.4 ? s2 / ws : NaN, l[2]]; });
-    var stMap = { mom12: 'momentum', roe: 'quality', ey: 'value', bp: 'value', vol120: 'lowvol' }, sw = big && st.filter(function (s2) { return s2.key === stMap[big.k]; })[0];
-    var body = '<div class="q-sub"><h3>Style tilts, from the holdings ' + tip('tilt', 'tilt') + '</h3><ul class="q-tilts">' + (m.tilts || []).map(function (t) {
-      return '<li><span class="q-bl">' + esc(t.name) + '</span>' + dbar(t.z) + '<span class="q-bv">' + f1(t.z, 2) + ' <small>' + word(t.z) + '</small></span></li>'; }).join('') + '</ul>' +
-      '<p class="q-note">0 is the ' + esc(shortB(m)) + '’s own companies, weighted by size. Bars run to ±3 standard deviations. Textbook measures on public data.</p></div>';
+    var tb = tiltBox(m), body = '<div class="q-sub q-tiltbox"' + (tb ? '' : ' hidden') + '>' + tb + '</div>';
     if (m.reg) body += '<div class="q-sub"><h3>Style, from the daily returns</h3><div class="q-tw"><table class="q-t q-nostack"><thead><tr><th>Driver</th><th class="q-n">Loading</th><th class="q-n">± 95%</th></tr></thead><tbody>' +
       m.reg.names.map(function (nm, i) { return '<tr><td>' + esc(nm) + '</td><td class="q-n">' + f1(m.reg.b[i], 2) + '</td><td class="q-n">' + f1(1.96 * m.reg.se[i], 2) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       (m.split ? '<p class="q-note">What explained the moves: the market <b>' + pc(m.split.mkt, 0) + '</b>, styles' + (m.split.size ? ' and size' : '') + ' on top of it <b>' + pc(m.split.styles, 0) + '</b>, the companies themselves <b>' + pc(m.split.spec, 0) + '</b>. Styles are NSE’s four style indices, each less the Nifty 100.</p>' : '') + '</div>';
@@ -699,7 +724,7 @@
     if (st.length) body += '<div class="q-sub"><h3>Style weather</h3><div class="q-tw"><table class="q-t q-nostack"><thead><tr><th>Style index</th><th class="q-n">A month</th><th class="q-n">Since the rebalance</th></tr></thead><tbody>' +
       st.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td class="q-n ' + sg(x.m1) + '">' + spc(x.m1 / 100) + '</td><td class="q-n ' + sg(x.cyc) + '">' + spc(x.cyc / 100) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     return card('q-factors', 'Factors and style', body, { stamp: 'Holdings today · returns over ' + (m.ses.length - 1) + ' sessions',
-      reading: big ? 'Your strongest tilt is <b>' + esc(big.name.toLowerCase()) + '</b> (' + f1(big.z, 2) + ')' + (sw ? ', and ' + esc(sw.name) + ' is ' + (sw.m1 < 0 ? 'down ' : 'up ') + Math.abs(sw.m1).toFixed(1) + '% over the past month.' : '.') : '' });
+      reading: tiltRead(m) });
   }
   function qtile(k, v, sub, cls) { return '<div class="q-tile"><div class="q-tk">' + nb(k) + '</div><div class="q-tv' + (cls ? ' ' + cls : '') + '">' + v + '</div><div class="q-ts">' + seps(sub) + '</div></div>'; }
   function q4(m) {
@@ -1483,7 +1508,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=8'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=9'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};
@@ -1568,6 +1593,7 @@
           TIP: TIP, LENS: LENS, shortB: shortB, indKey: indKey, word: word, cell: cell, pcTiny: pcTiny, took: took, exitTile: exitTile, stressData: stressData, btData: btData, sinceStart: sinceStart,
           // v1.3.7 — one source for the words and the sums both print
           mixTiles: mixTiles, mixRead: mixRead, mixFacts: mixFacts, replayNote: replayNote, lossNote: lossNote, oosNote: oosNote, scatter: scatter, shape: shape, carries: carries, stressNote: stressNote, shockNote: shockNote,
+          tiltsFrom: tiltsFrom, tiltNote: tiltNote, sg2: sg2,      // v1.4.4
           flagList: flagList, taxNow: taxNow, taxNote: taxNote, hiLo: hiLo, lender: lender, issued: issued, rankWord: rankWord,
           render: function () { if (M) { var y = W.scrollY; render(M); W.scrollTo(0, y); } } }
   };
