@@ -5525,6 +5525,7 @@ function _atxWire(){
 function atxOpen(ev){
   if (ev) ev.preventDefault();
   window._atxForce = true;
+  document.documentElement.setAttribute('data-atx', 'on');   // v1.4.5: it was set only while a page loads with #advance-tax in its address, so from the page itself the card stayed hidden
   renderAdvTaxCard();
   var card = document.getElementById('atx-card'), d = document.getElementById('advance-tax');
   if (!card || card.hidden || !d) return;

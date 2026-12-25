@@ -459,7 +459,7 @@
       { h: tiles([{ k: 'Your return', v: h.spc(s2.ret), s: 'Index ' + h.spc(s2.bret), c: sgn(s2.ret) }, { k: 'Volatility', v: h.pc(s2.vol), s: 'a year' }, { k: 'Beta', v: h.f1(s2.beta, 2), s: 'tracking error ' + h.pc(s2.te) }, { k: 'Max drawdown', v: h.pc(s2.mdd), s: 'information ratio ' + h.f1(s2.ir, 2) }]) },
       { h: h3('Below your previous high') + chart(FULL, 100, [{ v: s2.U, c: RED, fill: 'rgba(180,35,24,.1)' }], { y: p0, zero: 1, ticks: monthTicks(m.ses.slice(s2.i0, s2.i0 + s2.U.length)) }) },
       { h: two(facts([['Sharpe', h.f1(s2.sharpe, 2)], ['Sortino', h.f1(s2.sortino, 2)], ['Calmar', h.f1(s2.calmar, 2)]]), facts([['Upside and downside capture', h.pc(s2.upCap, 0) + ' and ' + h.pc(s2.dnCap, 0)], ok(s2.hit) ? ['Names that beat the index', h.pc(s2.hit, 0) + ' of ' + s2.hitN] : null, ok(s2.wl) ? ['Win to loss', h.f1(s2.wl, 2)] : null])) },
-      { h: note('From the orders you recorded; deposits and sales are flows, not returns. Before brokerage and tax.' + (s2.n < 120 ? ' <b>' + s2.n + ' sessions</b> is too short to judge the ratios; they settle after about six months.' : '')) }] };
+      { h: note('From ' + (s2.src || 'your orders on record') + '; deposits and sales are flows, not returns. Before brokerage and tax.' + (s2.n < 120 ? ' <b>' + s2.n + ' sessions</b> is too short to judge the ratios; they settle after about six months.' : '')) }] };
   }
 
   function secStrategy() {

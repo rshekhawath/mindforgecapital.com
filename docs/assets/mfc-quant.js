@@ -258,7 +258,7 @@
   function sigNow() {
     var s = S(); if (!s || !s.stocks().length) return '';
     var hn = holdingsNow();
-    return [bookOf(), hn.src, s.amount()].concat(hn.list.map(function (h) { return h.t + ':' + h.q + ':' + h.p; })).join('|');
+    return [bookOf(), hn.src, s.amount(), hn.demo || !s.ledgerT ? '' : s.ledgerT()].concat(hn.list.map(function (h) { return h.t + ':' + h.q + ':' + h.p; })).join('|');
   }
   function whenBook() { return new Promise(function (res) { (function w() { if (sigNow()) res(); else setTimeout(w, 250); })(); }); }
   var M = null, busy = null, busyKey = '', lastFetch = null;
@@ -275,11 +275,11 @@
       .then(function (all) {                       // v1.3.7: a name bought and sold since: its splits, so both orders are in today's shares
         var on = {}, sold = {}; hn.list.forEach(function (h) { on[h.t] = 1; });
         if (!hn.demo && s.ledger) s.ledger().forEach(function (r) { if (r[2] === 'S' && !on[r[1]]) sold[r[1]] = 1; });
-        var ks = Object.keys(sold); all.sx = {};
-        return Promise.all(ks.map(function (t) { return J('/screener/qx/' + fname(t) + '.json').then(function (q) { if (q && q.x) all.sx[t] = q.x; }); })).then(function () { return all; });
+        var ks = Object.keys(sold); all.sx = {}; all.sc = {};        // v1.4.5: and its closes, for a sale recorded without a price
+        return Promise.all(ks.map(function (t) { return J('/screener/qx/' + fname(t) + '.json').then(function (q) { if (q && q.x) all.sx[t] = q.x; if (q && q.c) all.sc[t] = q.c; }); })).then(function () { return all; });
       })
       .then(function (all) {
-        var d = { sx: all.sx }; keys.forEach(function (k, i) { d[k] = all[i]; });
+        var d = { sx: all.sx, sc: all.sc }; keys.forEach(function (k, i) { d[k] = all[i]; });
         var n = hn.list.length, qx = all.slice(keys.length, keys.length + n), co = all.slice(keys.length + n);
         if (busyKey !== key) return busy;            // the book changed while these were loading: the newer build is the answer
         M = compute(b, hn, d, qx, co); M.key = key;
@@ -1205,7 +1205,7 @@
     var turn = 0; Object.keys(keys).forEach(function (k) { var a = cur[k] || 0, b = tw[k] || 0; turn += Math.abs(b - a); if (!a && b) inn.push(k); else if (a && !b) out.push(k); else if (T[k] && curQ[k] !== Number(T[k].q)) rez++; });   // v1.3.5: a resize is a change in shares; weights drift with prices on their own
     turn /= 2;
     var cost = costs(m), L = orders(m), sf = 0, base2 = 0, nF = 0;   // v1.3.7: a fill over 35% from the list's price is a split not on file yet, or a slip of the keyboard: left out
-    L.forEach(function (r) { var lp = Number(r[5]), fp = Number(r[4]), q = Number(r[3]); if (!(lp > 0 && fp > 0 && q > 0) || Math.abs(fp / lp - 1) > 0.35) return; var sd2 = r[2] === 'S' ? 1 : -1; sf += q * (fp - lp) * sd2; base2 += q * lp; nF++; });
+    L.forEach(function (r) { if (r[6]) return; var lp = Number(r[5]), fp = Number(r[4]), q = Number(r[3]); if (!(lp > 0 && fp > 0 && q > 0) || Math.abs(fp / lp - 1) > 0.35) return; var sd2 = r[2] === 'S' ? 1 : -1; sf += q * (fp - lp) * sd2; base2 += q * lp; nF++; });
     var held = m.src === 'held', trade = cost ? Math.min(cost.buy, cost.sell) / m.value : 0;   // v1.3.7: turnover is what the orders swap: the lesser of buys and sells, as funds report it, so money added is not turnover. It printed the drift in weights: "2%" beside ₹307 of sales
     return card('q-rebal', 'The rebalance', '<ul class="q-facts"><li>' + (!held ? 'No holdings recorded yet: all <b>' + inn.length + '</b> on the list are to buy' : held && !inn.length && !out.length && !rez ? 'Your shares match the list' + (turn >= 0.005 ? '. Prices have moved <b>' + pc(turn, 0) + '</b> of the weights since' : '') : 'One-way turnover <b>' + (held ? (trade < 0.0005 ? 'under 0.1%' : pc(trade, trade < 0.1 ? 1 : 0)) : '—') + '</b>' + (held ? ' · ' + inn.length + ' in, ' + out.length + ' out, ' + rez + ' resized' : '')) + '</li>' +
       (cost ? '<li>' + seps('Estimated costs <b>' + inr(cost.ch + cost.imp) + '</b> (' + bpw(cost.bps) + ') · buys ' + inr(cost.buy) + ', sells ' + inr(cost.sell) + ' · cash ' + (cost.buy > cost.sell ? 'needed ' + inr(cost.buy - cost.sell) : 'freed ' + inr(cost.sell - cost.buy))) + '</li>' : '<li>Nothing to trade against the list.</li>') +
@@ -1219,7 +1219,7 @@
   function runDay(k) { var a = /^(\d{4})(\d{2})(\d{2})/.exec(String(k || '')), b2 = /^d(\d{4}-\d{2}-\d{2})/.exec(String(k || '')); return a ? a[1] + '-' + a[2] + '-' + a[3] : b2 ? b2[1] : null; }
   function listDates() {
     var s = S(), sub = W._currentSub || {}, out = { placed: null, prevDay: null, prev: {}, cur: {} };
-    try { var e = s.doneAll()[s.bookKey()]; if (e && e.on && e.c === s.cycleId() && e.t) out.placed = String(e.t).slice(0, 10); } catch (x) {}
+    try { var e = s.doneAll()[s.bookKey()]; if (e && e.on && e.c === s.cycleId() && e.t) out.placed = s.istDay ? s.istDay(e.t) : String(e.t).slice(0, 10); } catch (x) {}
     try { var o = JSON.parse(localStorage.getItem('mfc_book_hist_v1') || '{}') || {}, sl = o[String(sub.strategy || '')] || o[String(s.strat() || '')];
       if (sl && sl.prev) { (sl.prev.tickers || []).forEach(function (t) { out.prev[t] = 1; }); out.prevDay = runDay(sl.prev.key) || String(sl.prev.when || '').slice(0, 10) || null; }
       if (sl && sl.cur) (sl.cur.tickers || []).forEach(function (t) { out.cur[t] = 1; });
@@ -1237,29 +1237,70 @@
   /* v1.3.7: orders recorded before a split or a bonus, in today's shares: the same money, more shares, a lower price each */
   function footing(L, spl, px) {
     return L.map(function (r) {
-      var day = String(r[0]).slice(0, 10), z = spl[r[1]] || [], k = z.reduce(function (a, v) { return day < v[0] ? a * v[1] : a; }, 1), p = Number(r[4]) / k, lp = Number(r[5]) / k;
+      var day = String(r[7] || r[0]).slice(0, 10), z = spl[r[1]] || [], k = z.reduce(function (a, v) { return day < v[0] ? a * v[1] : a; }, 1), p = Number(r[4]) / k, lp = Number(r[5]) / k;
       // recorded after it, against a list that still had the old price: the close of that day says which of the two prices is old
       var c = z.length && px ? px(r[1], day) : 0; if (c > 0) z.forEach(function (v) { if (day >= v[0] && daysBetween(v[0], day) < 45) { if (oldPx(p, c, v[1])) p /= v[1]; if (oldPx(lp, c, v[1])) lp /= v[1]; } });
-      return [r[0], r[1], r[2], Number(r[3]) * k, p, lp];
+      var o = r.slice(); o[3] = Number(r[3]) * k; o[4] = p; o[5] = lp; return o;      // v1.4.5: with how the row is known (mfc-simple.js, the ledger)
     });
   }
   function oldPx(p, now, f) { return p > 0 && Math.abs(Math.log(p / (now * f))) < Math.abs(Math.log(p / now)); }
   /* the recorded orders in today's shares, for the tax lots and the fills */
   function orders(m) {
-    var spl = {}, by = {}, sx = m.d.sx || {}; Object.keys(sx).forEach(function (t) { spl[t] = sx[t]; }); m.names.forEach(function (x) { spl[x.t] = x.spl; by[x.t] = x.c; });
-    return footing(S().ledger(), spl, function (t, day) { var c = by[t], i; if (!c) return 0; for (i = m.ses.length - 1; i >= 0; i--) if (m.ses[i] <= day && ok(c[i])) return c[i]; return 0; });
+    var spl = {}, sx = m.d.sx || {}; Object.keys(sx).forEach(function (t) { spl[t] = sx[t]; }); m.names.forEach(function (x) { spl[x.t] = x.spl; });
+    return footing(S().ledger(), spl, function (t, day) { return closeOn(m, t, day); });
   }
-  function lots(m) {                         // FIFO lots from the ledger; holdings it can't explain are dated from the lists (F7)
-    var LD = listDates(), L = orders(m).sort(function (a, z) { return String(a[0]).localeCompare(String(z[0])); }), book = {}, realised = [], fyStart = fy(), now = today();
-    L.forEach(function (r) {
-      var t = r[1], q = Number(r[3]), p = Number(r[4]); if (!(q > 0)) return; var b = book[t] = book[t] || [];
-      if (r[2] === 'B') b.push({ d: r[0], q: q, p: p });
-      else { var left = q; while (left > 0 && b.length) { var l = b[0], u = Math.min(left, l.q); if (r[0] >= fyStart) realised.push({ t: t, q: u, g: u * (p - l.p), k: bucket(taxKind({ t: t }), isLt(l.d, r[0])) }); l.q -= u; left -= u; if (!l.q) b.shift(); } }
+  function closeOn(m, t, day) {                // a name's official close on a day, or the last one before it; 0 where there is none
+    var x = m.names.filter(function (y) { return y.t === t; })[0], c = x ? x.c : (m.d.sc || {})[t], i; if (!c) return 0;
+    for (i = m.ses.length - 1; i >= 0; i--) if (m.ses[i] <= day && ok(c[i])) return c[i];
+    return 0;
+  }
+  /* v1.4.5 — THE RECORD: the orders, oldest first, with the shares held before the first of them, so the rows always come to the shares in
+     hand. `from` is the day it is whole from (`after`: from after that day). `gap`: a sale can have been made earlier in this tax year. The
+     record began with v1.2.0 (16 Dec 2026), and until v1.4.5 the "Rebalance done" tick wrote nothing to it, so an empty record did not mean
+     that nothing was sold: the Tax card said "Realised this year ₹0" and "estimated tax so far ₹0" to members who had just sold. */
+  function record(m) {
+    var s = S(), L = orders(m).map(function (r, i) { return [r, i]; }).sort(function (a, z) { return a[0][0] < z[0][0] ? -1 : a[0][0] > z[0][0] ? 1 : a[1] - z[1]; }).map(function (x) { return x[0]; }),
+      F = s.ledgerFrom ? s.ledgerFrom() : { d: '' }, from = F.d, LD = listDates(), H = {}, net = {}, sold = {}, paid = {}, add = [];
+    if (m.src === 'held') m.names.forEach(function (x) { H[x.t] = x; });
+    L.forEach(function (r) { var t = r[1], q = Number(r[3]); net[t] = (net[t] || 0) + (r[2] === 'S' ? -q : q); if (r[2] === 'S') sold[t] = 1; else paid[t] = (paid[t] || 0) + q * r[4]; });
+    function excess(t, n) {                    // the record has more than is held: the estimates give way, and what is left went at a price nobody recorded
+      for (var i = L.length - 1; i >= 0 && n > 0; i--) if (L[i][1] === t && L[i][2] === 'B' && (L[i][6] === 'e' || L[i][6] === 'o')) { var u = Math.min(n, L[i][3]); L[i][3] -= u; n -= u; }
+      if (n >= 1) { L.push([today(), t, 'S', n, 0, 0, 'x']); sold[t] = 1; }
+    }
+    Object.keys(H).forEach(function (t) {
+      var x = H[t], miss = Number(x.q) - (net[t] || 0), p = x.p, d = '', est = '', c;
+      if (net[t] && Math.abs(miss) < 1) return;                           // a split's part share
+      if (miss < 0) { excess(t, -miss); return; }
+      if (paid[t] && !sold[t]) { c = (x.q * x.p - paid[t]) / miss; if (c > x.p / 3 && c < x.p * 3) p = c; }   // the earlier shares' own price, out of the average
+      if (LD.prev[t] && LD.prevDay) { d = LD.prevDay; est = 'or earlier'; } else if (LD.placed) { d = LD.placed; est = 'list'; }
+      add.push([from || today(), t, 'B', miss, p, 0, 'o', '', d, est]);
+    });
+    Object.keys(net).forEach(function (t) { if (H[t]) return; if (net[t] <= -1) add.push([from || today(), t, 'B', -net[t], 0, 0, 'o', '', '', '']); else if (net[t] >= 1) excess(t, net[t]); });
+    var gap = (!from ? m.src === 'held' : from > fy() || F.after && from === fy()) && !!(s.soldBefore && s.soldBefore(from || today()));
+    return { gap: gap, rows: add.concat(L).filter(function (r) { return r[3] > 0; }), from: from, after: !!F.after, sold: sold, est: L.filter(function (r) { return r[6] === 'e'; }).length };
+  }
+  function lots(m) {                         // FIFO lots from the record (F7: shares held before it are dated from the lists)
+    var rec = m.rec = record(m), book = {}, realised = [], fyStart = fy(), now = today();
+    rec.sales = rec.soft = rec.bare = rec.unk = 0;
+    rec.rows.forEach(function (r) {
+      var t = r[1], how = r[6] || '', b = book[t] = book[t] || [];
+      if (r[2] === 'B') { b.push({ d: how === 'o' ? r[8] || null : r[0], q: Number(r[3]), p: Number(r[4]), how: how, est: how === 'o' ? (r[9] == null ? 'or earlier' : r[9]) : how === 'e' ? 'list' : '' }); return; }
+      var typed = Number(r[4]) > 0, p = how === 'x' ? 0 : Number(r[4]) || closeOn(m, t, r[0]) || Number(r[5]) || 0, left = Number(r[3]), got = [], lost = !(p > 0);
+      while (left > 0 && b.length) {
+        var l = b[0], u = Math.min(left, l.q); if (!(l.p > 0)) lost = true;
+        got.push({ t: t, q: u, g: u * (p - l.p), k: bucket(taxKind({ t: t }), !!l.d && isLt(l.d, r[0])) });
+        l.q -= u; left -= u; if (l.q < 1e-6) b.shift();
+      }
+      if (r[0] < fyStart || rec.gap && (r[0] < rec.from || r[0] === rec.from && rec.after && !how)) return;
+      rec.sales++; if (lost || left >= 1) { rec.unk++; return; }          // no price, or no cost: left out, and the card says so
+      if (how === 'e') rec.soft++; else if (!typed) rec.bare++;
+      realised = realised.concat(got);
     });
     if (m.src === 'model') return realised;       // v1.3.7: the list as if placed: it printed a "gain on paper", and a tax on it, for shares nobody had bought
     m.names.forEach(function (x) {
-      var b = book[x.t] || [], inL = b.reduce(function (a, l) { return a + l.q; }, 0), kind = taxKind(x);
-      if (x.q > inL) { var d0 = null, est = ''; if (LD.prev[x.t] && LD.prevDay) { d0 = LD.prevDay; est = 'or earlier'; } else if (LD.placed) { d0 = LD.placed; est = 'list'; } b.unshift({ d: d0, q: x.q - inL, p: x.p, est: est }); }
+      var b = book[x.t] || [], kind = taxKind(x), cost = b.reduce(function (a, l) { return a + l.q * l.p; }, 0);
+      // none of it recorded order by order, and none sold: the average price on the member's page is what these shares cost
+      if (cost > 0 && x.p > 0 && !rec.sold[x.t] && b.every(function (l) { return l.how; })) b.forEach(function (l) { l.p *= x.q * x.p / cost; });
       x.lots = b;
       var first = b.filter(function (l) { return l.d; })[0]; x.held = first ? daysBetween(first.d, now) : NaN; x.heldEst = first ? first.est || '' : '';
       var lt = b.every(function (l) { return l.d && isLt(l.d, now); });
@@ -1302,21 +1343,29 @@
     if (m.demo) return lock('q-tax', 'Tax', 'Each holding’s lots: days held, short- or long-term, days until long-term, and the tax if sold today' + (m.b === 'ma' ? ', at each fund’s own rate' : '') + '. This year’s realised gains and the ₹1.25 lakh long-term exemption left.');
     if (m.src === 'model') return card('q-tax', 'Tax', '<p class="q-p">No holdings are recorded yet, so there is nothing to tax. Once you have placed the list and ticked “Rebalance done”, this shows each holding’s days held, its term and the tax if you sold today.</p>', { stamp: 'From the orders this page recorded' });
     var X = taxNow(m), st = X.st, lt = X.lt, soFar = X.soFar, exU = X.used, unk = X.unk, G = X.G, nS = X.nS, nL = X.nL, soon = X.soon, inc = X.inc, ma = m.b === 'ma';
+    /* v1.4.5: a figure only for the sales on record. `gap`: some can have come before the record; `blank`: none that is on it has a price */
+    var rec = m.rec || {}, gap = rec.gap, n = rec.sales || 0, nU = rec.unk || 0, nE = rec.soft || 0, nC = rec.bare || 0, blank = (gap || nU) && n === nU, late = rec.after, fd = gap && rec.from ? dayP(rec.from, today()) : '', sales = function (k) { return k + ' sale' + (k === 1 ? '' : 's'); };
+    var pnl = 'in your broker’s tax P&amp;L', rest = '. Any sales ' + (late ? 'up to that day' : 'before that') + ', from ' + day(fy()) + ', are ' + pnl + '.';
     return card('q-tax', 'Tax', '<div class="q-tiles">' + qtile('Gain on paper', inr(G), 'at today’s prices', sg(G)) + qtile('Tax if sold today', inr(Math.max(0, inc)), inc < -0.5 ? 'selling all of it would cut this year’s tax by ' + inr(-inc) : 'all of it: losses set off, ₹1.25 lakh long-term exempt' + (ma ? ' on Indian share funds' : '')) +
       qtile('Short-term', nS + nL ? nS + ' of ' + (nS + nL) : '—', nS + nL ? (soon ? soon + ' turn long-term within 60 days' : (ma ? 'funds held up to a year; bonds are always at your slab' : 'names held up to a year')) : 'no dates recorded yet') +
-      qtile('Realised this year', inr(st + lt), 'exemption used ' + inr(exU) + ' of ' + inr(TAX.exempt), (st + lt) ? sg(st + lt) : '') + '</div>' +
+      (blank ? qtile('Realised this year', '—', gap ? (fd ? 'sales ' + (late ? 'up to ' : 'before ') + fd + ' aren’t counted here' : 'no orders on record yet') : 'no price on record for ' + sales(nU))
+        : qtile('Realised this year', inr(st + lt), gap ? (late ? 'after ' : 'since ') + fd + '; earlier sales aren’t counted' : 'exemption used ' + inr(exU) + ' of ' + inr(TAX.exempt), (st + lt) ? sg(st + lt) : '')) + '</div>' +
       '<div class="q-tw q-gap"><table class="q-t q-nostack q-taxt"><thead><tr><th scope="col">Name</th><th scope="col" class="q-n q-wo">Days held</th><th scope="col" class="q-wo">Term</th><th scope="col" class="q-n q-wo">Days to long-term</th><th scope="col" class="q-n">Gain</th><th scope="col" class="q-n">Tax<span class="q-wo"> if sold today</span></th></tr></thead><tbody>' +
       m.names.map(function (x) {
         var held = (x.heldEst === 'or earlier' && ok(x.held) ? 'at least ' : '') + fmt(x.held, 'int');
         var line = x.term ? esc(x.term) + (x.term === 'Slab rate' ? ', however long it is held' : x.term === 'Short-term' && ok(x.toLt) ? ' for ' + Math.round(x.toLt) + ' more day' + (Math.round(x.toLt) === 1 ? '' : 's') : ok(x.held) ? ' · held ' + held + ' days' : '') : 'dates not recorded';
         return '<tr><th scope="row">' + esc(x.n) + '<small class="q-nar">' + line + '</small></th><td class="q-n q-wo">' + held + (x.heldEst ? '<small>from your lists</small>' : '') + '</td><td class="q-wo">' + (x.term ? '<span class="q-term q-term-' + (x.term === 'Short-term' ? 's' : 'l') + '">' + esc(x.term) + '</span>' : '—') + '</td><td class="q-n q-wo">' + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      '<ul class="q-facts"><li>Realised this financial year (from ' + day(fy()) + '): <span class="q-nw">short-term <b class="' + sg(st) + '">' + inr(st) + '</b></span>, <span class="q-nw">long-term <b class="' + sg(lt) + '">' + inr(lt) + '</b></span></li>' +
-      '<li>' + seps('Long-term exemption: <b>' + inr(exU) + '</b> used of ' + inr(TAX.exempt) + (ma ? ' (Indian share funds only)' : '') + ' · estimated tax so far <b>' + inr(soFar) + '</b>') + '</li>' +
+      '<ul class="q-facts">' + (blank ? (!gap ? '' : fd ? '<li>The record of your orders here begins ' + (late ? 'after' : 'on') + ' <b>' + fd + '</b>' + (n ? '' : ', and nothing has been sold since') + rest + '</li>' : '<li>No orders are on record here yet. Any sales from ' + day(fy()) + ' are ' + pnl + '.</li>') :
+        '<li>' + (gap ? 'Realised ' + (late ? 'after ' : 'since ') + fd : 'Realised this financial year (from ' + day(fy()) + ')') + ': <span class="q-nw">short-term <b class="' + sg(st) + '">' + inr(st) + '</b></span>, <span class="q-nw">long-term <b class="' + sg(lt) + '">' + inr(lt) + '</b></span>' + (gap ? rest : '') + '</li>' +
+        '<li>' + seps('Long-term exemption: <b>' + inr(exU) + '</b> used' + (gap ? ' on these' : '') + ' of ' + inr(TAX.exempt) + (ma ? ' (Indian share funds only)' : '') + ' · estimated tax ' + (gap ? 'on these' : 'so far') + ' <b>' + inr(soFar) + '</b>') + '</li>') +
+      (nE ? '<li>' + (nE === n ? (n === 1 ? 'This sale is an estimate' : 'These ' + sales(n) + ' are estimates') : '<b>' + nE + '</b> of the ' + sales(n) + (nE === 1 ? ' is an estimate' : ' are estimates')) + ', at the price when you ticked “Rebalance done”. Your broker’s tax P&amp;L has the exact one' + (nE === 1 ? '' : 's') + '.</li>' : '') +
+      (nC ? '<li><b>' + sales(nC) + '</b> had no price typed, so that day’s closing price is used.</li>' : '') +
+      (nU ? '<li><b>' + sales(nU) + '</b> left out: ' + (nU === 1 ? 'its' : 'their') + ' price, or what the shares cost, is not on record.</li>' : '') +
       '<li>Advance tax: <a href="dashboard.html#advance-tax">the dates and the calculator →</a></li></ul>' +
       (unk ? '<p class="q-note">' + unk + ' name' + (unk === 1 ? '' : 's') + ' were bought before this page kept a record, so ' + (unk === 1 ? 'its' : 'their') + ' dates are unknown and counted as short-term at the average price.</p>' : '') +
       (m.names.some(function (x) { return x.heldEst; }) ? '<p class="q-note">“From your lists”: dated from when you placed this list, or, for a name also in your previous list, from that list’s day (“at least”: you may have bought it earlier). Each order you record here replaces the estimate.</p>' : '') +
       '<p class="q-note">' + taxNote(m) + '</p>',
-      { stamp: 'From the orders this page recorded' });
+      { stamp: 'From your holdings and the orders on record' });
   }
   function btData(m) {                        // v1.3.4: shared with the PDF
     var bm = m.d.btm && m.d.btm.books && m.d.btm.books[m.b]; if (!bm) return null;
@@ -1346,23 +1395,27 @@
       { stamp: 'Backtest · ' + v.length + ' months' });
   }
 
-  /* the "Since you started" lens: the member's own path, rebuilt from the orders this page recorded (the ledger).
+  /* the "Since you started" lens: the member's own path, rebuilt from the record (record(), above).
      Value each session = shares held that day × that day's official close; a day's buys and sells are flows, not
-     returns. From 30 days after the first recorded order. */
+     returns. From 30 days after the record begins. */
   function sinceStart(m) {
-    var L = S().ledger().slice().sort(function (a, z) { return String(a[0]).localeCompare(String(z[0])); }), spl = {};
-    if (!L.length) return { wait: 'It starts from the first orders you record on this page.' };
-    var d0 = String(L[0][0]).slice(0, 10), ready = new Date(new Date(d0).getTime() + 30 * 864e5);
-    if (Date.now() < ready.getTime()) return { wait: 'It shows from ' + dayY(ready.toISOString()) + ', 30 days after your first recorded order (' + dayY(d0) + ').' };
-    var i0 = m.ses.findIndex ? m.ses.findIndex(function (s2) { return s2 >= d0; }) : -1; if (i0 < 1) return { wait: 'Your first recorded order is older than the year of closes this view holds.' };
-    var closes = {}; m.names.forEach(function (x) { closes[x.t] = x.c; spl[x.t] = x.spl; });
+    var s = S(), rec = m.rec || record(m), L = rec.rows, d0 = rec.from;
+    if (s.isPaper && s.isPaper()) return { wait: 'You are watching on paper, so no shares are held. It starts once you place a list.' };
+    if (!d0 || !L.length) return { wait: 'It starts once you have placed a list here: record each order, or tick “Rebalance done”.' };
+    var ready = new Date(new Date(d0).getTime() + 30 * 864e5);
+    if (Date.now() < ready.getTime()) return { wait: 'It shows from ' + dayY(ready.toISOString()) + ', 30 days after ' + (L[0][6] === 'o' ? 'this page’s record of your shares begins' : 'your first order on record') + ' (' + dayY(d0) + ').' };
+    var i0 = m.ses.findIndex ? m.ses.findIndex(function (s2) { return s2 >= d0; }) : -1; if (i0 < 1) return { wait: 'Your record is older than the year of closes this view holds.' };
+    var closes = {}; m.names.forEach(function (x) { closes[x.t] = x.c; });
     var need = {}; L.forEach(function (r) { if (!closes[r[1]]) need[r[1]] = 1; });
-    return Promise.all(Object.keys(need).map(function (t) { return J('/screener/qx/' + fname(t) + '.json').then(function (q) { closes[t] = q && q.c; spl[t] = q && q.x; }); })).then(function () {
-      L = footing(L, spl);                   // v1.3.7: the closes are in today's shares, so the orders are too
-      var pos = {}, li = 0, V = [], R = [], prev = null;
+    return Promise.all(Object.keys(need).map(function (t) { return J('/screener/qx/' + fname(t) + '.json').then(function (q) { closes[t] = q && q.c; }); })).then(function () {
+      var pos = {}, li = 0, V = [], R = [], prev = null;      // v1.3.7: the closes are in today's shares, so the orders are too
       for (var i = i0; i < m.ses.length; i++) {
         var flow = 0;
-        while (li < L.length && String(L[li][0]).slice(0, 10) <= m.ses[i]) { var r = L[li], q = Number(r[3]) * (r[2] === 'S' ? -1 : 1); pos[r[1]] = (pos[r[1]] || 0) + q; flow += q * Number(r[4]); li++; }
+        while (li < L.length && String(L[li][0]).slice(0, 10) <= m.ses[i]) {
+          // v1.4.5: only an order the member recorded has a price of its own. The rest come in and go out at the day's close: a list's price from days before would be a gain of that one day
+          var r = L[li], q = Number(r[3]) * (r[2] === 'S' ? -1 : 1), c1 = closes[r[1]], pr = r[6] || !(r[4] > 0) ? 0 : Number(r[4]);
+          pos[r[1]] = (pos[r[1]] || 0) + q; flow += q * (pr || (c1 && ok(c1[i]) ? c1[i] : 0)); li++;
+        }
         var v = 0; Object.keys(pos).forEach(function (t) { var c = closes[t]; if (c && ok(c[i]) && pos[t] > 0) v += pos[t] * c[i]; });
         if (prev != null && prev > 0) R.push((v - flow) / prev - 1); prev = v; V.push(v);
       }
@@ -1373,13 +1426,15 @@
       var up = [], upb = [], dw = [], dwb = []; R.forEach(function (x, k) { if (!ok(rb[k])) return; if (rb[k] > 0) { up.push(x); upb.push(rb[k]); } else if (rb[k] < 0) { dw.push(x); dwb.push(rb[k]); } });
       var mddR = (drawdowns(tot)[0] || { d: 0 }).d;
       // hit rate: each name bought, from its first recorded buy, against the index over the same days
-      var first = {}; L.forEach(function (r) { if (r[2] === 'B' && !first[r[1]]) first[r[1]] = { d: String(r[0]).slice(0, 10), p: Number(r[4]) }; });
-      var ex = []; Object.keys(first).forEach(function (t) { var f = first[t], c = closes[t], j = m.ses.findIndex ? m.ses.findIndex(function (s2) { return s2 >= f.d; }) : -1; if (!c || j < 1 || !(f.p > 0)) return;
-        var lastC = null; for (var k = c.length - 1; k >= 0; k--) if (ok(c[k])) { lastC = c[k]; break; } var bc0 = m.base.bench[m.b].c, b0 = bc0[j - 1], b1 = bc0[bc0.length - 1]; if (!lastC || !b0 || !b1) return; ex.push(lastC / f.p - 1 - (b1 / b0 - 1)); });
+      var first = {}, had = {}; L.forEach(function (r) { if (r[6] === 'o') had[r[1]] = 1; else if (r[2] === 'B' && !first[r[1]] && !had[r[1]]) first[r[1]] = { d: String(r[0]).slice(0, 10), p: r[6] ? 0 : Number(r[4]) }; });   // v1.4.5: not a name held before the record: its day is not known
+      var ex = []; Object.keys(first).forEach(function (t) { var f = first[t], c = closes[t], j = m.ses.findIndex ? m.ses.findIndex(function (s2) { return s2 >= f.d; }) : -1; if (!c || j < 1) return;
+        var p0 = f.p || c[j]; if (!(p0 > 0)) return;                       // an estimate counts from that day's close, and so does the index beside it
+        var lastC = null; for (var k = c.length - 1; k >= 0; k--) if (ok(c[k])) { lastC = c[k]; break; } var bc0 = m.base.bench[m.b].c, b0 = bc0[f.p ? j - 1 : j], b1 = bc0[bc0.length - 1]; if (!lastC || !b0 || !b1) return; ex.push(lastC / p0 - 1 - (b1 / b0 - 1)); });
       var win = ex.filter(function (v) { return v > 0; }), los = ex.filter(function (v) { return v <= 0; });
       return { n: n, from: m.ses[i0], ret: tot[tot.length - 1] - 1, bret: btot[btot.length - 1] - 1, vol: vR, beta: beta(R, rb), te: sd(act) * Math.sqrt(252),
                ir: (ann(tot[tot.length - 1]) - ann(btot[btot.length - 1])) / (sd(act) * Math.sqrt(252)), mdd: mddR, U: under(tot), R: R, i0: i0,
                sharpe: sharpeOf(R, rf, 252), sortino: sortinoOf(R, rf, 252), calmar: mddR ? aR / Math.abs(mddR) : NaN, upCap: mean(up) / mean(upb), dnCap: mean(dw) / mean(dwb),
+               src: 'your shares and orders on record' + (rec.est ? ' (' + rec.est + ' order' + (rec.est === 1 ? '' : 's') + ' estimated when you ticked “Rebalance done”)' : ''),
                hit: ex.length ? win.length / ex.length : NaN, hitN: ex.length, wl: win.length && los.length ? mean(win) / Math.abs(mean(los)) : NaN };
     });
   }
@@ -1399,7 +1454,7 @@
           '<li>Upside capture <b>' + pc(s2.upCap, 0) + '</b> · downside capture <b>' + pc(s2.dnCap, 0) + '</b> ' + tip('capture', 'capture') + '</li>' +
           (ok(s2.hit) ? '<li>Hit rate <b>' + pc(s2.hit, 0) + '</b> of ' + s2.hitN + ' names beat the index from the day you bought them · win/loss <b>' + f1(s2.wl, 2) + '</b></li>' : '') + '</ul>' +
           (W.mfcQuant2 ? W.mfcQuant2.since(m, s2) : '') +
-          '<p class="q-note">' + s2.n + ' sessions from ' + dayY(s2.from) + ', from the orders you recorded; deposits and sales are flows, not returns.</p>';
+          '<p class="q-note">' + s2.n + ' sessions from ' + dayY(s2.from) + ', from ' + s2.src + '; deposits and sales are flows, not returns.</p>';
       });
     }, 0);
     return box;
@@ -1508,7 +1563,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=9'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=10'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};

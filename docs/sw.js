@@ -1064,7 +1064,12 @@
 // whole strategy page; "Which of these happened to you?" is as wide as the cards around it. The market card's Midcap 150, Smallcap
 // 250 and India VIX come from NSE's own evening file, so they are no longer a session behind.
 // (mfc-quant.js 21, mfc-quant2.js 16, mfc-quant-report.js 9, mfc-quant.css 15, mfc-ret.js 10, mfc-ret.css 5, mfc-simple.js 17.)
-const CACHE = 'mfc-v212';
+// v1.4.5 (mfc-v213): eight repairs from the live review of 25 Dec. Dashboard: the "Rebalance done" tick and Edit are written to the
+// orders on record, so the Tax card and "Since you started" count them; the line under the orders says how much money to add;
+// the advance-tax link opens. Homepage: the hero's returns follow the amount, "What's the catch?" has its own answer, the
+// demo's pictures and its drawn broker agree, and from the 25th every page says when a 1-month plan opens.
+// mfc-simple.js?v=18, mfc-simple.css?v=10, mfc-quant.js?v=22, mfc-quant-report.js?v=10, mfc-ret.js?v=11, mfc-plan.js?v=7, mfc-dash.js by its hash.
+const CACHE = 'mfc-v213';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

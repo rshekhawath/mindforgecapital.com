@@ -67,6 +67,8 @@
              text: DY[d.getDay()].slice(0, 3) + ' 1 ' + SH[d.getMonth()], long: DY[d.getDay()] + ' 1 ' + MO[d.getMonth()], dom: n.getDate() };
   })();
 
+  var FIRST = P.next.text.replace(/ /g, '\u00a0');   // 'Fri 1 Jan' on one line, whatever turn() makes of P.next.text below
+
   /* the page's own machine-written falls: { dd: 24.2, uw: 16 } */
   var FIG = {};
   P.fig = function (k) {
@@ -100,6 +102,12 @@
     $$('a[data-mp="gcal"]').forEach(function (a) { a.href = P.gcalUrl(); });
     /* from the 25th a 1-month paid plan starts with the next list (signup.html, nextOne()) */
     $$('[data-mp-startline]').forEach(function (e) { e.textContent = TURN === 'early' ? 'Start now and you get ' + P.next.month + '’s list, just out.' : P.next.late ? 'Start now and a 1\u2011month plan begins with ' + P.next.month + '’s list, on ' + P.next.text + '.' : 'Start now and you get the current one too.'; });
+    /* v1.4.5: and so say the paid cards, the steps at the foot of the page and /start/. They promised every paid plan "within 24 hours", all month */
+    var wait = P.next.late && TURN !== 'early';
+    $$('[data-mp-opens]').forEach(function (e) {
+      if (e._mp == null) e._mp = e.textContent;
+      e.textContent = !wait ? e._mp : e.getAttribute('data-mp-opens') === 'card' ? 'a 1\u2011month plan opens ' + FIRST : '; a 1\u2011month plan bought now, with ' + P.next.month + '’s list on ' + FIRST;
+    });
     /* links that should carry the amount to the next page */
     var amt = P.amt(), A = amt || 1500000, k = P.pick(), kk = k === 'both' ? 'sm' : k;
     $$('[data-mp-amt]').forEach(function (e) { var b = e.closest && e.closest('[data-k]'); e.textContent = P.lakh(amtFor(b ? b.getAttribute('data-k') : 'sm')); });
@@ -277,7 +285,7 @@
       var line = $$('[data-mp-news]', box)[0]; if (line) line.textContent = 'The next list comes out on ' + P.next.text + '. Come back and see which of these five are still in it.';
       five(box, P.pick() === 'lm' ? 'lm' : 'sm');
     });
-    if (D.querySelector('[data-mp-newsline],[data-mp-since]')) P.news().then(since).catch(function () {});
+    if (D.querySelector('[data-mp-newsline],[data-mp-since]' + (P.next.late ? ',[data-mp-opens]' : ''))) P.news().then(since).catch(function () {});
     P.sync();
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', init); else init();

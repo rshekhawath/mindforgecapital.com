@@ -387,14 +387,16 @@
       var k = y + '-' + ('0' + (i + 1)).slice(-2), f = !!got[k];
       return '<li class="' + (f ? 'ret-on' : i > cur ? 'ret-later' : '') + '" title="' + MONTH[i] + (f ? ': placed' : '') + '"><span>' + m + '</span></li>';
     }).join('');
-    var L = x.s.ledger().filter(function (r) { return String(r[0]).slice(0, 4) === String(y); });
+    var L = yearRows(x, y), est = L.some(function (r) { return r[6]; });
     return '<div class="s2-top"><h2 id="ret-rec-h">Your record</h2><span class="s2-sub">' + y + '</span></div>' +
       '<ol class="ret-year" aria-label="Lists placed in ' + y + '">' + boxes + '</ol>' +
       '<p class="s2-p"><b>' + n + ' list' + (n === 1 ? '' : 's') + '</b>' + (x.counted && x.min ? ' · ' + x.min + ' minutes' : '') + ' in ' + y + '.</p>' +
-      (L.length ? '<p class="s2-note"><button type="button" class="s2-in-l" data-r="csv">Your ' + y + ' orders (CSV)</button> · for your broker’s tax P&amp;L (on Kite: Console → Reports → Tax P&amp;L).</p>' : '');
+      (L.length ? '<p class="s2-note"><button type="button" class="s2-in-l" data-r="csv">Your ' + y + ' orders (CSV)</button> · for your broker’s tax P&amp;L (on Kite: Console → Reports → Tax P&amp;L).' + (est ? ' Orders you didn’t record one by one are marked as estimates.' : '') + '</p>' : '');
   }
+  // v1.4.5: the orders themselves. The shares held before the record began, and a change made with Edit, are not orders
+  function yearRows(x, y) { return x.s.ledger().filter(function (r) { return String(r[0]).slice(0, 4) === String(y) && r[6] !== 'o' && r[6] !== 'x'; }); }
   function csv(x) {
-    var y = String(ist().getUTCFullYear()), rows = [['Date', 'Symbol', 'Side', 'Shares', 'Price', 'List price']].concat(x.s.ledger().filter(function (r) { return String(r[0]).slice(0, 4) === y; }).map(function (r) { return [r[0], r[1], r[2] === 'S' ? 'Sell' : 'Buy', r[3], r[4], r[5] || '']; }));
+    var y = String(ist().getUTCFullYear()), rows = [['Date', 'Symbol', 'Side', 'Shares', 'Price', 'List price', 'How it is known']].concat(yearRows(x, y).map(function (r) { return [r[0], r[1], r[2] === 'S' ? 'Sell' : 'Buy', r[3], r[4] || '', r[5] || '', r[6] ? 'Estimate from the Rebalance done tick' : 'Recorded by you']; }));
     var b = new Blob([rows.map(function (r) { return r.join(','); }).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), a = D.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'mindforge-orders-' + y + '.csv'; D.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);

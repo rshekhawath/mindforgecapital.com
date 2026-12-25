@@ -229,6 +229,17 @@
         var pp = ent.paper && ent.paper.d ? JSON.parse(ent.paper.d) : null, mineP = paperAll()[bookKey()];
         if (pp && (!mineP || String(pp.t || '') > String(mineP.t || ''))) { var pa = paperAll(); pa[bookKey()] = pp; lsSet(PAPER_KEY, JSON.stringify(pa)); changed = true; }
       } catch (x) {}
+      /* v1.4.5: the orders on record, the same way. They were sent and never read back, so each device kept its own. The newer
+         copy wins, and what the member recorded one by one on the other device is added to it. */
+      try {
+        if (ent.led && ent.led.d) {
+          var L0 = led(), L1 = ledOpen(ent.led.d), nw = String(ent.led.t || '') > ledT(), base = nw ? L1 : L0, had = {}, F0 = String((ledAll()['~f'] || {})[bookKey()] || ''), F1 = String(ent.led.f || '');
+          base.forEach(function (r) { var k = r.join(); had[k] = (had[k] || 0) + 1; });
+          var more = (nw ? L0 : L1).filter(function (r) { var k = r.join(); if (r[6]) return false; if (had[k]) { had[k]--; return false; } return true; });
+          base = base.concat(more).map(function (r, i) { return [r, i]; }).sort(function (a, z) { return a[0][0] < z[0][0] ? -1 : a[0][0] > z[0][0] ? 1 : a[1] - z[1]; }).map(function (x) { return x[0]; });
+          if (nw || more.length) { if (ledPack(base) !== ledPack(L0) || nw && F1 !== F0) changed = true; ledSave(base, more.length ? new Date().toISOString() : String(ent.led.t), nw ? F1 : F0, true); }
+        }
+      } catch (x) {}
       if (e && e.d) {
         var mine = slot();
         if (!(mine && mine.t && String(e.t) <= String(mine.t))) {
@@ -242,7 +253,8 @@
         }
       }
       // v1.1.0: what was saved here before the server had answered (a paper month started in the first second) goes up now
-      [['hold', slot(), function (x) { return { t: x.t, d: JSON.stringify(x.h) }; }], ['done', doneAll()[bookKey()]], ['paper', paperAll()[bookKey()]]].forEach(function (x) {
+      [['hold', slot(), function (x) { return { t: x.t, d: JSON.stringify(x.h) }; }], ['done', doneAll()[bookKey()]], ['paper', paperAll()[bookKey()]],
+        ['led', ret('LEDGER') && led().length ? { t: ledT(), L: led() } : null, function (x) { return { t: x.t, d: ledPack(x.L), f: String((ledAll()['~f'] || {})[bookKey()] || '') }; }]].forEach(function (x) {
         var mine2 = x[1], srv = ent[x[0]];
         if (mine2 && mine2.t && (!srv || String(mine2.t) > String(srv.t || ''))) pushEntry(x[0], x[2] ? x[2](mine2) : { t: mine2.t, d: JSON.stringify(mine2) });
       });
@@ -346,7 +358,13 @@
   /* v1.0.4b — "Rebalance done" means the orders went through: the holdings become the model's book (its shares; a
      name already held at the model's count keeps its own average price, a changed one is priced at the model's price,
      names outside the model go). A fill that differed is corrected by unticking and editing. */
-  function matchModel() { save(modelBook(holdings()), 'done'); clearPending(); }
+  function matchModel() {
+    // v1.4.5: the orders still on the screen go on record as the tick's estimates, a sale at this moment's price. The tick used to swap
+    // the holdings and write nothing, and the Quant view then said "Realised this year ₹0" to someone who had just sold
+    var H = holdings(), o = amount() > 0 ? plan().all : [];
+    if (o.length) ledger(o.map(function (x) { return { side: x.side, t: x.ticker, q: x.qty, p: x.side === 'SELL' ? live(x.y) : x.price }; }), 'e');
+    save(modelBook(H), 'done'); clearPending();
+  }
   function modelBook(H) {
     var T = targets(), out = {};
     Object.keys(T).forEach(function (t) {
@@ -450,18 +468,100 @@
   }
 
   /* ── recording what went through ─────────────────────────────────────────────────────────────────────── */
-  /* v1.2.0 — the ledger (led): every recorded fill as [day, ticker, B|S, shares, price, the list's price], the last 160,
-     on this device and under the same capital:: key. "Since you started", the year's orders (D9), the fills against the
-     list's prices (Q11) and the tax lots (Q12) read it. */
-  var LED_KEY = 'mfc_led_v1';
-  function ledger(rows) {
-    if (demo()) return;
-    var all = {}; try { all = JSON.parse(lsGet(LED_KEY) || '{}') || {}; } catch (e) {}
-    var L = Array.isArray(all[bookKey()]) ? all[bookKey()] : [], day = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10), T = targets();
-    rows.forEach(function (r) { var q = Math.floor(Number(r.q) || 0); if (q > 0) L.push([day, String(r.t), r.side === 'SELL' ? 'S' : 'B', q, Math.round((Number(r.p) || 0) * 100) / 100, T[r.t] ? T[r.t].price : 0]); });
-    all[bookKey()] = L.slice(-160);
+  /* v1.2.0 — the ledger (led): every recorded fill as [day, ticker, B|S, shares, price, the list's price], on this device and
+     under the same capital:: key. "Since you started", the year's orders (D9), the fills against the list's prices (Q11) and
+     the tax lots (Q12) read it.
+     v1.4.5 — it holds every change to the holdings, however the member told the page. A seventh field says how:
+       (none)  recorded by the member, one order at a time
+       'e'     the "Rebalance done" tick: a buy at the list's price, a sale at the price of that moment (0: no quote just then)
+       'x'     fewer shares after Edit: sold, or never bought. No price is known
+       'o'     held before the record began, or added with Edit, at the average price paid. Two more fields: the day the shares
+               were counted (a split after it is still to come), and the day they were held by
+     Rows stay in the shares of their own day; the Quant view moves them over a split. It is sent as short lines, not JSON:
+     a year of SmallMicro is about 290 rows, and the server keeps all of a member's records in one 50,000-character cell.
+     `~t` is when a portfolio's record last changed, `~f` the day it is whole from ("2026-12-07+": from after that day). */
+  var LED_KEY = 'mfc_led_v1', LED_MAX = 13000;
+  function istDay(t) { var d = t ? Date.parse(t) : Date.now(); return isNaN(d) ? '' : new Date(d + 330 * 60000).toISOString().slice(0, 10); }
+  function ledAll() { try { var o = JSON.parse(lsGet(LED_KEY) || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+  function led() { var L = ledAll()[bookKey()]; return Array.isArray(L) ? L : []; }
+  function ledT() { return String((ledAll()['~t'] || {})[bookKey()] || ''); }
+  function ledFrom() {                         // {d, after}. Before v1.4.5 the tick and Edit changed the holdings and wrote nothing here, so an older record is whole only from the last of those
+    var F = String((ledAll()['~f'] || {})[bookKey()] || ''), L, s, e, d0, late;
+    if (F) return { d: F.slice(0, 10), after: F.slice(10) === '+' };
+    L = led(); s = slot() || {}; e = doneAll()[bookKey()] || {};
+    d0 = L.reduce(function (a, r) { return !a || r[0] < a ? r[0] : a; }, ''); late = s.t && (!d0 || s.why !== 'orders' && !(Math.abs(Date.parse(s.t) - Date.parse(ledT())) < 5000)) ? istDay(s.t) : '';   // recorded orders and their holdings are saved together, on either device
+    if (e.on && e.t && s.t && istDay(e.t) > late) late = istDay(e.t);
+    return late && late >= d0 ? { d: late, after: true } : { d: d0, after: false };
+  }
+  function ledPack(L) { return L.map(function (r) { return r.join(','); }).join(';'); }
+  function ledOpen(d) {                        // what the server holds: short lines, or the JSON sent before v1.4.5
+    if (/^\s*\[/.test(d)) { var a = JSON.parse(d); return Array.isArray(a) ? a : []; }
+    return String(d || '').split(';').filter(Boolean).map(function (x) { return x.split(',').map(function (v, i) { return i > 2 && i < 6 ? Number(v) : v; }); });
+  }
+  function ledSave(L, t, F, quiet) {           // F: '2026-12-07', or '2026-12-07+'
+    var all = ledAll(), T = all['~t'] || {}, W0 = all['~f'] || {}, k = bookKey();
+    while (ledPack(L).length > LED_MAX && L[0][0] !== L[L.length - 1][0]) {                      // the oldest day goes, whole
+      var d = L.reduce(function (a, r) { return r[0] < a ? r[0] : a; }, L[0][0]); L = L.filter(function (r) { return r[0] !== d; });
+      d = L.reduce(function (a, r) { return r[0] < a ? r[0] : a; }, L[0][0]); if (d > F) F = d;
+    }
+    all[k] = L; T[k] = t; W0[k] = F; all['~t'] = T; all['~f'] = W0;
     lsSet(LED_KEY, JSON.stringify(all));
-    if (ret('LEDGER')) pushEntry('led', { t: new Date().toISOString(), d: JSON.stringify(all[bookKey()]) });
+    if (!quiet && ret('LEDGER')) pushEntry('led', { t: t, d: ledPack(L), f: F });
+  }
+  function since(t, day) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && day < sp.ex && openMs(sp) <= Date.now() ? Number(sp.f) : 1; }   // shares counted on `day`, in today's
+  /* a name's first row: what was held before it, at the average price paid. A sale is measured against it. Its day is the
+     record's first, for the shares in hand have not changed since then: every change is a row. */
+  function opening(L, H, names, d0) {
+    var e = doneAll()[bookKey()] || {}, by = e.on && e.t ? istDay(e.t) : d0, far = istDay(new Date(Date.now() - 80 * 864e5).toISOString()), did = {};
+    names.forEach(function (t) {
+      var h = H[t], q = h ? Math.floor(Number(h.q) || 0) : 0, R, net, cost;
+      if (did[t] || !(q > 0)) return; did[t] = 1;
+      R = L.filter(function (r) { return r[1] === t; });
+      if (R.some(function (r) { return (r[7] || r[0]) < far; })) return;   // rows from before v1.4.5 are weeks old; an older one may have a split behind it that this page no longer names
+      net = R.reduce(function (a, r) { return a + (r[2] === 'S' ? -1 : 1) * r[3] * since(t, r[7] || r[0]); }, 0);
+      if (q - net < 1) return;
+      cost = R.some(function (r) { return r[2] === 'S'; }) ? 0 : (q * (Number(h.p) || 0) - R.reduce(function (a, r) { return a + r[3] * r[4]; }, 0)) / (q - net);
+      if (!(cost > h.p / 3 && cost < h.p * 3)) cost = Number(h.p) || 0;
+      L.unshift([d0, t, 'B', Math.round(q - net), Math.round(cost * 100) / 100, 0, 'o', istDay(), by < d0 ? by : d0]);
+    });
+  }
+  function ledger(rows, how) {                 // called before the holdings change
+    if (demo() || paper()) return;             // nothing on paper is an order
+    var L = led().slice(), day = istDay(), T = targets(), F = ledFrom(), d0 = F.d || day;
+    rows = rows.filter(function (r) { return Math.floor(Number(r.q) || 0) > 0; });
+    if (!rows.length) return;
+    opening(L, holdings(), rows.map(function (r) { return String(r.t); }), d0);
+    rows.forEach(function (r) {
+      var o = [day, String(r.t), r.side === 'SELL' ? 'S' : 'B', Math.floor(Number(r.q)), Math.round((Number(r.p) || 0) * 100) / 100, T[r.t] ? T[r.t].price : 0];
+      if (how) o.push(how);
+      L.push(o);
+    });
+    ledSave(L, new Date().toISOString(), d0 + (F.after && F.d ? '+' : ''));
+  }
+  /* Edit: the member says what they hold. This list's estimates give way first (the tick took an order as gone through, and it
+     had not); what is left is kept as a change of that day. */
+  function amend(H0, H1) {
+    if (demo() || paper()) return;
+    var L = led().map(function (r) { return r.slice(); }), day = istDay(), T = targets(), F = ledFrom(), d0 = F.d || day, ld = String(call('_cycleDay', cycleId()) || ''), ch = [];
+    Object.keys(H0).concat(Object.keys(H1).filter(function (t) { return !H0[t]; })).forEach(function (t) {
+      var d = Math.floor(Number((H1[t] || {}).q) || 0) - Math.floor(Number((H0[t] || {}).q) || 0); if (d) ch.push([t, d]);
+    });
+    if (!ch.length) return;
+    opening(L, H0, ch.map(function (c) { return c[0]; }), d0);
+    ch.forEach(function (c) {
+      var t = c[0], d = c[1], a = H0[t] || {}, b = H1[t] || {}, i, r, f, u, p;
+      for (i = L.length - 1; i >= 0 && d; i--) {
+        r = L[i]; if (r[1] !== t || r[6] !== 'e' || r[0] < ld || (r[2] === 'B') !== (d < 0)) continue;
+        f = since(t, r[0]); u = Math.min(Math.abs(d), r[3] * f); r[3] = Math.round((r[3] - u / f) * 1000) / 1000; d += d < 0 ? u : -u;
+      }
+      if (d < 0) L.push([day, t, 'S', -d, 0, T[t] ? T[t].price : 0, 'x']);
+      else if (d > 0) {
+        p = ((Number(b.q) || 0) * (Number(b.p) || 0) - (Number(a.q) || 0) * (Number(a.p) || 0)) / d;
+        if (!(p > b.p / 3 && p < b.p * 3)) p = Number(b.p) || 0;
+        L.push([day, t, 'B', d, Math.round(p * 100) / 100, 0, 'o', day, day]);
+      }
+    });
+    ledSave(L.filter(function (r) { return r[3] > 0; }), new Date().toISOString(), d0 + (F.after && F.d ? '+' : ''));
   }
   function apply(rows) {
     ledger(rows);
@@ -616,7 +716,7 @@
     if (!n && (p.cant || []).length && !Object.keys(holdings()).length) return h + '<p class="s2-done">Nothing to place yet.</p>' + cantHTML(p);
     if (!n) return h + '<p class="s2-done">Your holdings match the model. Nothing to place until the next list.</p>' + cantHTML(p) + tickHTML(true);
     var batch = nextBatch(p), side = batch[0].side, more = (side === 'SELL' ? p.sells : p.buys).length > batch.length;
-    var what = side === 'SELL' ? (p.buys.length ? 'Sales first: their money pays for the buys.' : '') : '';
+    var what = cashHTML(p);
     if (!demo() && ret('EASE')) {               // v1.2.0 — D13: the month in one line, before the orders
       var nOut = p.sells.filter(function (o) { return o.out || o.to === 0; }).length, nIn = p.buys.filter(function (o) { return !o.from; }).length, nRe = n - nOut - nIn;
       h += '<p class="s2-p s2-sum"><b>' + ([nOut ? nOut + ' out' : '', nIn ? nIn + ' in' : '', nRe ? nRe + ' resized' : ''].filter(Boolean).join(', ') || n + ' resized') + '.</b> ' + minutes(n).replace(/^a/, 'A') + '.' + '</p>';
@@ -643,8 +743,8 @@
       (isKite() ? '<button type="button" class="s2-btn s2-pri" data-a="send">' + label + ' on Kite</button>'
                 : '<button type="button" class="s2-btn s2-pri" data-a="list">' + label + ': show the list</button>') +
       (pend ? '<button type="button" class="s2-btn" data-a="record">Record what went through</button>' : '') + '</div>';
-    if (what) h += '<p class="s2-note">' + what + (more ? ' Kite takes ten orders at a time.' : '') + '</p>';
-    else if (more) h += '<p class="s2-note">Kite takes ten orders at a time.</p>';
+    if (more) what[0] += (what[0] ? ' ' : '') + 'Kite takes ten orders at a time.';
+    if (what[0]) h += '<p class="s2-note">' + what[0] + what[1] + '</p>';
     if (mode === 'list' && pend) {
       var lines = pend.o.map(function (o) { return (o.side === 'SELL' ? 'SELL ' : 'BUY ') + o.t + ' ' + o.q; });
       h += '<div class="s2-list"><p class="s2-p">Place these on your broker’s order screen (NSE, delivery/CNC, market price), then record what went through.</p>' +
@@ -658,6 +758,21 @@
     h += tickHTML(false);
     if (fresh() && how() === 'place') h += '<p class="s2-note">Not ready to put money in? <button type="button" class="s2-in-l" data-a="paper">Watch this month on paper</button></p>';
     return h;
+  }
+  /* v1.4.5 — WHERE THE MONEY FOR THE BUYS COMES FROM. "Sales first: their money pays for the buys" was printed whatever the two came to: with
+     far less held than the amount typed, one small sale stood over buys many times its size, and a buy without the cash behind it is
+     refused by the broker. Within 1% the sales do pay for them. Prices move before the orders do, so each figure is "about".
+     Returns the words, and the link that ends the line. */
+  function cashHTML(p) {
+    var val = function (L) { return Math.round(L.reduce(function (a, o) { return a + o.qty * (Number(o.price) || 0); }, 0)); }, buy = val(p.buys), sell = val(p.sells), more = buy - sell;
+    var how = demo() ? '' : ' <a class="s2-more" href="/learn/first-demat/#money" target="_blank" rel="noopener">How to add funds</a>', nw = function (v) { return '<span class="s2-nw">' + inr(v) + '</span>'; };
+    if (!p.buys.length) return ['', ''];
+    if (p.sells.length) return p.sells.some(function (o) { return !(Number(o.price) > 0); }) ? ['Sales first: their money goes towards the buys.', '']
+      : more > buy * 0.01 ? ['Sales first. They bring in about ' + nw(sell) + ' and the buys take about ' + nw(buy) + ', so <b>add about ' + nw(more) + ' to your trading account</b> before the buys.', how]
+      : ['Sales first: their money pays for the buys.', ''];
+    if (demo()) return ['', ''];
+    var sold = led().some(function (r) { return r[2] === 'S' && r[6] !== 'x' && r[0] >= (call('_cycleDay', cycleId()) || istDay()); });
+    return ['The buys take about <b>' + nw(buy) + '</b>. Have it in your trading account before you place them' + (sold ? ', the money from this month’s sales included.' : '.'), how];
   }
   /* v1.2.0 — D7: "Adding this month's savings?" One line on list day; it uses the amount's own Change, so the buys resize. */
   function addHTML() {
@@ -1154,6 +1269,7 @@
         H[nt] = { q: (H[nt] ? H[nt].q : 0) + nq, p: np > 0 ? np : (s ? Number(s.recommended_price) : 0), n: s ? s.company_name : nt, y: s ? s.yahoo_ticker : nt + '.NS' };
       }
       if (bad) { toast('Shares must be a whole number'); return; }
+      amend(old, H);
       save(H, 'edit');
       editing = false; render();
       toast('Holdings saved');
@@ -1189,14 +1305,20 @@
       // v1.3.7: splits that have gone ex after a given day, [[ex-date, new shares for each old one]], for closes that end on that day
       splitsAfter: function (t, iso) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && sp.ex > iso && openMs(sp) <= Date.now() ? [[sp.ex, Number(sp.f)]] : []; },
       wd: wd, dm: dm, pushEntry: pushEntry, lsGet: lsGet, lsSet: lsSet, stocks: stocks, track: track, toast: toast, ret: ret, tok: tok, fig: fig,
-      ledger: function () { try { return (JSON.parse(lsGet(LED_KEY) || '{}') || {})[bookKey()] || []; } catch (e) { return []; } } };
+      ledger: led, ledgerT: ledT, istDay: istDay,
+      ledgerFrom: ledFrom,
+      // v1.4.5: whether a sale can have come before `day`. Not for someone still on their first list then
+      soldBefore: function (day) {
+        var e = doneAll()[bookKey()]; if (isPaper()) return false; if (!e) return !call('_isFirstMonth');
+        return !e.f || (e.l || []).filter(function (c) { var d = call('_cycleDay', c); return !!d && d <= day; }).length > 1;
+      } };
     startClock();
     var tries = 0;
     (function wait() {
       if (stocks().length) { render(); back(); pull(); return; }
       if (++tries < 120) setTimeout(wait, 250);
     })();
-    W.addEventListener('storage', function (e) { if (e.key === HOLD_KEY || e.key === PEND_KEY || e.key === DONE_KEY || e.key === PAPER_KEY) render(); });
+    W.addEventListener('storage', function (e) { if (e.key === HOLD_KEY || e.key === PEND_KEY || e.key === DONE_KEY || e.key === PAPER_KEY || e.key === LED_KEY) render(); });
   }
   if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', boot); else boot();
 })();
