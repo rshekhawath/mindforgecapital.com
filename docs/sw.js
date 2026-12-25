@@ -1069,7 +1069,13 @@
 // the advance-tax link opens. Homepage: the hero's returns follow the amount, "What's the catch?" has its own answer, the
 // demo's pictures and its drawn broker agree, and from the 25th every page says when a 1-month plan opens.
 // mfc-simple.js?v=18, mfc-simple.css?v=10, mfc-quant.js?v=22, mfc-quant-report.js?v=10, mfc-ret.js?v=11, mfc-plan.js?v=7, mfc-dash.js by its hash.
-const CACHE = 'mfc-v213';
+// v1.4.6 (mfc-v214): the second review of 25 Dec. A plan's fee is the one it began with, and a renewal at another price says so
+// ("Where you stand", the account page, the Admin page and the anniversary e-mail; Apps Script Version 53). Homepage: the pricing
+// cards stand on the visitor's amount, as the card at the top does, and the amount box says what it takes. Quant view: a date
+// taken from the lists starts from a day the market was open and says "about", Attribution says where it ends, MCX and CDSL are
+// not lenders, a holiday's prices carry their day, and an upright tablet's risk bars are long enough to read.
+// mfc-simple.js?v=19, mfc-quant.js?v=23, mfc-quant2.js?v=17, mfc-quant.css?v=16, mfc-quant-report.js?v=11, mfc-ret.js?v=12, mfc-plan.js?v=8, mfc-account.js?v=8.
+const CACHE = 'mfc-v214';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

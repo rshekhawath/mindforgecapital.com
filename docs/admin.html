@@ -1672,6 +1672,7 @@ function priceCell(x) {
   var kind = memKind(x), d = x.deal, renew = '';
   if (kind === 'ma') return '<div><span class="tag tag-free">Free</span></div>';
   if (memPaid(x) && d && d.f < 1) renew = d.keep ? (d.f === 0 ? 'free when they renew' : 'renews at ' + inr(x.renew_month) + ' a month') : 'list price when they renew';
+  else if (kind === 'paid' && x.renew_total > 0 && x.renew_total !== x.price) renew = 'renews at ' + inr(x.renew_total);      // v1.4.6: the price has changed since this plan began
   var main = kind === 'look' ? '<span class="tag tag-free">₹0</span>' : kind === 'free' ? '<span class="tag tag-free">₹0</span>' : inr(x.price) + ' ' + dealTag(d);
   return '<div>' + main + (x.pay === 'due' ? ' <span class="tag tag-due">Not paid yet</span>' : '') + (renew ? '<div class="td-sub">' + renew + '</div>' : '') + '</div>';
 }

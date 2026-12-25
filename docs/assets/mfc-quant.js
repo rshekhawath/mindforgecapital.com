@@ -538,8 +538,16 @@
   /* v1.3.7: a bank's debt is its raw material and its cash flow is its lending, so these five say nothing there: left out
      for financial companies, here and in the index's and the market's figures (screener/market_data.py NOFIN) */
   var NOFIN = { ev_ebitda: 1, fcf_yield: 1, roce: 1, debt_to_equity: 1, interest_coverage: 1 };
-  function lender(x) { return !!(x.co && x.co.sector === 'Financial Services'); }
-  function ratio(x, k) { return x.co && !(NOFIN[k] && lender(x)) ? x.co[k] : undefined; }
+  function finco(x) { return !!(x.co && x.co.sector === 'Financial Services'); }
+  function ratio(x, k) { return x.co && !(NOFIN[k] && finco(x)) ? x.co[k] : undefined; }
+  /* v1.4.6: a company's own row and its own checks. The sector also holds exchanges, depositories, rating agencies and fund houses, whose
+     debt and cash flow read like any company's: MCX was called a lender, and went without four of the six red flags. A broker or a wealth
+     manager that borrows much lends it on to its clients, so it stays with the lenders. */
+  function lender(x) {
+    var co = x.co || {}, i = String(co.industry || '');
+    return /^(Banks|Credit Services|Mortgage Finance|Financial Conglomerates|Insurance(?! Brokers))/.test(i) ||
+      finco(x) && (!i || /^(Capital Markets|Asset Management)$/.test(i) && co.debt_to_equity > 25);
+  }
   function indKey(x) { if (x.cls) return x.cls; var k = String(x.ind || (x.co && x.co.sector) || '').trim(); return NSE_IND[k.toLowerCase()] || k || 'Other'; }
   function benchStats(b, ba) {
     if (ba && ba.fund && ba.fund[b]) { var o = { mixed: b === 'lm' ? 1 : 0 }; Object.keys(ba.fund[b]).forEach(function (k) { var v = ba.fund[b][k]; o[k] = v == null ? NaN : v; }); return o; }
@@ -584,7 +592,7 @@
        weights, so it overstates the index in a month its winners grew; the difference is its own line, `gap`. */
     var b0 = m.bc && m.bc[i0], b1 = null; for (var j = m.bc ? m.bc.length - 1 : -1; j > i0; j--) if (ok(m.bc[j])) { b1 = m.bc[j]; break; }
     var Rt = ok(b0) && b0 > 0 && ok(b1) ? b1 / b0 - 1 : Rb;
-    return { from: m.ses[i0], rows: rows, Rp: Rp, Rb: Rt, gap: Rb - Rt, tot: tot };
+    return { from: m.ses[i0], to: m.ses[m.ses.length - 1], rows: rows, Rp: Rp, Rb: Rt, gap: Rb - Rt, tot: tot };
   }
 
   /* ── drawing ───────────────────────────────────────────────────────────────────────────────────────── */
@@ -625,6 +633,8 @@
     return '<div class="q-tiles">' + T.map(function (t) { return '<div class="q-tile"><div class="q-tk">' + nb(t[0]) + ' ' + tip(t[3], t[0]) + '</div><div class="q-tv" data-cnt>' + t[1] + '</div><div class="q-ts">' + seps(esc(t[2])) + '</div></div>'; }).join('') + '</div>';
   }
   function exitTile(m) { var mx = 0, any = false; m.names.forEach(function (x) { if (ok(x.exit20)) { any = true; mx = Math.max(mx, x.exit20); } }); return any ? (mx < 0.1 ? 'under 0.1' : f1(mx, mx < 10 ? 1 : 0)) : '—'; }
+  /* v1.4.6: on a weekend or a holiday, and before the market opens, "today's prices" are the last session's: they say which */
+  function pricesOf(now) { var l = S().lastSes ? S().lastSes() : 'today'; return l === 'today' ? now || 'at today’s prices' : 'at the prices of ' + l.replace(/^on /, ''); }
   function shortB(m) { var b = String(m.bname || 'index').replace(/ TRI$/, ''); return /^Nifty \d+$/.test(b) ? b : b.replace(/^Nifty /, ''); }   // v1.3.3: "Nifty 50", not "50"
   function stamp(m) { return (m.ses.length - 1) + ' sessions to ' + day(m.asof, 1) + ' · ' + esc(m.bname) + ' · ' + (m.src === 'model' ? 'this month’s list' : 'as held today'); }   // v1.3.9: the lens adds a card and leaves this one alone, so it says what this card is
 
@@ -746,9 +756,9 @@
       '<div class="q-sub"><h3>By industry, against the index ' + tip('brinson', 'Brinson') + '</h3><ul class="q-attl">' + bigN.sort(byT).map(li).join('') + '</ul>' +
       (rest.length ? '<details class="q-more"><summary>The other ' + rest.length + ' industr' + (rest.length === 1 ? 'y' : 'ies') + ', smaller effects</summary><ul class="q-attl">' + rest.sort(byT).map(li).join('') + '</ul></details>' : '') +
       (Math.abs(small) >= 0.00005 ? '<p class="q-note">Industries under 2% of the index that you don’t hold: ' + spc(small, 2) + ' between them, in the totals above.</p>' : '') +
-      '<p class="q-note">' + (m.src === 'model' ? 'This month’s list' : 'Today’s holdings') + ', held from the close of ' + day(a.from) + ': ' + spc(a.Rp) + ' against the index’s ' + spc(a.Rb) + ' (' + esc(m.bname) + ', which counts dividends). Each bar is the industry’s whole effect; the line under it splits it three ways.' + (Math.abs(a.gap) >= 0.00005 ? ' The last ' + spc(a.gap, 2) + ' is the index itself: its industries, at today’s weights, add up to ' + spc(a.Rb + a.gap, 2) + ', so this split is an estimate.' : '') + '</p></div>' +
+      '<p class="q-note">' + (m.src === 'model' ? 'This month’s list' : 'Today’s holdings') + ', held from the close of ' + day(a.from) + ' to the close of ' + day(a.to) + ': ' + spc(a.Rp) + ' against the index’s ' + spc(a.Rb) + ' (' + esc(m.bname) + ', which counts dividends). Each bar is the industry’s whole effect; the line under it splits it three ways.' + (Math.abs(a.gap) >= 0.00005 ? ' The last ' + spc(a.gap, 2) + ' is the index itself: its industries, at today’s weights, add up to ' + spc(a.Rb + a.gap, 2) + ', so this split is an estimate.' : '') + '</p></div>' +
       '<div class="q-sub"><h3>By stock</h3><ul class="q-bars">' + byStock.map(function (x) { return '<li><span class="q-bl">' + esc(x.n) + '</span>' + dbar(x.contrib / cm * 3) + '<span class="q-bv ' + sg(x.contrib) + '">' + spc(x.contrib, 2) + '</span></li>'; }).join('') + '</ul></div>',
-      { stamp: 'Since ' + day(a.from) + ' · ' + esc(m.bname) });
+      { stamp: 'Closes, ' + day(a.from) + ' to ' + day(a.to) + ' · ' + esc(m.bname) });
   }
   /* Q5 — the holdings sheet */
   var PRESETS = {
@@ -786,7 +796,7 @@
   function cell(x, k) {
     if (k === 'promoter_holding') return prom(x);
     if (k === 'institutional_holding') return inst(x);
-    if (x.co && x.co[k] !== undefined && !(k in x)) return ratio(x, k);
+    if (x.co && x.co[k] !== undefined && !(k in x)) return NOFIN[k] && lender(x) ? undefined : x.co[k];
     if (k === 'peerPct') return x.peer && x.co && ok(x.co.roe) ? pctIn(x.peer.roe, x.co.roe) : NaN;
     return x[k];
   }
@@ -810,7 +820,7 @@
     return '<table class="q-t q-sheet"><thead><tr><th scope="col" class="q-name"><button type="button" data-q="sort" data-k="n">Name</button></th>' + P.map(function (c) {
       return '<th scope="col" class="q-n"' + (sheet.sort === c[0] ? ' aria-sort="' + (sheet.dir < 0 ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-q="sort" data-k="' + c[0] + '">' + esc(c[1]) + (sheet.sort === c[0] ? (sheet.dir < 0 ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (x) { return '<tr><th scope="row" class="q-name"><button type="button" class="q-nm" data-q="tear" data-t="' + esc(x.t) + '">' + esc(x.n) + '</button><span class="q-tk">' + esc(x.t) + '</span></th>' +
-        P.map(function (c) { return '<td class="q-n" data-l="' + esc(c[1]).replace(/-/g, '\u2011') + '">' + fmt(cell(x, c[0]), c[2]) + '</td>'; }).join('') + '</tr><tr class="q-tear" id="q-tear-' + esc(x.t) + '" hidden><td colspan="' + (P.length + 1) + '"></td></tr>'; }).join('') + '</tbody></table>';
+        P.map(function (c) { return '<td class="q-n" data-l="' + esc(c[1]).replace(/-/g, '\u2011') + '">' + about(x, c[0]) + fmt(cell(x, c[0]), c[2]) + '</td>'; }).join('') + '</tr><tr class="q-tear" id="q-tear-' + esc(x.t) + '" hidden><td colspan="' + (P.length + 1) + '"></td></tr>'; }).join('') + '</tbody></table>';
   }
   function q5(m) {
     var P = m.b === 'ma' ? MA_PRESETS : PRESETS, keys = Object.keys(P).filter(function (k) { return k !== 'Tax' || m.src === 'held'; });
@@ -820,8 +830,8 @@
       '<div class="q-tools">' + (keys.length > 1 ? '<div class="q-chips" role="group" aria-label="Columns">' + keys.map(function (k) { return '<button type="button" class="q-chip" data-q="preset" data-k="' + k + '" aria-pressed="' + (sheet.preset === k) + '">' + k + '</button>'; }).join('') + '</div>' : '') +
       '<label class="q-search"><span class="s2-sr">Find a ' + (ma ? 'fund' : 'holding') + '</span><input type="search" placeholder="Find a ' + (ma ? 'fund' : 'name') + '" data-q="find" value="' + esc(sheet.q) + '"></label>' +
       '<button type="button" class="s2-btn q-csv" data-q="csv">CSV</button></div>' +
-      '<div class="q-tw q-sheetw" id="q-sheet">' + sheetRows(m) + '</div><p class="q-note">' + (ma ? 'Tap a fund for its own page: its price against its averages, and what it does beside the others. Risk is from official closes to ' + day(m.asof) + (m.liveN ? '; values are at today’s prices.' : '.')
-        : 'Tap a name for its tear sheet. Company figures are the latest filings in the Scanner (promoters: the last NSE shareholding filing). Risk and trend are from official closes to ' + day(m.asof) + (m.liveN ? '; values are at today’s prices' : '') + '. “—”: not reported, or not meaningful for a bank or lender.') + '</p>',
+      '<div class="q-tw q-sheetw" id="q-sheet">' + sheetRows(m) + '</div><p class="q-note">' + (ma ? 'Tap a fund for its own page: its price against its averages, and what it does beside the others. Risk is from official closes to ' + day(m.asof) + (m.liveN ? '; values are ' + pricesOf() + '.' : '.')
+        : 'Tap a name for its tear sheet. Company figures are the latest filings in the Scanner (promoters: the last NSE shareholding filing). Risk and trend are from official closes to ' + day(m.asof) + (m.liveN ? '; values are ' + pricesOf() : '') + '. “—”: not reported, or not meaningful for a company that lends or insures.') + '</p>',
       { stamp: m.names.length + (m.b === 'ma' ? ' funds' : ' names') + (m.src === 'model' ? ' · the model list (no holdings recorded yet)' : m.src === 'sample' ? ' · the sample' : ' · as you hold them') });
   }
   /* v1.3.7 — MULTIASSET'S FIRST CARD: where the money is and where the risk is, by asset class; what is priced in dollars;
@@ -866,7 +876,7 @@
       '</tbody><tfoot><tr><th scope="row">Together<small class="q-nar">' + inr(m.value) + '</small></th><td class="q-n"><b>100%</b></td>' + (tgt ? '<td class="q-n q-wo">100%</td>' : '') + '<td class="q-n q-wo">' + inr(m.value) + '</td><td class="q-n">100%</td><td class="q-n q-wo">' + pc(m.vol) + '</td><td class="q-n">' + fmt(m.ret, 'spc') + '</td><td class="q-n q-wo">' + f1(corr(m.rp, m.rb), 2) + '</td></tr></tfoot></table></div></div>' +
       '<ul class="q-facts">' + mixFacts(m).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul>' +
       '<p class="q-note">Share of risk: each class’s part of the portfolio’s own swings, from its weight, its volatility and how it moves with the rest. <span class="q-wo">Volatility, 12 months and correlation are</span><span class="q-nar">1 year is</span> today’s funds at today’s weights over the past year; the weights were set after it.</p>';
-    return card('q-mix', 'Asset mix and exposure', body, { stamp: (m.liveN ? 'Weights at today’s prices' : 'Weights at the closes of ' + day(m.asof, 1)) + ' · ' + m.names.length + ' funds', reading: mixRead(m) });
+    return card('q-mix', 'Asset mix and exposure', body, { stamp: 'Weights ' + (m.liveN ? pricesOf() : 'at the closes of ' + day(m.asof, 1)) + ' · ' + m.names.length + ' funds', reading: mixRead(m) });
   }
   /* v1.3.7: how much a year's share count grew beyond its splits and bonuses (they multiply the count and issue nothing).
      Annual reports are at 31 March. Most filings already restate the older year; one that does not shows the whole factor. */
@@ -905,7 +915,7 @@
         !ln && ['Debt to assets down', P.total_assets && L.total_assets ? (L.total_debt || 0) / L.total_assets <= (P.total_debt || 0) / P.total_assets : null],
         ['No dilution (shares up under 2%, splits and bonuses apart)', ok(dil) ? dil <= 1.02 : null], ['Net margin up', P.revenue && L.revenue ? L.net_income / L.revenue > P.net_income / P.revenue : null]].filter(Boolean);
       var sc = checks.filter(function (k) { return k[1] === true; }).length, known = checks.filter(function (k) { return k[1] != null; }).length;
-      fins += '<div class="q-sub"><h3>Quality checks: ' + sc + ' of ' + known + '</h3><ul class="q-checks">' + checks.map(function (k) { return '<li class="' + (k[1] === true ? 'q-yes' : k[1] === false ? 'q-no' : 'q-unk') + '">' + (k[1] === true ? '✓ ' : k[1] === false ? '✗ ' : '– ') + k[0] + '</li>'; }).join('') + '</ul><p class="q-note">In the spirit of Piotroski’s F-score, from the last two annual reports.' + (ln ? ' Cash flow and debt are left out: for a lender they are the business itself.' : '') + '</p></div>';
+      fins += '<div class="q-sub"><h3>Quality checks: ' + sc + ' of ' + known + '</h3><ul class="q-checks">' + checks.map(function (k) { return '<li class="' + (k[1] === true ? 'q-yes' : k[1] === false ? 'q-no' : 'q-unk') + '">' + (k[1] === true ? '✓ ' : k[1] === false ? '✗ ' : '– ') + k[0] + '</li>'; }).join('') + '</ul><p class="q-note">In the spirit of Piotroski’s F-score, from the last two annual reports.' + (ln ? ' Cash flow and debt are left out: for a company that lends or insures, they are the business itself.' : '') + '</p></div>';
     }
     var an = fin && fin.analyst, anl = an && ok(an.target_mean) ? '<li>Analysts’ targets: <b>₹' + Math.round(an.target_low).toLocaleString('en-IN') + ' – ₹' + Math.round(an.target_high).toLocaleString('en-IN') + '</b>, mean ₹' + Math.round(an.target_mean).toLocaleString('en-IN') + (x.last ? ' (' + spc(an.target_mean / x.last - 1) + ' from the last close)' : '') + ', ' + (an.n_analysts || '?') + ' analysts</li>' : '';
     var co = x.co || {}, pr = x.peer, pcs = pr ? [['P/E', pr.pe, co.pe_ratio, 1], ['ROE', pr.roe, co.roe], ['Revenue growth', pr.rg, co.revenue_growth], ['Net margin', pr.nm, co.net_margin]].map(function (p) {
@@ -1065,7 +1075,7 @@
       grp('Quality') + row('ROE', F.roe, 'roe', 'pp', 'look-through') + row('ROCE', F.roce, 'roce', 'pp', 'median') + row('Net margin', F.nm, 'nm', 'pp', 'median') +
       grp('Balance sheet') + row('Debt to equity', F.de, 'de', 'pp', 'median') + row('Interest cover', F.ic, 'ic', 'f1', 'median') +
       grp('Growth') + row('Revenue growth', F.rg, 'rg', 'pp', 'median') + row('Earnings growth', F.eg, 'eg', 'pp', 'the portfolio’s') + '</tbody></table></div>' +
-      '<p class="q-note">Index: the ' + esc(shortB(m)) + (B.mixed ? ' (the Nifty 100 and Midcap 150, half each)' : '') + ', its companies weighted by free-float value and measured the same way as yours. Market: the median of ' + (ok(U.n) ? U.n.toLocaleString('en-IN') + ' ' : '') + 'listed companies (valuation multiples over companies with positive earnings). Earnings growth is the portfolio’s earnings per rupee held against a year ago (each company’s growth capped at −90% and +300%); the median holding grew earnings <b>' + fmt(F.egm.v, 'pp') + '</b> (middle half ' + fmt(F.egm.lo, 'pp') + ' to ' + fmt(F.egm.hi, 'pp') + '). Medians are weighted by holding, so one company with near-zero equity or a tiny base cannot carry the portfolio. EV/EBITDA, FCF yield, ROCE, debt to equity and interest cover leave banks and other financial companies out of all three columns: they say nothing about a lender.</p></div>' +
+      '<p class="q-note">Index: the ' + esc(shortB(m)) + (B.mixed ? ' (the Nifty 100 and Midcap 150, half each)' : '') + ', its companies weighted by free-float value and measured the same way as yours. Market: the median of ' + (ok(U.n) ? U.n.toLocaleString('en-IN') + ' ' : '') + 'listed companies (valuation multiples over companies with positive earnings). Earnings growth is the portfolio’s earnings per rupee held against a year ago (each company’s growth capped at −90% and +300%); the median holding grew earnings <b>' + fmt(F.egm.v, 'pp') + '</b> (middle half ' + fmt(F.egm.lo, 'pp') + ' to ' + fmt(F.egm.hi, 'pp') + '). Medians are weighted by holding, so one company with near-zero equity or a tiny base cannot carry the portfolio. EV/EBITDA, FCF yield, ROCE, debt to equity and interest cover leave banks and other financial companies out of all three columns: for most of them, debt and cash flow are the business itself.</p></div>' +
       '<div class="q-fside">' + sc + '<div class="q-sub" id="q-flags"><h3>Red flags</h3><p class="q-note">Reading four years of filings…</p></div></div></div>',
       { stamp: 'Latest filings · P/E and P/B harmonic · ROE look-through · the rest weighted medians' });
   }
@@ -1082,13 +1092,13 @@
         '</ul><p class="q-note">' + R.note + '</p>';
     });
   }
-  /* v1.3.7: one list for the view and the PDF. Lenders are left out of the first four (their cash flow is their lending and
-     their debt is their raw material), and a split or a bonus is not counted as new shares. */
+  /* v1.3.7: one list for the view and the PDF. Lenders and insurers are left out of the first four (their cash flow is their
+     lending and their debt is their raw material), by name since v1.4.6; and a split or a bonus is not counted as new shares. */
   function flagList(m, fins) {
-    var F = [['Negative free cash flow in 3 of the last 4 years', []], ['Cash from operations below profit two years running', []], ['Interest cover under 2', []], ['Debt over twice equity', []], ['New shares: up more than 5% a year', []], ['Promoters under 30%', []]], cov = 0, len = 0;
+    var F = [['Negative free cash flow in 3 of the last 4 years', []], ['Cash from operations below profit two years running', []], ['Interest cover under 2', []], ['Debt over twice equity', []], ['New shares: up more than 5% a year', []], ['Promoters under 30%', []]], cov = 0, left = [];
     m.names.forEach(function (x, i) {
-      var f = fins[i], A = f && f.annual ? f.annual.slice(-4) : [], co = x.co || {}, ln = lender(x) || /bank|nbfc|credit|insurance/i.test(co.industry || '');
-      if (ln) len++;
+      var f = fins[i], A = f && f.annual ? f.annual.slice(-4) : [], co = x.co || {}, ln = lender(x);
+      if (ln) left.push(esc(x.n));
       if (A.length) {
         cov++;
         if (!ln && A.filter(function (y) { return y.fcf < 0; }).length >= 3) F[0][1].push(x.n);
@@ -1100,7 +1110,7 @@
       if (ok(co.debt_to_equity) && co.debt_to_equity > 200 && !ln) F[3][1].push(x.n);
       if (ok(prom(x)) && prom(x) < 30) F[5][1].push(x.n);
     });
-    return { F: F, cov: cov, note: 'Four years of filings for ' + cov + ' of ' + m.names.length + ' names.' + (len ? ' The first four leave out ' + (len === 1 ? 'the lender' : 'the ' + len + ' lenders') + ' here, whose debt and cash flow are the business itself.' : '') + ' Splits and bonuses are not new shares. A flag is a question to ask, not a verdict.' };
+    return { F: F, cov: cov, note: 'Four years of filings for ' + cov + ' of ' + m.names.length + ' names.' + (left.length ? ' The first four leave out ' + (left.length > 1 ? left.slice(0, -1).join(', ') + ' and ' : '') + left[left.length - 1] + ': for a company that lends or insures, debt and cash flow are the business itself.' : '') + ' Splits and bonuses are not new shares. A flag is a question to ask, not a verdict.' };
   }
   function took(v) { if (!ok(v)) return 'not back yet'; var n = Math.round(v); return v < 0.75 ? 'under a month' : n + (n === 1 ? ' month' : ' months'); }
   function stressData(m) {                    // v1.3.4: the figures apart from the drawing, so the PDF shows the same ones
@@ -1215,7 +1225,18 @@
   /* v1.3.0 F7: the ledger began with v1.2.0 (16 Dec 2026), so older holdings had no date. The page knows when this
      list was placed (the "Rebalance done" tick) and the previous set (mfc_book_hist_v1 keeps the current and the
      previous one): a name new in this list was bought on its placed date; a name also in the previous set is dated at
-     that list's day and marked "or earlier". */
+     that list's day and marked "or earlier".
+     v1.4.6: either can be a day the market was shut. November's list is dated Sunday 1 Nov and nothing could be bought before Monday,
+     so the card counted a day too many ("at least 55 days") and would have called a gain long-term a day too soon. Both start from the
+     next session now, and every count from an estimated date says "about". */
+  function sesFrom(m, d) {
+    var i, z; d = String(d).slice(0, 10);
+    if (d >= m.ses[0]) for (i = 0; i < m.ses.length; i++) if (m.ses[i] >= d) return m.ses[i];
+    z = new Date(d + 'T12:00:00Z'); if (isNaN(z)) return d;
+    for (i = 0; i < 12 && (z.getUTCDay() % 6 === 0 || W._nseHolidayOn && W._nseHolidayOn(new Date(z.getUTCFullYear(), z.getUTCMonth(), z.getUTCDate()))); i++) z.setUTCDate(z.getUTCDate() + 1);
+    return z.toISOString().slice(0, 10);
+  }
+  function about(x, k) { return x.heldEst && (k === 'held' || k === 'toLt') && ok(x[k]) ? 'about ' : ''; }
   function runDay(k) { var a = /^(\d{4})(\d{2})(\d{2})/.exec(String(k || '')), b2 = /^d(\d{4}-\d{2}-\d{2})/.exec(String(k || '')); return a ? a[1] + '-' + a[2] + '-' + a[3] : b2 ? b2[1] : null; }
   function listDates() {
     var s = S(), sub = W._currentSub || {}, out = { placed: null, prevDay: null, prev: {}, cur: {} };
@@ -1272,7 +1293,7 @@
       if (net[t] && Math.abs(miss) < 1) return;                           // a split's part share
       if (miss < 0) { excess(t, -miss); return; }
       if (paid[t] && !sold[t]) { c = (x.q * x.p - paid[t]) / miss; if (c > x.p / 3 && c < x.p * 3) p = c; }   // the earlier shares' own price, out of the average
-      if (LD.prev[t] && LD.prevDay) { d = LD.prevDay; est = 'or earlier'; } else if (LD.placed) { d = LD.placed; est = 'list'; }
+      if (LD.prev[t] && LD.prevDay) { d = sesFrom(m, LD.prevDay); est = 'or earlier'; } else if (LD.placed) { d = sesFrom(m, LD.placed); est = 'list'; }
       add.push([from || today(), t, 'B', miss, p, 0, 'o', '', d, est]);
     });
     Object.keys(net).forEach(function (t) { if (H[t]) return; if (net[t] <= -1) add.push([from || today(), t, 'B', -net[t], 0, 0, 'o', '', '', '']); else if (net[t] >= 1) excess(t, net[t]); });
@@ -1284,7 +1305,7 @@
     rec.sales = rec.soft = rec.bare = rec.unk = 0;
     rec.rows.forEach(function (r) {
       var t = r[1], how = r[6] || '', b = book[t] = book[t] || [];
-      if (r[2] === 'B') { b.push({ d: how === 'o' ? r[8] || null : r[0], q: Number(r[3]), p: Number(r[4]), how: how, est: how === 'o' ? (r[9] == null ? 'or earlier' : r[9]) : how === 'e' ? 'list' : '' }); return; }
+      if (r[2] === 'B') { b.push({ d: how === 'o' ? r[8] || null : how === 'e' ? sesFrom(m, r[0]) : r[0], q: Number(r[3]), p: Number(r[4]), how: how, est: how === 'o' ? (r[9] == null ? 'or earlier' : r[9]) : how === 'e' ? 'list' : '' }); return; }
       var typed = Number(r[4]) > 0, p = how === 'x' ? 0 : Number(r[4]) || closeOn(m, t, r[0]) || Number(r[5]) || 0, left = Number(r[3]), got = [], lost = !(p > 0);
       while (left > 0 && b.length) {
         var l = b[0], u = Math.min(left, l.q); if (!(l.p > 0)) lost = true;
@@ -1302,7 +1323,7 @@
       // none of it recorded order by order, and none sold: the average price on the member's page is what these shares cost
       if (cost > 0 && x.p > 0 && !rec.sold[x.t] && b.every(function (l) { return l.how; })) b.forEach(function (l) { l.p *= x.q * x.p / cost; });
       x.lots = b;
-      var first = b.filter(function (l) { return l.d; })[0]; x.held = first ? daysBetween(first.d, now) : NaN; x.heldEst = first ? first.est || '' : '';
+      var first = b.filter(function (l) { return l.d; })[0]; x.held = first ? Math.max(0, daysBetween(first.d, now)) : NaN; x.heldEst = first ? first.est || '' : '';
       var lt = b.every(function (l) { return l.d && isLt(l.d, now); });
       x.term = !b.length ? '' : kind === 'debt' ? 'Slab rate' : lt ? 'Long-term' : 'Short-term'; x.toLt = first && !lt && kind !== 'debt' ? Math.max(0, daysBetween(now, ltFrom(first.d))) : NaN;
       x.tb = { s: 0, o: 0, l: 0, f: 0 }; b.forEach(function (l) { x.tb[bucket(kind, !!l.d && isLt(l.d, now))] += l.q * (x.px - l.p); });
@@ -1346,15 +1367,15 @@
     /* v1.4.5: a figure only for the sales on record. `gap`: some can have come before the record; `blank`: none that is on it has a price */
     var rec = m.rec || {}, gap = rec.gap, n = rec.sales || 0, nU = rec.unk || 0, nE = rec.soft || 0, nC = rec.bare || 0, blank = (gap || nU) && n === nU, late = rec.after, fd = gap && rec.from ? dayP(rec.from, today()) : '', sales = function (k) { return k + ' sale' + (k === 1 ? '' : 's'); };
     var pnl = 'in your broker’s tax P&amp;L', rest = '. Any sales ' + (late ? 'up to that day' : 'before that') + ', from ' + day(fy()) + ', are ' + pnl + '.';
-    return card('q-tax', 'Tax', '<div class="q-tiles">' + qtile('Gain on paper', inr(G), 'at today’s prices', sg(G)) + qtile('Tax if sold today', inr(Math.max(0, inc)), inc < -0.5 ? 'selling all of it would cut this year’s tax by ' + inr(-inc) : 'all of it: losses set off, ₹1.25 lakh long-term exempt' + (ma ? ' on Indian share funds' : '')) +
+    return card('q-tax', 'Tax', '<div class="q-tiles">' + qtile('Gain on paper', inr(G), m.liveN ? pricesOf() : 'at the closes of ' + day(m.asof, 1), sg(G)) + qtile('Tax if sold today', inr(Math.max(0, inc)), inc < -0.5 ? 'selling all of it would cut this year’s tax by ' + inr(-inc) : 'all of it: losses set off, ₹1.25 lakh long-term exempt' + (ma ? ' on Indian share funds' : '')) +
       qtile('Short-term', nS + nL ? nS + ' of ' + (nS + nL) : '—', nS + nL ? (soon ? soon + ' turn long-term within 60 days' : (ma ? 'funds held up to a year; bonds are always at your slab' : 'names held up to a year')) : 'no dates recorded yet') +
       (blank ? qtile('Realised this year', '—', gap ? (fd ? 'sales ' + (late ? 'up to ' : 'before ') + fd + ' aren’t counted here' : 'no orders on record yet') : 'no price on record for ' + sales(nU))
         : qtile('Realised this year', inr(st + lt), gap ? (late ? 'after ' : 'since ') + fd + '; earlier sales aren’t counted' : 'exemption used ' + inr(exU) + ' of ' + inr(TAX.exempt), (st + lt) ? sg(st + lt) : '')) + '</div>' +
       '<div class="q-tw q-gap"><table class="q-t q-nostack q-taxt"><thead><tr><th scope="col">Name</th><th scope="col" class="q-n q-wo">Days held</th><th scope="col" class="q-wo">Term</th><th scope="col" class="q-n q-wo">Days to long-term</th><th scope="col" class="q-n">Gain</th><th scope="col" class="q-n">Tax<span class="q-wo"> if sold today</span></th></tr></thead><tbody>' +
       m.names.map(function (x) {
-        var held = (x.heldEst === 'or earlier' && ok(x.held) ? 'at least ' : '') + fmt(x.held, 'int');
-        var line = x.term ? esc(x.term) + (x.term === 'Slab rate' ? ', however long it is held' : x.term === 'Short-term' && ok(x.toLt) ? ' for ' + Math.round(x.toLt) + ' more day' + (Math.round(x.toLt) === 1 ? '' : 's') : ok(x.held) ? ' · held ' + held + ' days' : '') : 'dates not recorded';
-        return '<tr><th scope="row">' + esc(x.n) + '<small class="q-nar">' + line + '</small></th><td class="q-n q-wo">' + held + (x.heldEst ? '<small>from your lists</small>' : '') + '</td><td class="q-wo">' + (x.term ? '<span class="q-term q-term-' + (x.term === 'Short-term' ? 's' : 'l') + '">' + esc(x.term) + '</span>' : '—') + '</td><td class="q-n q-wo">' + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        var held = about(x, 'held') + fmt(x.held, 'int');
+        var line = x.term ? esc(x.term) + (x.term === 'Slab rate' ? ', however long it is held' : x.term === 'Short-term' && ok(x.toLt) ? ' for ' + about(x, 'toLt') + Math.round(x.toLt) + ' more day' + (Math.round(x.toLt) === 1 ? '' : 's') : ok(x.held) ? ' · held ' + held + ' days' : '') : 'dates not recorded';
+        return '<tr><th scope="row">' + esc(x.n) + '<small class="q-nar">' + line + '</small></th><td class="q-n q-wo">' + held + (x.heldEst ? '<small>from your lists</small>' : '') + '</td><td class="q-wo">' + (x.term ? '<span class="q-term q-term-' + (x.term === 'Short-term' ? 's' : 'l') + '">' + esc(x.term) + '</span>' : '—') + '</td><td class="q-n q-wo">' + about(x, 'toLt') + fmt(x.toLt, 'int') + '</td><td class="q-n ' + sg(x.g) + '">' + inr(x.g) + '</td><td class="q-n">' + inr(x.taxNow) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
       '<ul class="q-facts">' + (blank ? (!gap ? '' : fd ? '<li>The record of your orders here begins ' + (late ? 'after' : 'on') + ' <b>' + fd + '</b>' + (n ? '' : ', and nothing has been sold since') + rest + '</li>' : '<li>No orders are on record here yet. Any sales from ' + day(fy()) + ' are ' + pnl + '.</li>') :
         '<li>' + (gap ? 'Realised ' + (late ? 'after ' : 'since ') + fd : 'Realised this financial year (from ' + day(fy()) + ')') + ': <span class="q-nw">short-term <b class="' + sg(st) + '">' + inr(st) + '</b></span>, <span class="q-nw">long-term <b class="' + sg(lt) + '">' + inr(lt) + '</b></span>' + (gap ? rest : '') + '</li>' +
         '<li>' + seps('Long-term exemption: <b>' + inr(exU) + '</b> used' + (gap ? ' on these' : '') + ' of ' + inr(TAX.exempt) + (ma ? ' (Indian share funds only)' : '') + ' · estimated tax ' + (gap ? 'on these' : 'so far') + ' <b>' + inr(soFar) + '</b>') + '</li>') +
@@ -1363,7 +1384,7 @@
       (nU ? '<li><b>' + sales(nU) + '</b> left out: ' + (nU === 1 ? 'its' : 'their') + ' price, or what the shares cost, is not on record.</li>' : '') +
       '<li>Advance tax: <a href="dashboard.html#advance-tax">the dates and the calculator →</a></li></ul>' +
       (unk ? '<p class="q-note">' + unk + ' name' + (unk === 1 ? '' : 's') + ' were bought before this page kept a record, so ' + (unk === 1 ? 'its' : 'their') + ' dates are unknown and counted as short-term at the average price.</p>' : '') +
-      (m.names.some(function (x) { return x.heldEst; }) ? '<p class="q-note">“From your lists”: dated from when you placed this list, or, for a name also in your previous list, from that list’s day (“at least”: you may have bought it earlier). Each order you record here replaces the estimate.</p>' : '') +
+      (m.names.some(function (x) { return x.heldEst; }) ? '<p class="q-note">“From your lists” and “about”: an estimate. It counts from the day you ticked this list as placed or, for a name your previous list had too, from the first trading day on or after that list’s date; you may have bought it earlier, or a few days later. The exact dates are in your broker’s tax P&amp;L, and they decide when a gain turns long-term. Each order you record here replaces the estimate.</p>' : '') +
       '<p class="q-note">' + taxNote(m) + '</p>',
       { stamp: 'From your holdings and the orders on record' });
   }
@@ -1481,7 +1502,7 @@
     if (!m.demo) m.realised = lots(m);
     var secs = m.b === 'ma' ? MA_SECS : SECS, s = S();
     var head = '<div class="q-top"><div><p class="q-eye">Quant view</p><h1 class="q-h" aria-level="2">' + esc((s.strat() || '').replace(/^MindForge /, '').replace(/ /g, ' ')) + ' · ' + lakh(m.amt) + '</h1>' +
-      '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : m.src === 'model' ? '<b>This month’s list, as if you had placed it:</b> no holdings are recorded yet. ' : '') + (m.liveN ? 'Values at today’s prices · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated after the close on most trading days.') + '</p></div>' +
+      '<p class="q-sub2">' + (m.demo ? 'The sample portfolio. ' : m.src === 'model' ? '<b>This month’s list, as if you had placed it:</b> no holdings are recorded yet. ' : '') + (m.liveN ? 'Values ' + pricesOf() + ' · risk from official NSE closes to ' + day(m.asof, 1) + '.' : 'Official NSE closes to ' + day(m.asof, 1) + '. Updated after the close on most trading days.') + '</p></div>' +
       '<div class="q-act"><button type="button" class="s2-btn" data-q="print">Quant report (PDF)</button></div></div>';
     var out = '';
     if (!m.demo && !s.isDone() && !s.isPaper() && s.listMonth()) out = '<p class="q-out">' + esc(s.listMonth()) + '’s list is out. <button type="button" class="s2-in-l" data-q="back">Back to the orders</button></p>';
@@ -1563,7 +1584,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=10'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=11'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};
@@ -1575,7 +1596,8 @@
   }
   function csv(m) {
     var P = (m.b === 'ma' ? MA_PRESETS : PRESETS), cols = []; Object.keys(P).forEach(function (k) { if (k === 'Tax' && m.src !== 'held') return; P[k].forEach(function (c) { if (!cols.some(function (z) { return z[0] === c[0]; })) cols.push(c); }); });
-    var rows = [['Name', 'Symbol'].concat(cols.map(function (c) { return c[1]; }))].concat(m.names.map(function (x) { return [x.n, x.t].concat(cols.map(function (c) { var v = cell(x, c[0]); return ok(v) ? (/^(pc|pc2|spc)$/.test(c[2]) ? (v * 100).toFixed(2) : Math.round(v * 100) / 100) : (typeof v === 'string' ? v : ''); })); }));
+    var est = m.names.some(function (x) { return x.heldEst; });      // v1.4.6
+    var rows = [['Name', 'Symbol'].concat(cols.map(function (c) { return c[1]; }), est ? ['Days counted from'] : [])].concat(m.names.map(function (x) { return [x.n, x.t].concat(cols.map(function (c) { var v = cell(x, c[0]); return ok(v) ? (/^(pc|pc2|spc)$/.test(c[2]) ? (v * 100).toFixed(2) : Math.round(v * 100) / 100) : (typeof v === 'string' ? v : ''); }), est ? [x.heldEst ? 'your lists (about)' : ok(x.held) ? 'your orders' : ''] : []); }));
     var text = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n') + '\r\n';
     var a = D.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));   /* v1.3.9: the marker Excel needs to read ₹ */ a.download = 'mindforge-quant-holdings-' + m.asof + '.csv'; D.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -1650,6 +1672,7 @@
           mixTiles: mixTiles, mixRead: mixRead, mixFacts: mixFacts, replayNote: replayNote, lossNote: lossNote, oosNote: oosNote, scatter: scatter, shape: shape, carries: carries, stressNote: stressNote, shockNote: shockNote,
           tiltsFrom: tiltsFrom, tiltNote: tiltNote, sg2: sg2,      // v1.4.4
           flagList: flagList, taxNow: taxNow, taxNote: taxNote, hiLo: hiLo, lender: lender, issued: issued, rankWord: rankWord,
+          pricesOf: pricesOf, about: about,      // v1.4.6
           render: function () { if (M) { var y = W.scrollY; render(M); W.scrollTo(0, y); } } }
   };
 })();

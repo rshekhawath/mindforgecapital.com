@@ -621,6 +621,8 @@
     do { n.setDate(n.getDate() - 1); } while (off(n) && ++i < 12);
     return 'on ' + ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][n.getDay()] + ' ' + n.getDate() + ' ' + MON[n.getMonth()];
   }
+  /* v1.4.6: what the holdings are worth, on the day their prices are from: "it's worth ₹… today" on a holiday was the last session's */
+  function worthOn(v, cap) { var d = lastSes(), t = d === 'today'; return (cap ? 'It' : 'it') + (t ? '’s' : ' was') + ' worth <b>' + inr(v) + '</b> ' + d; }
   function headHTML() {
     var H = holdings(), keys = Object.keys(H), cap = amount(), dn = isDone() && !demo(), pp = isPaper();
     var amt = editing === 'amount' && !dn
@@ -634,7 +636,7 @@
       // and says so in rupees. Whole shares leave some of the amount unspent, so "Watching ₹15,00,000" over "₹15,41,618 ·
       // +₹44,898" did not add up, and on the 1st the same money read "your ₹15,00,000 is now ₹15,44,898".
       // v1.4.4: with the day's move on the line, the move carries the date and the value has none (it read "₹15,26,858 today · +0.40% today")
-      var w = worth(H), mv = dn && w.d != null, day = mv ? '' : view() === 'bad' && W._sampleView ? ' on ' + dm(W._sampleView.to) : w.live ? ' today' : ' at the prices ' + (pp ? 'on the list' : 'you paid');
+      var w = worth(H), mv = dn && w.d != null, day = mv ? '' : view() === 'bad' && W._sampleView ? ' on ' + dm(W._sampleView.to) : w.live ? ' ' + lastSes() : ' at the prices ' + (pp ? 'on the list' : 'you paid');
       // v1.3.7: each part wraps whole and .s2-seps draws the dots, so on a phone no line starts with one
       pl = '<p class="s2-pl s2-seps">' + [(pp ? 'On paper' : 'Your holdings') + ': <b>' + inr(w.val) + '</b>' + day,
         mv ? '<span class="' + (w.d < 0 ? 's2-neg' : 's2-pos') + '">' + pct(w.d) + '</span> ' + lastSes() : '',
@@ -673,7 +675,7 @@
     if (pd) {
       var x = worth(holdings()), mo = listMonth();
       return '<h2 class="s2-big">' + (mo ? mo + '’s list is out.' : 'The new list is out.') + '</h2>' +
-        (x.live ? '<p class="s2-lead">On paper, you put in ' + inr(x.cost) + '. It’s worth <b>' + inr(x.val) + '</b> today (' + pct(x.pc) + ').</p>' : '') +
+        (x.live ? '<p class="s2-lead">On paper, you put in ' + inr(x.cost) + '. ' + worthOn(x.val, 1) + ' (' + pct(x.pc) + ').</p>' : '') +
         '<p class="s2-p">Want to place this one for real?</p>' +
         '<div class="s2-act s2-two"><button type="button" class="s2-btn s2-pri" data-a="real">Place it for real</button><button type="button" class="s2-btn" data-a="paper-on">Keep watching on paper</button></div>';
     }
@@ -876,7 +878,7 @@
     }
     var li = [], e = doneAll()[bookKey()] || {}, k = e.f && Array.isArray(e.l) ? e.l.length : 0, min = Math.round(spent(0) / 60);
     var pi = MONTH.indexOf(String(r.month || '')), head = had > 1 ? 'Your ' + (had === 12 ? 'year' : had + ' months') : pi >= 0 ? 'Your ' + MONTH[(pi + 11) % 12] : 'Your month';
-    if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '; it’s worth <b>' + inr(w.val) + '</b> today (' + pct(w.pc) + ').');
+    if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '; ' + worthOn(w.val) + ' (' + pct(w.pc) + ').');
     if (!r.expired && (k || pp) && min >= 1) li.push(k ? '<b>' + k + ' list' + (k === 1 ? '' : 's') + '</b>, about ' + min + ' minute' + (min === 1 ? '' : 's') + ' in all.' : 'About ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page.');
     var each = pm(mine) / mine;                  // v1.3.8: a month of the plan on the button, so the two figures agree
     if (amt > 0 && each > 0) li.push(inr(each) + (mine > 1 ? ' a month' : '') + ' is <b>' + (each / amt * 100).toFixed(each / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
@@ -937,7 +939,7 @@
         '<p class="s2-note">Or send it to <b>' + esc(r.pay.upi) + '</b> (' + esc(r.pay.name) + ') from any UPI app. <button type="button" class="s2-in-l" data-a="copy" data-copy="' + esc(r.pay.upi) + '">Copy</button></p>' +
         '<form class="s2-amt-f s2-paid" data-f="paid"><label for="s2-ref">Last 4 digits of the payment’s reference <span class="s2-sub">(optional)</span></label><span class="s2-amt-box"><input id="s2-ref" inputmode="numeric" maxlength="4" autocomplete="off"></span><button type="submit" class="s2-btn">I’ve paid</button></form>' + back();
     }
-    if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '. It’s worth <b>' + inr(w.val) + '</b> today (' + pct(w.pc) + ').');
+    if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '. ' + worthOn(w.val, 1) + ' (' + pct(w.pc) + ').');
     if (r.changed != null && r.of) li.push(r.changed ? '<b>' + r.changed + ' of your ' + r.of + '</b> names changed. ' + r.stayed + ' stay.' : 'None of your ' + r.of + ' names changed.');
     var e = doneAll()[bookKey()] || {}, min = Math.round(spent(0) / 60);
     if (!r.expired && (e.f || pp) && min >= 1) li.push('You spent about <b>' + min + ' minute' + (min === 1 ? '' : 's') + '</b> on this page all month.');
@@ -1298,7 +1300,7 @@
     }
     D.addEventListener('DOMContentLoaded', back);
     W.addEventListener('load', back);
-    W.mfcSimple = { render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent,
+    W.mfcSimple = { lastSes: lastSes, render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent,
       // v1.2.0 — read by assets/mfc-ret.js and assets/mfc-quant.js
       worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listDue: listDue, until: until, istNow: istNow, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
       fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, minutes: function () { return minutes(plan().all.length); }, live: live, inr: inr, esc: esc, pct: pct,

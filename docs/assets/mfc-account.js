@@ -117,9 +117,17 @@
   /* v1.3.8 — the price the owner gave them (₹0 included), and any length from a day's look to 12 months */
   function near(m) { return !(m > 1) ? 1 : m <= 4 ? 3 : m <= 8 ? 6 : 12; }                       // the plan nearest theirs
   function priceRow() {
-    var m = had(), d = A.deal, small = function (t) { return ' <small>' + t + '</small>'; }, then = 'then ' + inr(A.price) + ' a month';
+    var m = had(), d = A.deal, small = function (t) { return ' <small>' + t + '</small>'; }, then = 'then ' + inr(A.price) + ' a month', F = A.fee;
     if (!m) return Number(A.price) > 0 ? inr(A.price) + ' a month' + small('if you stay on') : 'Free';
     if (d && d.free) return d.keep ? 'Free' : 'Free for this plan' + small(then);
+    // v1.4.6: what this plan cost when it began (planCost_ in the backend), and what the same again will, where that is not the same
+    if (F && typeof F.total === 'number') {
+      var n = F.months, less = d && d.price === F.total ? (d.pct ? d.pct + '% off ' : 'instead of ') + inr(d.list) : '', bits = [];
+      if (!F.total) return 'Free for this plan' + (F.next ? small('then ' + inr(F.next) + ' a month') : '');
+      if (less) bits.push(less); else if (n > 1) bits.push(inr(F.month) + ' a month');
+      if (Math.abs(F.next - F.month) > 1) bits.push(F.next ? 'then ' + inr(F.next) + ' a month' : 'then free');
+      return inr(F.total) + (n > 1 ? ' for ' + n + ' months' : bits.length > (less ? 1 : 0) ? ' for this month' : ' a month') + (bits.length ? small(bits.join(', ')) : '');
+    }
     var total = d ? d.price : typeof A.total === 'number' ? A.total : 0;
     if (!d) return m > 1 && total ? inr(total) + ' for ' + m + ' months' + small(inr(total / m) + ' a month') : inr(A.price) + ' a month';
     return inr(total) + (m > 1 ? ' for ' + m + ' months' : d.keep ? ' a month' : ' for this month') + small((d.pct ? d.pct + '% off ' : 'instead of ') + inr(d.list) + (d.keep ? '' : ', ' + then));

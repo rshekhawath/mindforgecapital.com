@@ -78,11 +78,18 @@
     return null;
   }
   /* v1.3.8 — what this plan costs the member a month: their own price where the owner set one, and a longer plan's discount.
-     0 = nothing to pay. null = not known (the account has not answered), and then no fee is shown rather than a wrong one. */
+     0 = nothing to pay. null = not known (the account has not answered), and then no fee is shown rather than a wrong one.
+     v1.4.6: `fee` is what this plan cost when it began (planCost_ in the backend) and what a month of the next one will. It was worked
+     out from today's price list, so every new price rewrote the fee of everyone who had joined before it. */
   function feeNow() {
     var k = book(); if (!FEE[k]) return 0;
     var a = acct(); if (!a || a.book !== k) return null;
+    if (a.fee && typeof a.fee.month === 'number') return a.fee.month;
     return typeof a.total === 'number' ? (a.months > 0 ? Math.round(a.total / a.months) : 0) : FEE[k];
+  }
+  function feeNext() {                           // a month when they renew for as long, only where it is not what they pay now
+    var a = acct(), f = a && a.book === book() && a.fee;
+    return f && typeof f.next === 'number' && Math.abs(f.next - f.month) > 1 ? f.next : null;
   }
   // the goal and the "if it falls" answer from another device, when newer (the same capital:: key as the holdings)
   function pullServer() {
@@ -187,12 +194,15 @@
     if (!on('SINCE') || !x.done || !x.w.live || !(x.w.cost > 0)) return '';
     var a = acct(), started = a && a.started ? a.started : '', fee = feeNow(), val = x.w.val, fund = Math.round(val * FUND_PCT / 100 / 12), li = [];
     var sold = x.lists > 1 || (started && (Date.now() - new Date(started).getTime()) / 864e5 > 31) || x.s.ledger().some(function (r) { return r[2] === 'S'; });      // a first month has sold nothing yet
-    li.push('What you hold now cost <b>' + inr(x.w.cost) + '</b> and is worth <b>' + inr(val) + '</b> today: ' + signed(x.w.g) + '.' + (sold ? ' <span class="s2-sub">Anything already sold isn’t counted.</span>' : ''));
-    if (fee === 0) li.push('Your plan is free. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money this month.');
+    var on1 = x.s.lastSes ? x.s.lastSes() : 'today';      // v1.4.6: on a holiday "is worth ₹… today" was the last session's price
+    li.push('What you hold now cost <b>' + inr(x.w.cost) + '</b> and ' + (on1 === 'today' ? 'is' : 'was') + ' worth <b>' + inr(val) + '</b> ' + on1 + ': ' + signed(x.w.g) + '.' + (sold ? ' <span class="s2-sub">Anything already sold isn’t counted.</span>' : ''));
+    var next = feeNext(), then = next == null ? '' : ' When you renew, ' + (next ? 'it becomes <b>' + inr(next) + '</b> a month.' : 'it is free.'), dear = (next == null ? fee : next) > fund * 1.1;
+    if (fee === 0) li.push('Your plan is free. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money this month.' + then);
     else if (fee == null) {}                     // still loading, or it did not answer
-    else if (fee <= fund) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money each month.');
-    else if (fee <= fund * 1.1) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month, slightly more than the <b>' + inr(fund) + '</b> a ' + FUND_PCT + '% fund would take from the same money. It stays the same as your money grows.');
-    else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '. ' + (x.k === 'sm' && fee > FEE.lm ? 'LargeMidcap (₹699) or MultiAsset (free) fit this amount better.' : 'MultiAsset (free) fits this amount better.'));
+    else if (fee <= fund) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month. A ' + FUND_PCT + '% fund would take about <b>' + inr(fund) + '</b> from the same money each month.' + then);
+    else if (fee <= fund * 1.1) li.push('The plan’s fee: <b>' + inr(fee) + '</b> a month, slightly more than the <b>' + inr(fund) + '</b> a ' + FUND_PCT + '% fund would take from the same money. ' + (then ? then.slice(1) : 'It stays the same as your money grows.'));
+    // v1.4.6: whether another portfolio fits the amount better turns on what they would pay from here, not on an old price
+    else li.push('On ' + lakh(val) + ', ' + BOOK[x.k] + '’s ' + inr(fee) + ' a month costs more than a ' + FUND_PCT + '% fund’s ' + inr(fund) + '.' + then + (!dear ? '' : x.k === 'sm' && (next == null ? fee : next) > FEE.lm ? ' LargeMidcap (₹699) or MultiAsset (free) fit this amount better.' : ' MultiAsset (free) fits this amount better.'));
     if (x.lists && x.counted) li.push('Time so far: <b>' + x.lists + ' list' + (x.lists === 1 ? '' : 's') + ', ' + Math.max(1, x.min) + ' minute' + (x.min <= 1 ? '' : 's') + '</b>.');
     return '<div class="s2-top"><h2 id="ret-since-h">Where you stand</h2><span class="s2-sub">' + (started ? 'member since ' + esc(dayMon(started, true)) : '') + '</span></div>' +
       '<ul class="s2-facts">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul>' + vsFund(x, started);

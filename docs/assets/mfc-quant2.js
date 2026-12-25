@@ -299,11 +299,11 @@
     var vx = (m.d.mkt && m.d.mkt.vix) || {}, lvl = rank >= 0.8 ? 'Stretched' : rank <= 0.2 ? 'Washed out' : 'Normal';
     var body = '<div class="q-tiles"><div class="q-tile"><div class="q-tk">Index, last 24 months</div><div class="q-tv">' + h.spc(now, 0) + '</div><div class="q-ts">higher than ' + h.pc(rank, 0) + ' of 24-month runs since ' + h.esc(String(L.m0 || '2007').slice(0, 4)) + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">Reading</div><div class="q-tv q-tvs">' + lvl + '</div><div class="q-ts">top fifth is stretched, bottom fifth washed out</div></div>' +
-      '<div class="q-tile"><div class="q-tk">India VIX</div><div class="q-tv">' + h.f1(vx.last, 1) + '</div><div class="q-ts">' + (h.ok(vx.pctile_1y) ? 'higher than on ' + Math.round(vx.pctile_1y) + '% of the past year’s days' : '') + '</div></div>' +
+      '<div class="q-tile"><div class="q-tk">India VIX</div><div class="q-tv">' + h.f1(vx.last, 1) + '</div><div class="q-ts">' + (h.ok(vx.pctile_1y) ? (vx.as_of ? 'on ' + h.day(vx.as_of, 1) + ', ' : '') + 'higher than on ' + Math.round(vx.pctile_1y) + '% of the past year’s days' : '') + '</div></div>' +
       '<div class="q-tile"><div class="q-tk">After a stretched run</div><div class="q-tv">' + h.spc(h.quant(fwdTop, 0.5), 0) + '</div><div class="q-ts">median next 12 months (all runs ' + h.spc(h.quant(fwd, 0.5), 0) + ')</div></div></div>' +
       macroStrip(m) +
       '<p class="q-note">From the index’s monthly total returns since ' + h.ym(L.m0 || '2007') + ' (' + fwdTop.length + ' stretched months in the record, overlapping). A reading of where the market has been, not a forecast; the strategy does not time the market.</p>';
-    return h.card('q2-gauge', 'Market temperature', body, { stamp: h.esc(m.bname) + ' · monthly' });
+    return h.card('q2-gauge', 'Market temperature', body, { stamp: h.esc(m.bname) + ' · months to ' + h.ym(new Date(Date.UTC(+String(L.m0 || '2007-09').slice(0, 4), +String(L.m0 || '2007-09').slice(5, 7) - 2 + r.length, 1)).toISOString().slice(0, 7)) });
   }
   function macroRows(m) {                      // v1.3.4: shared with the PDF
     var h = H(), mac = data && data.mac; if (!mac || !mac.series) return [];
@@ -326,8 +326,9 @@
     var h = H(), R = macroRows(m); if (!R.length) return '';
     return '<div class="q-sub"><h3>Rupee, oil and gold</h3><div class="q-two q2-mac">' + R.map(function (r) {
       return '<div><b>' + h.esc(r.name) + '</b> ' + r.last + ' <small>1 month ' + h.spc(r.m1, 1) + ' · a year ' + h.spc(r.y1, 1) + ' · your portfolio’s daily correlation ' + h.f1(r.rho, 2) + '</small>' +
-        h.spark(r.c, 300, 44, { label: r.name + ', a year' }) + '</div>'; }).join('') + '</div>' + (goldNote(m) ? '<p class="q-note">' + goldNote(m) + '</p>' : '') + '</div>';
+        h.spark(r.c, 300, 44, { label: r.name + ', a year' }) + '</div>'; }).join('') + '</div><p class="q-note">' + [macroDay(), goldNote(m)].filter(Boolean).join(' ') + '</p></div>';
   }
+  function macroDay(yr) { var d = data && data.mac && data.mac.as_of; return d ? 'Closes to ' + (yr ? H().dayY(d) : H().day(d, 1)) + '.' : ''; }      // v1.4.6: it had no date
 
   /* ── "since you started": factor attribution ──────────────────────────────────────────────────── */
   function since(m, s2) {
@@ -417,7 +418,7 @@
       '<li>ROE as margin × turnover × leverage: <b>' + h.pc(nm, 1) + '</b> × <b>' + h.f1(tu, 2) + '</b> × <b>' + h.f1(em, 2) + '</b> = <b>' + h.pc(nm * tu * em, 1) + '</b></li>' +
       (ln ? '' : '<li>Return on invested capital <b>' + h.pc(roic, 1) + '</b> after a 25% tax, against an assumed 13% cost of capital ' + (h.ok(roic) ? (roic > 0.13 ? '<span class="q-pos">(creating value)</span>' : '<span class="q-neg">(below it)</span>') : '') + '</li>' +
       '<li>Priced for free cash flow to grow <b>' + (h.ok(implied) ? h.pc(implied, 0) + ' a year' : '—') + '</b> for ten years, then 5% <small>reverse DCF at 13%, from ' + (f0 > 0 ? 'last year’s ' + h.cr(f0 / 1e7) : 'a negative free cash flow: not meaningful') + '</small></li>') + '</ul></div>' +
-      '<p class="q-note">From the last ' + A.length + ' annual reports (' + h.esc(A[0].year) + '–' + h.esc(L.year) + ').' + (ln ? ' The checks and ratios built on cash flow, debt and margins are left out: for a lender they are the business itself.' : '') + '</p>';
+      '<p class="q-note">From the last ' + A.length + ' annual reports (' + h.esc(A[0].year) + '–' + h.esc(L.year) + ').' + (ln ? ' The checks and ratios built on cash flow, debt and margins are left out: for a company that lends or insures, they are the business itself.' : '') + '</p>';
   }
   function tradingTab(m, x) {
     var h = H(), r = xr(x.t) || {}, nb = r.nb || [], names = {};
@@ -542,5 +543,5 @@
   }
   W.mfcQuant2 = { after: after, open: open, since: function (m, s2) { return since(m, s2); }, close: close, _book: function () { return M && data ? book(M) : null; },
     // v1.3.4 — read by assets/mfc-quant-report.js (the PDF)
-    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd } };
+    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, macroDay: macroDay, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd } };
 })();
