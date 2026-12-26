@@ -109,7 +109,7 @@
   function annotate(m) {
     m.names.forEach(function (x) {
       var r = xr(x.t) || {}, F = flagsFor(m, x), nr = nextResults(x.t), sh = r.shp;
-      x._flags = F; x._flag = F.length ? F.map(function (f) { return f[1]; }).slice(0, 2).join(' · ') : '';
+      x._flags = F; x._flag = F.length ? F.map(function (f) { return f[1]; }).slice(0, 2).join(' · ') + (F.length > 2 ? ' · ' + (F.length - 2) + ' more' : '') : '';      // v1.4.9: "2 more"
       x._next = nr ? (nr.sure ? 'Results ' : 'Results ~') + H().day(nr.d) : '';
       x._dlv = r.d20; x._plp = r.plp;
       x._promq = sh && sh.length > 1 && H().ok(sh[sh.length - 1][1]) && H().ok(sh[sh.length - 2][1]) ? H().f1(sh[sh.length - 1][1], 1) + '% (' + (sh[sh.length - 1][1] - sh[sh.length - 2][1] >= 0 ? '+' : '−') + H().f1(Math.abs(sh[sh.length - 1][1] - sh[sh.length - 2][1]), 2) + ')' : '';
@@ -227,13 +227,18 @@
   var PARTS_NOTE = 'Shares of the forecast tracking error (its variance). A minus offsets another bet. How far each style is from the index is in Factors and style.';
   function share(v) { return Math.abs(v) < 0.005 ? '0%' : H().pc(v, 0); }
 
+  function othersNote(R) {                     // v1.4.9: the list stops after a few names, and did not say so
+    var h = H(), s = function (k) { return h.pc(R.reduce(function (a, r) { return a + r[k]; }, 0), 0); };
+    return !R.length ? '' : R.length === 1 ? 'The other one carries ' + s('ctr') + '; its weight is ' + s('w') + '.' : 'The other ' + R.length + ' carry ' + s('ctr') + ' between them; their weight is ' + s('w') + '.';
+  }
+
   /* ── the risk model card ──────────────────────────────────────────────────────────────────────── */
   function rmCard(m, bk) {
     var h = H(), rm = data.rm, ns = rm.nsec, cal = rm.cal || {}, parts = bk.d ? activeParts(bk) : [];
     var st = rm.factors.slice(ns).map(function (nm, j) { return { n: nm, c: bk.cF ? bk.cF[ns + j] : NaN }; });
     var mx = Math.max.apply(null, parts.map(function (p) { return Math.abs(p[1]); }).concat([0.01]));
     var secC = bk.cF ? bk.cF.slice(0, ns).reduce(function (a, v) { return a + v; }, 0) : NaN, styC = bk.cF ? bk.cF.slice(ns).reduce(function (a, v) { return a + v; }, 0) : NaN;
-    var top = st.slice().sort(function (a, z) { return (z.c || 0) - (a.c || 0); })[0];
+    var top = st.slice().sort(function (a, z) { return (z.c || 0) - (a.c || 0); })[0], byR = bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; });
     var calTxt = cal.bench ? 'Tested out of sample over the last ' + cal.days + ' sessions (' + h.dayY(cal.from) + ' to ' + h.dayY(cal.to) + '): on the index, the days’ actual swings were <b>' + h.f1(cal.bench.bias, 2) + '×</b> the forecast (1.00 is exact) and losses passed the 95% line on <b>' + h.pc(cal.bench.breach, 1) + '</b> of days (5% expected); on 100 random 15-stock portfolios, ' + h.f1(cal.rand.bias, 2) + '× (middle 80%: ' + h.f1(cal.rand.bias_p10, 2) + '–' + h.f1(cal.rand.bias_p90, 2) + '). ' + (cal.bench.bias < 0.9 ? 'The model has leaned cautious: it forecast more risk than came.' : cal.bench.bias > 1.1 ? 'Risk ran above the forecast.' : 'Close to exact.') : '';
     var body = '<div class="q-tiles"><div class="q-tile"><div class="q-tk">Forecast volatility</div><div class="q-tv">' + h.pc(bk.sigma) + '</div><div class="q-ts">index ' + h.pc(bk.bsig) + ' · a year</div></div>' +
       '<div class="q-tile"><div class="q-tk">Forecast tracking error</div><div class="q-tv">' + h.pc(bk.te) + '</div><div class="q-ts">against the ' + h.esc(m.bname.replace(/ TRI$/, '')) + '</div></div>' +
@@ -241,8 +246,8 @@
       '<div class="q-tile"><div class="q-tk">Active risk from</div><div class="q-tv q-tvs">' + h.pc(bk.aS / (bk.aF + bk.aS), 0) + ' stocks</div><div class="q-ts">sectors ' + h.pc(secC, 0) + ' · styles ' + h.pc(styC, 0) + '</div></div></div>' +
       (parts.length ? '<div class="q-sub"><h3>Where the risk against the index comes from</h3><ul class="q-bars">' + parts.map(function (p) {
         return '<li><span class="q-bl">' + h.esc(p[0]) + '</span>' + h.bar(p[1], mx, p[1] < 0 ? 'q-dneg' : '') + '<span class="q-bv">' + share(p[1]) + '</span></li>'; }).join('') + '</ul><p class="q-note">' + PARTS_NOTE + '</p></div>' : '') +
-      '<div class="q-sub"><h3>Where the portfolio’s risk comes from, by holding</h3><ul class="q-bars">' + bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; }).slice(0, 8).map(function (r) {
-        return '<li><span class="q-bl">' + h.esc(r.x.n) + '</span>' + h.bar(r.ctr, Math.max.apply(null, bk.rows.map(function (q) { return q.ctr; })), '') + '<span class="q-bv">' + h.pc(r.ctr, 0) + '<small>weight ' + h.pc(r.w, 1) + '</small></span></li>'; }).join('') + '</ul></div>' +
+      '<div class="q-sub"><h3>Where the portfolio’s risk comes from, by holding</h3><ul class="q-bars">' + byR.slice(0, 8).map(function (r) {
+        return '<li><span class="q-bl">' + h.esc(r.x.n) + '</span>' + h.bar(r.ctr, Math.max.apply(null, bk.rows.map(function (q) { return q.ctr; })), '') + '<span class="q-bv">' + h.pc(r.ctr, 0) + '<small>weight ' + h.pc(r.w, 1) + '</small></span></li>'; }).join('') + '</ul>' + (byR.length > 8 ? '<p class="q-note">' + othersNote(byR.slice(8)) + '</p>' : '') + '</div>' +
       '<p class="q-note">' + calTxt + (bk.cov < 0.98 ? ' Covers ' + h.pc(bk.cov, 0) + ' of the portfolio; the rest has too short a history for the model.' : '') + '</p>';
     return h.card('q2-rm', 'Risk model', body, { stamp: 'Fitted on ' + data.rm.est_n.toLocaleString('en-IN') + ' NSE stocks to ' + h.day(data.rm.as_of),
       reading: 'Forecast tracking error <b>' + h.pc(bk.te) + '</b> a year' + (top && top.c >= 0.005 ? '. Of the styles, <b>' + h.esc(top.n.toLowerCase()) + '</b> adds the most: ' + h.pc(top.c, 0) + ' of the risk against the index.' : '.') });
@@ -337,13 +342,15 @@
   function since(m, s2) {
     var h = H(); if (!data || !data.rm || !s2 || !s2.R || m.b === 'ma') return '';
     var bk = book(m); if (!bk || !bk.d) return '';
-    var rm = data.rm, ns = rm.nsec, fr = rm.fr, off = fr.length - (m.ses.length - 1), act = 0, parts = [];
+    var rm = data.rm, ns = rm.nsec, fr = rm.fr, end = m.ses.indexOf(rm.as_of), off = fr.length - (end > 0 ? end : m.ses.length - 1), parts = [];      // v1.4.9: by the model's own last day, which can be a session behind the prices
     for (var k = 0; k < rm.factors.length; k++) parts.push(0);
     for (var t = 0; t < s2.R.length; t++) { var row = fr[s2.i0 + t + off]; if (!row) continue; for (k = 0; k < parts.length; k++) parts[k] += bk.d[k] * row[k]; }
     var sec = parts.slice(0, ns).reduce(function (a, v) { return a + v; }, 0), sty = parts.slice(ns), tot = s2.ret - s2.bret, rest = tot - sec - sty.reduce(function (a, v) { return a + v; }, 0);
-    var top = rm.factors.slice(ns).map(function (nm, j) { return [nm, sty[j]]; }).sort(function (a, z) { return Math.abs(z[1]) - Math.abs(a[1]); }).slice(0, 4);
+    // v1.4.9: the four styles that did the most, then the others in one line. They were in neither the list nor "the rest", so what was shown fell short of the gap
+    var all = rm.factors.slice(ns).map(function (nm, j) { return [nm, sty[j]]; }).sort(function (a, z) { return Math.abs(z[1]) - Math.abs(a[1]); }), top = all.slice(0, 4), oth = all.slice(4);
     return '<div class="q-sub"><h3>What drove the gap to the index</h3><ul class="q-facts"><li>Sectors <b>' + h.spc(sec, 1) + '</b></li>' + top.map(function (x) { return '<li>' + h.esc(x[0]) + ' <b>' + h.spc(x[1], 1) + '</b></li>'; }).join('') +
-      '<li>The companies themselves, and the rest <b>' + h.spc(rest, 1) + '</b></li></ul><p class="q-note">Today’s tilts against the index times each factor’s daily return on your days, summed; an approximation, since the tilts drift between lists.</p></div>';
+      (oth.length ? '<li>The other ' + (oth.length === 1 ? 'style' : oth.length + ' styles') + ' <b>' + h.spc(oth.reduce(function (a, x) { return a + x[1]; }, 0), 1) + '</b></li>' : '') +
+      '<li>The companies themselves, and the rest <b>' + h.spc(rest, 1) + '</b></li><li>Together <b>' + h.spc(tot, 1) + '</b>: yours ' + h.spc(s2.ret, 1) + ', the index’s ' + h.spc(s2.bret, 1) + '</li></ul><p class="q-note">Today’s tilts against the index times each factor’s daily return on your days, summed; an approximation, since the tilts drift between lists.</p></div>';
   }
 
   /* ── v1.4.9: ALL YOUR PORTFOLIOS TOGETHER ─────────────────────────────────────────────────────────
@@ -433,7 +440,7 @@
     var h = H(), hi = A.pairs[0], lo = A.pairs[A.pairs.length - 1], nm = function (p) { return h.esc(brief(p[0].n)) + ' and ' + h.esc(brief(p[1].n)) + ' (<b>' + h.f1(p[2], 2) + '</b>)'; }, c = A.cls, g = (c.Gold || 0) + (c.Silver || 0), F = [];
     F.push('On their own they swing <b>' + h.pc(A.apart) + '</b> a year on average, by weight. Together, <b>' + h.pc(A.vol) + '</b>: holding ' + (A.B.length > 2 ? 'all of them' : 'both') + ' takes out <b>' + h.pc(1 - A.vol / A.apart, 0) + '</b> of it');
     F.push(A.pairs.length > 1 ? 'Most alike day to day: ' + nm(hi) + '. Least alike: ' + nm(lo) : 'Correlation between ' + nm(hi));
-    F.push(A.twice.length ? 'Held in more than one: ' + A.twice.slice(0, 4).map(function (x) { return h.esc(x.n) + ' <b>' + h.pc(x.v / A.V) + '</b>'; }).join(', ') + ' of everything' : 'No company is in more than one of them');
+    F.push(A.twice.length ? 'Held in more than one: ' + A.twice.slice(0, 4).map(function (x) { return h.esc(x.n) + ' <b>' + h.pc(x.v / A.V) + '</b>'; }).join(', ') + ' of everything' + (A.twice.length > 4 ? ', and ' + (A.twice.length - 4) + ' more' : '') : 'No company is in more than one of them');
     if (A.top) F.push('Largest company: ' + h.esc(A.top.n) + ', <b>' + h.pc(A.top.v / A.V) + '</b> of everything');
     if (c['US shares'] || g || c.Bonds) F.push(h.seps(['Indian shares <b>' + h.pc(c['Indian shares'] || 0) + '</b>', c['US shares'] ? 'US shares <b>' + h.pc(c['US shares']) + '</b>' : '', g ? 'gold and silver <b>' + h.pc(g) + '</b>' : '', c.Bonds ? 'bonds <b>' + h.pc(c.Bonds) + '</b>' : ''].filter(Boolean).join(' · ')));
     return F;
@@ -576,16 +583,19 @@
   function draw() {
     var h = H(), x = order[cur]; if (!x || !dos) return;
     var F = x._flags || [];
-    dos.querySelector('.q2-dh').innerHTML = '<div><p class="q-eye">' + (cur + 1) + ' of ' + order.length + ' · weight ' + h.pc(x.w) + '</p><h2 id="q2-dt">' + h.esc(x.n) + ' <span class="q-tk">' + h.esc(x.t) + '</span></h2>' +
-      (F.length ? '<p class="q2-fl">' + F.slice(0, 3).map(function (f) { return '<span class="q2-flag q2-s' + f[0] + '">' + h.esc(f[1]) + '</span>'; }).join('') + '</p>' : '') + '</div>' +
+    dos.querySelector('.q2-dh').innerHTML = '<div><p class="q-eye">' + h.seps((cur + 1) + ' of ' + order.length + ' · weight ' + h.pc(x.w)) + '</p><h2 id="q2-dt">' + h.esc(x.n) + ' <span class="q-tk">' + h.esc(x.t) + '</span></h2></div>' +
       '<div class="q2-nav"><button type="button" data-q2="prev" aria-label="Previous holding (k)">◀︎</button><button type="button" data-q2="next" aria-label="Next holding (j)">▶︎</button><button type="button" class="ret-x" data-q2="close" aria-label="Close (Esc)">×</button></div>';
+    // v1.4.9: every warning (it stopped at three), under the title and not in it: the title stays in view, and four of them took half a phone
+    dos.querySelector('.q2-fls').innerHTML = F.length ? '<p class="q2-fl">' + F.map(function (f) { return '<span class="q2-flag q2-s' + f[0] + '">' + h.esc(f[1]) + '</span>'; }).join('') + '</p>' : '';
+    headH();
     dos.querySelector('.q2-tabs').innerHTML = TABS.map(function (t) { return '<button type="button" role="tab" data-q2="tab" data-k="' + t[0] + '" aria-selected="' + (tab === t[0]) + '">' + t[1] + '</button>'; }).join('');
     var pane = dos.querySelector('.q2-pane'); pane.innerHTML = '<p class="q-note">Loading…</p>';
     var t = x.t;
     (finC[t] ? Promise.resolve(finC[t]) : h.J('/screener/fin/' + h.fname(t) + '.json').then(function (f) { finC[t] = f; return f; })).then(function (fin) {
-      if (order[cur] !== x) return; pane.innerHTML = h.sepLi(body(M, x, fin)); pane.scrollTop = 0; });
+      if (order[cur] !== x) return; pane.innerHTML = h.sepLi(body(M, x, fin)); dos.querySelector('.q2-panel').scrollTop = 0; });
     try { history.replaceState(history.state, '', location.pathname + location.search + '#quant/' + encodeURIComponent(t)); } catch (e) {}
   }
+  function headH() { if (dos && !dos.hidden) dos.style.setProperty('--q2-dh', dos.querySelector('.q2-dh').offsetHeight + 'px'); }      // v1.4.9: where the tabs stop, under the title; it was never set, so they went behind it
   function open(m, t, from) {
     if (m.b === 'ma') return false;
     M = m; order = m.names.slice().sort(function (a, z) { return z.w - a.w; });
@@ -593,9 +603,9 @@
     cur = i;
     if (!dos) {
       dos = D.createElement('div'); dos.className = 'q2-dos'; dos.setAttribute('role', 'dialog'); dos.setAttribute('aria-modal', 'true'); dos.setAttribute('aria-labelledby', 'q2-dt');
-      dos.innerHTML = '<div class="q2-back" data-q2="close"></div><div class="q2-panel" tabindex="-1"><div class="q2-dh"></div><div class="q2-tabs" role="tablist" aria-label="Dossier sections"></div><div class="q2-pane"></div></div>';
+      dos.innerHTML = '<div class="q2-back" data-q2="close"></div><div class="q2-panel" tabindex="-1"><div class="q2-dh"></div><div class="q2-fls"></div><div class="q2-tabs" role="tablist" aria-label="Dossier sections"></div><div class="q2-pane"></div></div>';
       D.body.appendChild(dos);
-      dos.addEventListener('click', onDos);
+      dos.addEventListener('click', onDos); W.addEventListener('resize', headH);
     }
     dos._from = from || null;
     function show() { dos.hidden = false; D.documentElement.classList.add('q2-open'); draw(); dos.querySelector('.q2-panel').focus(); }
@@ -681,7 +691,7 @@
   }
   W.mfcQuant2 = { after: after, open: open, since: function (m, s2) { return since(m, s2); }, close: close, _book: function () { return M && data ? book(M) : null; },
     // v1.3.4 — read by assets/mfc-quant-report.js (the PDF)
-    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, macroDay: macroDay, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd,
+    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, others: othersNote, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, macroDay: macroDay, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd,
       // v1.4.9: every portfolio together
       all: function (m) { return whole && whole.m === m ? whole : null; }, allBusy: function () { return !!wait; }, allTiles: allTiles, allFacts: allFacts, allNote: allNote, allRead: allRead, brief: brief } };
 })();

@@ -1096,7 +1096,11 @@
 // dashboard: on a new device the saved holdings are read whichever answer comes first (it could say "You hold 0 of the 15"), two open tabs no
 // longer overwrite each other, last month's list is not taken for holdings nobody recorded, and a record that cannot be read is said to be so.
 // mfc-quant.js?v=26, mfc-quant2.js?v=19, mfc-quant.css?v=19, mfc-quant-report.js?v=13, mfc-simple.js?v=22, mfc-dash.js by its hash.
-const CACHE = 'mfc-v217';
+// v1.4.9, second part (mfc-v218): in "Since you started" the parts of the gap to the index add up to it (the smaller styles were in neither the list
+// nor the rest); the risk by holding says what the names after the eighth carry; a stock with more than two warnings says so in the Holdings sheet,
+// and its own sheet shows them all, with the tabs under the title as it scrolls; "1 analysts" and its like are gone.
+// mfc-quant.js?v=27, mfc-quant2.js?v=20, mfc-quant.css?v=20, mfc-quant-report.js?v=14, mfc-simple.js?v=23.
+const CACHE = 'mfc-v218';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

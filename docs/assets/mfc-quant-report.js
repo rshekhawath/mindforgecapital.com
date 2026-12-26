@@ -286,12 +286,12 @@
   function secModel() {
     var bk = r2 && r2.book(m), rm = r2 && r2.rm(); if (!bk || !rm || !bk.d) return null;
     var ps = r2.parts(bk), mx = Math.max.apply(null, ps.map(function (p) { return Math.abs(p[1]); }).concat([0.01]));      // v1.4.4: the tilts themselves are in the next section, once
-    var rows = bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; }).slice(0, Math.max(8, ps.length)), cm = rows[0].ctr;
+    var rows = bk.rows.slice().sort(function (a, z) { return z.ctr - a.ctr; }), more = rows.splice(Math.max(8, ps.length)), cm = rows[0].ctr;
     var cal = $$('#q2-rm > .q-note').map(clean).pop() || '';
     return { t: 'Risk model', s: stampOf('q2-rm'), b: [
       { h: read(reading('q2-rm')), keep: 1 }, { h: tiles(tilesOf('#q2-rm')) },
       { h: two(h3('Where the risk against the index comes from') + '<ul class="bars x">' + ps.map(function (p) { return '<li><span>' + esc(p[0]) + '</span>' + bar(p[1], mx, p[1] < 0 ? '#b42318' : '') + '<span>' + r2.share(p[1]) + '</span></li>'; }).join('') + '</ul>' + note(r2.partsNote),
-        h3('Where the forecast risk comes from', 'share / weight') + '<ul class="bars x">' + rows.map(function (r) { return '<li><span>' + esc(r.x.n) + '</span>' + bar(r.ctr, cm) + '<span>' + h.pc(r.ctr, 1) + ' <small>/ ' + h.pc(r.w) + '</small></span></li>'; }).join('') + '</ul>') },
+        h3('Where the forecast risk comes from', 'share / weight') + '<ul class="bars x">' + rows.map(function (r) { return '<li><span>' + esc(r.x.n) + '</span>' + bar(r.ctr, cm) + '<span>' + h.pc(r.ctr, 1) + ' <small>/ ' + h.pc(r.w) + '</small></span></li>'; }).join('') + '</ul>' + (more.length ? note(r2.others(more)) : '')) },
       { h: note(cal) }] };
   }
 

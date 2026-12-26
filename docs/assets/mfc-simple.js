@@ -675,7 +675,7 @@
       var p = plan(), n = p.all.length, ten = sbook() === 'ma' ? 'a few minutes' : 'about ten minutes';
       if (v === 'later') {
         var gone = p.sells.filter(function (o) { return o.out; }).length, came = p.buys.filter(function (o) { return !o.from; }).length, adj = n - gone - came;
-        return '<h2 class="s2-big">A later month’s list.</h2><p class="s2-lead"><b>' + n + ' orders</b>: ' + (gone ? gone + ' out, ' + came + ' in' + (adj ? ', and ' + adj + ' small adjustments' : '') : 'small adjustments to what you hold') + '. ' + ten.charAt(0).toUpperCase() + ten.slice(1) + '.</p>' +
+        return '<h2 class="s2-big">A later month’s list.</h2><p class="s2-lead"><b>' + n + ' orders</b>: ' + (gone ? gone + ' out, ' + came + ' in' + (adj ? ', and ' + adj + ' small adjustment' + (adj === 1 ? '' : 's') : '') : 'small adjustments to what you hold') + '. ' + ten.charAt(0).toUpperCase() + ten.slice(1) + '.</p>' +
           '<p class="s2-note">After month one you place only what changed. <button type="button" class="s2-in-l" data-a="day-first">Back to month one</button></p>';
       }
       return '<h2 class="s2-big">The list is out.</h2><p class="s2-lead"><b>' + n + ' orders</b>, ' + ten + '. Then nothing until the next 1st.</p>' +
@@ -914,7 +914,7 @@
     if (amt > 0 && each > 0) li.push(inr(each) + (mine > 1 ? ' a month' : '') + ' is <b>' + (each / amt * 100).toFixed(each / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
     var gl = W.mfcRet && typeof W.mfcRet.goalLine === 'function' ? W.mfcRet.goalLine() : '';
     if (gl) li.push(gl);
-    var next = r.changed != null && r.of ? (r.changed ? '<b>' + r.changed + ' of your ' + r.of + ' names change in ' + mo + '.</b> Without the list you won’t know which.' : 'None of your ' + r.of + ' names change in ' + mo + '.') :
+    var next = r.changed != null && r.of ? (r.changed ? '<b>' + r.changed + ' of your ' + r.of + ' names ' + (r.changed === 1 ? 'changes' : 'change') + ' in ' + mo + '.</b> Without the list you won’t know which.' : 'None of your ' + r.of + ' names change in ' + mo + '.') :
       r.out === false ? mo + '’s list opens the moment it’s out.' : '';
     var go = '<div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-go" data-m="' + mine + '">' + (r.out === false || mine > 1 ? 'Book ' : 'Continue: ') +
       (mine > 1 ? (mine === 12 ? 'another year' : (mine === had ? 'another ' : '') + mine + ' months') + ' from ' + mo + '’s list' : mo + '’s list') + ', ' + fee(mine) + '</button></div>' +

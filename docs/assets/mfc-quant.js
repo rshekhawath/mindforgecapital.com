@@ -799,7 +799,8 @@
   function hitFacts(m) {                      // v1.4.9: how many worked, and how much the best and the weakest weighed
     var a = m.attr, R = a ? m.names.filter(function (x) { return ok(x.rc) && ok(x.contrib); }) : []; if (R.length < 6) return [];
     var up = R.filter(function (x) { return x.rc > 0; }), dn = R.filter(function (x) { return x.rc < 0; }), by = R.map(function (x) { return x.contrib; }).sort(function (p, z) { return z - p; }), sum = function (v) { return v.reduce(function (p, z) { return p + z; }, 0); }, av = function (v) { return mean(v.map(function (x) { return x.rc; })); };
-    return ['<b>' + R.filter(function (x) { return x.rc > a.Rb; }).length + ' of ' + R.length + '</b> holdings are ahead of the index, <b>' + up.length + '</b> are up',
+    var hd = R.filter(function (x) { return x.rc > a.Rb; }).length, be = function (n) { return n === 1 ? 'is' : 'are'; };
+    return ['<b>' + hd + ' of ' + R.length + '</b> holdings ' + be(hd) + ' ahead of the index, <b>' + up.length + '</b> ' + be(up.length) + ' up',
       up.length && dn.length ? 'Those up have gained <b class="q-pos">' + spc(av(up)) + '</b> on average, those down have lost <b class="q-neg">' + pc(Math.abs(av(dn))) + '</b>' : '',
       'The best three added <b class="' + sg(sum(by.slice(0, 3))) + '">' + spc(sum(by.slice(0, 3)), 2) + '</b> between them, the weakest three <b class="' + sg(sum(by.slice(-3))) + '">' + spc(sum(by.slice(-3)), 2) + '</b>'].filter(Boolean);
   }
@@ -974,7 +975,7 @@
     var all = c.concat(a50, a100).filter(ok), lo = Math.min.apply(null, all), hi = Math.max.apply(null, all);
     var chart = spark(c, 600, 120, { lo: lo, hi: hi, label: x.n + ': a year of official closes, with its 50- and 100-day averages',
       extra: spark(a50, 600, 120, { lo: lo, hi: hi, cls: 'q-line q-a50' }).replace(/^<svg[^>]*>|<\/svg>$/g, '') + spark(a100, 600, 120, { lo: lo, hi: hi, cls: 'q-line q-a100' }).replace(/^<svg[^>]*>|<\/svg>$/g, '') });
-    var key = '<p class="q-note">' + seps('<span class="q-keys"><span class="q-key q-k1"></span>Close <span class="q-key q-k2"></span>50-day average <span class="q-key q-k3"></span>100-day average</span> · official closes to ' + day(m.asof)) + '</p>';
+    var key = '<p class="q-note">' + seps('<span class="q-keys"><span><span class="q-key q-k1"></span>Close</span> <span><span class="q-key q-k2"></span>50-day average</span> <span><span class="q-key q-k3"></span>100-day average</span></span> · official closes to ' + day(m.asof)) + '</p>';
     if (m.b === 'ma') return fundTear(m, x, chart + key);
     var A = fin && fin.annual ? fin.annual.slice(-4) : [], fins = '';
     if (A.length) {
@@ -989,7 +990,8 @@
       var sc = checks.filter(function (k) { return k[1] === true; }).length, known = checks.filter(function (k) { return k[1] != null; }).length;
       fins += '<div class="q-sub"><h3>Quality checks: ' + sc + ' of ' + known + '</h3><ul class="q-checks">' + checks.map(function (k) { return '<li class="' + (k[1] === true ? 'q-yes' : k[1] === false ? 'q-no' : 'q-unk') + '">' + (k[1] === true ? '✓ ' : k[1] === false ? '✗ ' : '– ') + k[0] + '</li>'; }).join('') + '</ul><p class="q-note">In the spirit of Piotroski’s F-score, from the last two annual reports.' + (ln ? ' Cash flow and debt are left out: for a company that lends or insures, they are the business itself.' : '') + '</p></div>';
     }
-    var an = fin && fin.analyst, anl = an && ok(an.target_mean) ? '<li>Analysts’ targets: <b>₹' + Math.round(an.target_low).toLocaleString('en-IN') + ' – ₹' + Math.round(an.target_high).toLocaleString('en-IN') + '</b>, mean ₹' + Math.round(an.target_mean).toLocaleString('en-IN') + (x.last ? ' (' + spc(an.target_mean / x.last - 1) + ' from the last close)' : '') + ', ' + (an.n_analysts || '?') + ' analysts</li>' : '';
+    var an = fin && fin.analyst, one = an && an.n_analysts === 1, rs0 = function (v) { return '₹' + Math.round(v).toLocaleString('en-IN'); },      // v1.4.9: "1 analysts", with a low and a high that are the same
+      anl = an && ok(an.target_mean) ? '<li>' + (one ? 'One analyst’s target: <b>' + rs0(an.target_mean) + '</b>' : 'Analysts’ targets: <b>' + rs0(an.target_low) + ' – ' + rs0(an.target_high) + '</b>, mean ' + rs0(an.target_mean)) + (x.last ? ' (' + spc(an.target_mean / x.last - 1) + ' from the last close)' : '') + (one ? '' : ', ' + (an.n_analysts || '?') + ' analysts') + '</li>' : '';
     var co = x.co || {}, pr = x.peer, pcs = pr ? [['P/E', pr.pe, co.pe_ratio, 1], ['ROE', pr.roe, co.roe], ['Revenue growth', pr.rg, co.revenue_growth], ['Net margin', pr.nm, co.net_margin]].map(function (p) {
       var v = pctIn(p[1], p[2]); if (!ok(v)) return ''; var top = p[3] ? Math.round(v) : Math.round(100 - v); return '<li>' + p[0] + ': ' + (p[3] ? (v <= 50 ? 'cheaper than ' + Math.round(100 - v) + '% of its industry' : 'dearer than ' + Math.round(v) + '% of its industry') : 'higher than ' + Math.round(v) + '% of its industry') + '</li>'; }).join('') : '';
     return '<div class="q-tearbox"><div class="q-ch"><h3>' + esc(x.n) + ' <span class="q-tk">' + esc(x.t) + '</span></h3><button type="button" class="ret-x" data-q="tear" data-t="' + esc(x.t) + '" aria-label="Close">×</button></div>' +
@@ -1737,7 +1739,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=13'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=14'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};
