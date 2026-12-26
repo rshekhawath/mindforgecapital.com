@@ -1100,7 +1100,11 @@
 // nor the rest); the risk by holding says what the names after the eighth carry; a stock with more than two warnings says so in the Holdings sheet,
 // and its own sheet shows them all, with the tabs under the title as it scrolls; "1 analysts" and its like are gone.
 // mfc-quant.js?v=27, mfc-quant2.js?v=20, mfc-quant.css?v=20, mfc-quant-report.js?v=14, mfc-simple.js?v=23.
-const CACHE = 'mfc-v218';
+// v1.4.9, third part (mfc-v219): the figures of the stock sheets checked by a second method. A company whose equity is below zero has no ROE (one read
+// 1,151.8% and headed the Scanner's High ROE list) and is a red flag; the volatility of a new listing no longer counts windows of two or three prices;
+// a place in the top or the bottom tenth of an industry is named, not guessed at.
+// mfc-quant.js?v=28, mfc-quant2.js?v=21; the snapshot, the scores and the risk model rebuilt with that ROE left out.
+const CACHE = 'mfc-v219';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

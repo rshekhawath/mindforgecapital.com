@@ -680,7 +680,9 @@ def fetch_stock_info(symbol, force=False):
             _eq = (bv or 0) * (shares_out or 0) or None
         if net_inc and _eq and _eq > 0:
             roe = sr(net_inc / _eq * 100, 2)
-        if roe is None:
+        # v1.4.9 — equity below zero has no return on it. Yahoo's figure averages the equity of two dates, so a company
+        # climbing back through zero read 1,151.78% (DIACABS) and headed the Scanner's High ROE list.
+        if roe is None and not (_eq and _eq < 0):
             roe = sp(i.get("returnOnEquity"))
 
         roa = None

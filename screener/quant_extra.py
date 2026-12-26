@@ -218,7 +218,7 @@ def trading(sessions, closes):
             cs.append(max(0.0, 2 * (math.exp(al) - 1) / (1 + math.exp(al))))
         ami = [abs(x[5] / x[1] - 1) / (x[7] / 100) for x in L if x[1] and x[5] and x[7] and x[7] > 0]
         out[sym] = {'d20': round(sum(dl) / len(dl), 1) if dl else None,
-                    'gap': round(g[0], 4) if g[0] is not None else None, 'gapd': g[1],
+                    'gap': round(g[0], 5) if g[0] is not None else None, 'gapd': g[1],
                     'cs': round(sum(cs) / len(cs), 5) if cs else None,
                     'ami': sum(ami) / len(ami) if ami else None, 'L': L}
     return out, got
@@ -343,9 +343,10 @@ def relatives(closes, syms):
             R.append(r); keep.append(s)
     X = np.array(R)                                  # n x T
     X = X - np.nanmean(X, axis=1, keepdims=True)
+    M = np.isfinite(X).astype(float)
     X = np.where(np.isfinite(X), X, 0.0)
-    X = X / (np.sqrt((X * X).sum(axis=1, keepdims=True)) + 1e-12)
-    C = X @ X.T
+    V = (X * X) @ M.T                                # v1.4.9: each pair over the days both traded; a listing's missing days counted as days of no move
+    C = (X @ X.T) / (np.sqrt(V * V.T) + 1e-12)
     np.fill_diagonal(C, -2)
     out = {}
     for i, s in enumerate(keep):

@@ -485,11 +485,13 @@
 
   /* ── the dossier ──────────────────────────────────────────────────────────────────────────────── */
   var TABS = [['ov', 'Overview'], ['rk', 'Risk & factors'], ['ev', 'Events'], ['ow', 'Owners'], ['ac', 'Accounts & value'], ['tr', 'Trading']], tab = 'ov';
-  function rollVol(r, w) { var out = []; for (var i = w; i <= r.length; i++) { var s = H().sd(r.slice(i - w, i)); if (H().ok(s)) out.push(s * Math.sqrt(252)); } return out; }
+  /* v1.4.9: a window counts once four fifths of its sessions traded. A company listed in the year had windows of two or three
+     prices, and the first days of trading read as a volatility of 157%. */
+  function rollVol(r, w) { var h = H(), out = []; for (var i = w; i <= r.length; i++) { var a = r.slice(i - w, i).filter(h.ok); if (a.length >= w * 0.8) out.push(h.sd(a) * Math.sqrt(252)); } return out; }
   function riskTab(m, x) {
     var h = H(), r = x.r || [], rows = '', cone = [20, 60, 120].map(function (w) { var v = rollVol(r, w); if (!v.length) return ''; var s = v.slice().sort(function (a, z) { return a - z; });
       return '<tr><td>' + w + ' sessions</td><td class="q-n">' + h.pc(s[0], 0) + '</td><td class="q-n">' + h.pc(s[Math.floor(s.length / 2)], 0) + '</td><td class="q-n">' + h.pc(s[s.length - 1], 0) + '</td><td class="q-n"><b>' + h.pc(v[v.length - 1], 0) + '</b></td></tr>'; }).join('');
-    var big = r.filter(function (v) { return h.ok(v) && Math.abs(v) > 0.05; }).length;
+    var days = r.filter(h.ok).length, big = r.filter(function (v) { return h.ok(v) && Math.abs(v) > 0.05; }).length;
     // the book's VaR with and without it (de-meaned, history)
     var wo = [], wi = [], n = m.rp ? m.rp.length : 0, others = m.names.filter(function (y) { return y !== x && y.r; });
     for (var t = 0; t < n; t++) { var s = 0, ws = 0; others.forEach(function (y) { var v = y.r[t]; if (h.ok(v)) { s += y.w * v; ws += y.w; } }); if (ws > 0) wo.push(s / ws); wi.push(m.rp[t]); }
@@ -498,14 +500,14 @@
     var best = null; Object.keys(m.base.bench || {}).forEach(function (k) { var c = m.base.bench[k].c, br = []; for (var i = 1; i < c.length; i++) br.push(c[i] / c[i - 1] - 1);
       var a = [], b = []; for (i = 0; i < Math.min(br.length, r.length); i++) if (h.ok(r[i]) && h.ok(br[i])) { a.push(r[i]); b.push(br[i]); }
       if (a.length > 60) { var rho = h.corr(a, b); if (!best || rho * rho > best.r2) best = { n: m.base.bench[k].name, r2: rho * rho, b: h.beta(a, b) }; } });
-    var e = data.rm ? expo(x.t, x.f) : null, sty = '';
-    if (e) { var ns = data.rm.nsec, sv = data.rm.sym[x.t]; sty = '<div class="q-sub"><h3>Factor exposures</h3><ul class="q-tilts">' + data.rm.factors.slice(ns).map(function (nm, j) { var v = e[ns + j], w = Math.min(50, Math.abs(v) / 3 * 50);
-        return '<li><span class="q-bl">' + h.esc(nm) + '</span><span class="q-dbar"><span class="q-dmid"></span><span class="' + (v >= 0 ? 'q-dpos' : 'q-dneg') + '" style="' + (v >= 0 ? 'left:50%' : 'right:50%') + ';width:' + w.toFixed(1) + '%"></span></span><span class="q-bv">' + (v >= 0 ? '+' : '−') + h.f1(Math.abs(v), 2) + '</span></li>'; }).join('') + '</ul>' +
-        '<p class="q-note">Sector: ' + h.esc(data.rm.sectors[sv[0]]) + ' · its own (specific) risk ' + h.pc(Math.sqrt(sv[1]), 0) + ' a year.</p></div>'; }
+    var e = data.rm ? expo(x.t, x.f) : null, sty = '', gone = 0;
+    if (e) { var ns = data.rm.nsec, sv = data.rm.sym[x.t]; sty = '<div class="q-sub"><h3>Factor exposures</h3><ul class="q-tilts">' + data.rm.factors.slice(ns).map(function (nm, j) { var v = e[ns + j], w = Math.min(50, Math.abs(v) / 3 * 50), no = !h.ok((x.f || [])[j]); if (no) gone = 1;
+        return '<li><span class="q-bl">' + h.esc(nm) + '</span><span class="q-dbar"><span class="q-dmid"></span><span class="' + (v >= 0 ? 'q-dpos' : 'q-dneg') + '" style="' + (v >= 0 ? 'left:50%' : 'right:50%') + ';width:' + w.toFixed(1) + '%"></span></span><span class="q-bv">' + (no ? '—' : (v >= 0 ? '+' : '−') + h.f1(Math.abs(v), 2)) + '</span></li>'; }).join('') + '</ul>' +
+        '<p class="q-note">' + (gone ? 'A dash: no figure on file, so the model uses the market’s average. ' : '') + 'Sector: ' + h.esc(data.rm.sectors[sv[0]]) + ' · its own (specific) risk ' + h.pc(Math.sqrt(sv[1]), 0) + ' a year.</p></div>'; }
     return '<div class="q-two"><ul class="q-facts"><li>Beta to the Nifty 50 (60 months) <b>' + h.f1(x.b60, 2) + '</b> · volatility (120 sessions) <b>' + h.pc(x.v120) + '</b></li>' +
       '<li>Share of the portfolio’s risk <b>' + h.pc(x.rs) + '</b> · correlation to the rest <b>' + h.f1(x.rhoRest, 2) + '</b></li>' +
       '<li>The portfolio’s 1-day VaR (95%) <b>' + h.pc(vw) + '</b>; without it <b>' + h.pc(vo) + '</b></li>' +
-      '<li>Days it moved more than 5% <b>' + big + '</b> of ' + r.length + '</li>' +
+      '<li>Days it moved more than 5% <b>' + big + '</b> of ' + days + '</li>' +
       (best ? '<li>Closest index: the ' + h.esc(best.n) + ', which explains <b>' + h.pc(best.r2, 0) + '</b> of its daily moves (beta ' + h.f1(best.b, 2) + ')</li>' : '') + '</ul>' +
       '<div><h3 class="q2-h">Volatility cone</h3><div class="q-tw"><table class="q-t"><thead><tr><th>Window</th><th class="q-n">Low</th><th class="q-n">Middle</th><th class="q-n">High</th><th class="q-n">Now</th></tr></thead><tbody>' + cone + '</tbody></table></div><p class="q-note">Rolling volatility over the year, a year’s scale.</p></div></div>' + sty;
   }
@@ -540,7 +542,7 @@
     function gm(y) { return y.revenue && y.gross_profit != null ? y.gross_profit / y.revenue : NaN; }
     function at(y) { return y.total_assets ? y.revenue / y.total_assets : NaN; }
     function lev(y) { return y.total_assets ? (y.total_debt || 0) / y.total_assets : NaN; }
-    var F = [['Profit (ROA above 0)', roa(L) > 0], !ln && ['Cash from operations above 0', L.op_cashflow > 0], ['ROA up', h.ok(roa(L)) && h.ok(roa(P)) ? roa(L) > roa(P) : null],
+    var F = [['Profit (ROA above 0)', roa(L) > 0], !ln && ['Cash from operations above 0', h.ok(L.op_cashflow) ? L.op_cashflow > 0 : null], ['ROA up', h.ok(roa(L)) && h.ok(roa(P)) ? roa(L) > roa(P) : null],
       !ln && ['Cash from operations above profit', h.ok(L.op_cashflow) && h.ok(L.net_income) ? L.op_cashflow > L.net_income : null], !ln && ['Debt to assets down', h.ok(lev(L)) && h.ok(lev(P)) ? lev(L) <= lev(P) : null],
       !ln && ['Current ratio above 1', h.ok(co.current_ratio) ? co.current_ratio > 1 : null], ['No new shares (under 2%, splits and bonuses apart)', h.ok(dil) ? dil <= 1.02 : null],
       !ln && ['Gross margin up', h.ok(gm(L)) && h.ok(gm(P)) ? gm(L) > gm(P) : null], !ln && ['Asset turnover up', h.ok(at(L)) && h.ok(at(P)) ? at(L) > at(P) : null]].filter(Boolean);
@@ -555,7 +557,8 @@
     return '<div class="q-two"><div><h3 class="q2-h">Piotroski checks: ' + sc + ' of ' + kn + '</h3><ul class="q-checks">' + F.map(function (f) { return '<li class="' + (f[1] === true ? 'q-yes' : f[1] === false ? 'q-no' : 'q-unk') + '">' + (f[1] === true ? '✓ ' : f[1] === false ? '✗ ' : '– ') + f[0] + '</li>'; }).join('') + '</ul></div>' +
       '<ul class="q-facts">' + (ln ? '' : '<li>Accruals <b>' + h.pc(acc, 1) + '</b> of assets ' + (h.ok(acc) ? (acc > 0.1 ? '<span class="q-neg">(profit well ahead of cash)</span>' : '') : '') + '</li>' +
       '<li>Cash conversion <b>' + h.f1(conv, 2) + '×</b> profit</li>') +
-      '<li>ROE as margin × turnover × leverage: <b>' + h.pc(nm, 1) + '</b> × <b>' + h.f1(tu, 2) + '</b> × <b>' + h.f1(em, 2) + '</b> = <b>' + h.pc(nm * tu * em, 1) + '</b></li>' +
+      (em < 0 ? '<li>Equity was <b>' + h.cr(L.total_equity / 1e7) + '</b> at the last year-end: it owed more than it owned, so a return on equity means nothing</li>'
+        : '<li>ROE as margin × turnover × leverage: <b>' + h.pc(nm, 1) + '</b> × <b>' + h.f1(tu, 2) + '</b> × <b>' + h.f1(em, 2) + '</b> = <b>' + h.pc(nm * tu * em, 1) + '</b></li>') +
       (ln ? '' : '<li>Return on invested capital <b>' + h.pc(roic, 1) + '</b> after a 25% tax, against an assumed 13% cost of capital ' + (h.ok(roic) ? (roic > 0.13 ? '<span class="q-pos">(creating value)</span>' : '<span class="q-neg">(below it)</span>') : '') + '</li>' +
       (f0 > 0 ? '<li>Priced for free cash flow to grow <b>' + (h.ok(implied) ? h.pc(implied, 0) + ' a year' : '—') + '</b> for ten years, then 5% <small>reverse DCF at 13%, from last year’s ' + h.cr(f0 / 1e7) + '</small></li>'
         : h.ok(f0) ? '<li>Free cash flow was <b>' + h.cr(f0 / 1e7) + '</b> last year, so the price can’t be read as a growth rate <small>a reverse DCF needs cash coming in</small></li>' : '')) + '</ul></div>' +

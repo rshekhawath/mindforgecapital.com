@@ -873,11 +873,18 @@
     switch (kind) {
       case 'pc': return pc(v); case 'pc2': return pcCell(v); case 'dx': return dxCell(v); case 'spc': return '<span class="' + sg(v) + '">' + spc(v) + '</span>'; case 'inr': return inr(v);
       case 'int': return Math.round(v).toLocaleString('en-IN'); case 'px': return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      case 'f0': return f1(v, 0); case 'f2': return f1(v, 2); case 'pp': return f1(v, 1) + '%'; case 'pctile': return Math.round(v) + ' of 100';
+      case 'f0': return f1(v, 0); case 'f2': return f1(v, 2); case 'pp': return f1(v, 1) + '%'; case 'pctile': return v >= 99.95 ? 'highest' : v < 0.05 ? 'lowest' : v > 90 ? 'over 90 of 100' : v < 10 ? 'under 10 of 100' : Math.round(v) + ' of 100';
       default: return f1(v, 1);
     }
   }
   function pctIn(cuts, v) { if (!cuts || !ok(v)) return NaN; if (v <= cuts[0]) return 0; for (var i = 1; i < cuts.length; i++) if (v <= cuts[i]) return (i - 1 + (v - cuts[i - 1]) / ((cuts[i] - cuts[i - 1]) || 1)) * 10; return 100; }
+  /* v1.4.9: the industry is on file as tenths, so a place inside the top or the bottom tenth cannot be read off it (one far
+     outlier turned 97 into 91): the tenth is named, and between them the figure is an "about". */
+  function inInd(v, dear) {
+    if (v >= 99.95) return 'the ' + (dear ? 'dearest' : 'highest') + ' in its industry'; if (v < 0.05) return 'the ' + (dear ? 'cheapest' : 'lowest') + ' in its industry';
+    if (v > 90) return 'in the ' + (dear ? 'dearest' : 'top') + ' tenth of its industry'; if (v < 10) return 'in the ' + (dear ? 'cheapest' : 'bottom') + ' tenth of its industry';
+    return dear && v <= 50 ? 'cheaper than about ' + Math.round(100 - v) + '% of its industry' : (dear ? 'dearer' : 'higher') + ' than about ' + Math.round(v) + '% of its industry';
+  }
   function sheetRows(m) {
     var P = ((m.b === 'ma' ? MA_PRESETS : PRESETS)[sheet.preset] || PRESETS.Position).filter(function (c) { return m.src === 'held' || !/^(ga|gp|held)$/.test(c[0]); }).map(function (c) { return c[0] === 'p' && m.src !== 'held' ? ['p', 'List price', c[2]] : c; }), q = sheet.q.toLowerCase();
     var has = function (v) { return typeof v === 'number' ? isFinite(v) : v != null && v !== ''; };
@@ -979,11 +986,13 @@
     if (m.b === 'ma') return fundTear(m, x, chart + key);
     var A = fin && fin.annual ? fin.annual.slice(-4) : [], fins = '';
     if (A.length) {
-      var mxA = Math.max.apply(null, A.map(function (y) { return Math.max(Math.abs(y.revenue || 0), Math.abs(y.ebitda || 0), Math.abs(y.net_income || 0), Math.abs(y.fcf || 0)); }).concat([1]));
-      fins = '<div class="q-sub"><h3>Four years</h3><div class="q-tw"><table class="q-t q-stack"><thead><tr><th>Year</th><th class="q-n">Revenue</th><th class="q-n">EBITDA</th><th class="q-n">Net income</th><th class="q-n">FCF</th><th class="q-n">Net margin</th></tr></thead><tbody>' +
-        A.map(function (y) { var c2 = function (v) { return ok(v) ? cr(v / 1e7) + bar(v, mxA, v < 0 ? 'q-dneg' : '') : '—'; }; return '<tr><td>' + esc(y.year) + '</td><td class="q-n" data-l="Revenue">' + c2(y.revenue) + '</td><td class="q-n" data-l="EBITDA">' + c2(y.ebitda) + '</td><td class="q-n" data-l="Net income">' + c2(y.net_income) + '</td><td class="q-n" data-l="FCF">' + c2(y.fcf) + '</td><td class="q-n" data-l="Net margin">' + (y.revenue ? pc(y.net_income / y.revenue) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
-      var L = A[A.length - 1], P = A[A.length - 2] || {}, ln = lender(x), dil = issued(x, P, L), checks = [
-        ['Profitable last year', L.net_income > 0], !ln && ['Cash from operations positive', L.op_cashflow > 0], !ln && ['Cash from operations above profit', L.op_cashflow > L.net_income],
+      var mxA = Math.max.apply(null, A.map(function (y) { return Math.max(Math.abs(y.revenue || 0), Math.abs(y.ebitda || 0), Math.abs(y.net_income || 0), lender(x) ? 0 : Math.abs(y.fcf || 0)); }).concat([1]));
+      /* v1.4.9: as many years as there are, and for a lender no EBITDA and no free cash flow, as everywhere else in the view */
+      var ln = lender(x), C5 = [['Revenue', 'revenue'], ['EBITDA', 'ebitda'], ['Net income', 'net_income'], ['FCF', 'fcf']].filter(function (k) { return !ln || !/^(ebitda|fcf)$/.test(k[1]); });
+      fins = '<div class="q-sub"><h3>' + ['', 'One year', 'Two years', 'Three years', 'Four years'][A.length] + '</h3><div class="q-tw"><table class="q-t q-stack"><thead><tr><th>Year</th>' + C5.map(function (k) { return '<th class="q-n">' + k[0] + '</th>'; }).join('') + '<th class="q-n">Net margin</th></tr></thead><tbody>' +
+        A.map(function (y) { var c2 = function (v) { return ok(v) ? cr(v / 1e7) + bar(v, mxA, v < 0 ? 'q-dneg' : '') : '—'; }; return '<tr><td>' + esc(y.year) + '</td>' + C5.map(function (k) { return '<td class="q-n" data-l="' + k[0] + '">' + c2(y[k[1]]) + '</td>'; }).join('') + '<td class="q-n" data-l="Net margin">' + (y.revenue ? pc(y.net_income / y.revenue) : '—') + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
+      var L = A[A.length - 1], P = A[A.length - 2] || {}, dil = issued(x, P, L), checks = [
+        ['Profitable last year', L.net_income > 0], !ln && ['Cash from operations positive', ok(L.op_cashflow) ? L.op_cashflow > 0 : null], !ln && ['Cash from operations above profit', ok(L.op_cashflow) && ok(L.net_income) ? L.op_cashflow > L.net_income : null],
         ['Return on assets up', P.total_assets && L.total_assets ? L.net_income / L.total_assets > P.net_income / P.total_assets : null],
         !ln && ['Debt to assets down', P.total_assets && L.total_assets ? (L.total_debt || 0) / L.total_assets <= (P.total_debt || 0) / P.total_assets : null],
         ['No dilution (shares up under 2%, splits and bonuses apart)', ok(dil) ? dil <= 1.02 : null], ['Net margin up', P.revenue && L.revenue ? L.net_income / L.revenue > P.net_income / P.revenue : null]].filter(Boolean);
@@ -993,7 +1002,7 @@
     var an = fin && fin.analyst, one = an && an.n_analysts === 1, rs0 = function (v) { return '₹' + Math.round(v).toLocaleString('en-IN'); },      // v1.4.9: "1 analysts", with a low and a high that are the same
       anl = an && ok(an.target_mean) ? '<li>' + (one ? 'One analyst’s target: <b>' + rs0(an.target_mean) + '</b>' : 'Analysts’ targets: <b>' + rs0(an.target_low) + ' – ' + rs0(an.target_high) + '</b>, mean ' + rs0(an.target_mean)) + (x.last ? ' (' + spc(an.target_mean / x.last - 1) + ' from the last close)' : '') + (one ? '' : ', ' + (an.n_analysts || '?') + ' analysts') + '</li>' : '';
     var co = x.co || {}, pr = x.peer, pcs = pr ? [['P/E', pr.pe, co.pe_ratio, 1], ['ROE', pr.roe, co.roe], ['Revenue growth', pr.rg, co.revenue_growth], ['Net margin', pr.nm, co.net_margin]].map(function (p) {
-      var v = pctIn(p[1], p[2]); if (!ok(v)) return ''; var top = p[3] ? Math.round(v) : Math.round(100 - v); return '<li>' + p[0] + ': ' + (p[3] ? (v <= 50 ? 'cheaper than ' + Math.round(100 - v) + '% of its industry' : 'dearer than ' + Math.round(v) + '% of its industry') : 'higher than ' + Math.round(v) + '% of its industry') + '</li>'; }).join('') : '';
+      var v = pctIn(p[1], p[2]); return ok(v) ? '<li>' + p[0] + ': ' + inInd(v, p[3]) + '</li>' : ''; }).join('') : '';
     return '<div class="q-tearbox"><div class="q-ch"><h3>' + esc(x.n) + ' <span class="q-tk">' + esc(x.t) + '</span></h3><button type="button" class="ret-x" data-q="tear" data-t="' + esc(x.t) + '" aria-label="Close">×</button></div>' +
       chart + key +
       '<div class="q-two"><ul class="q-facts"><li>Beta to the Nifty 50 (60 months) <b>' + f1(x.b60, 2) + '</b> · volatility (120 sessions) <b>' + pc(x.v120) + '</b></li><li>Correlation to the rest of the portfolio <b>' + f1(x.rhoRest, 2) + '</b> · share of its risk <b>' + pc(x.rs) + '</b></li>' +
@@ -1169,7 +1178,7 @@
   /* v1.3.7: one list for the view and the PDF. Lenders and insurers are left out of the first four (their cash flow is their
      lending and their debt is their raw material), by name since v1.4.6; and a split or a bonus is not counted as new shares. */
   function flagList(m, fins) {
-    var F = [['Negative free cash flow in 3 of the last 4 years', []], ['Cash from operations below profit two years running', []], ['Interest cover under 2', []], ['Debt over twice equity', []], ['New shares: up more than 5% a year', []], ['Promoters under 30%', []]], cov = 0, left = [];
+    var F = [['Negative free cash flow in 3 of the last 4 years', []], ['Cash from operations below profit two years running', []], ['Interest cover under 2', []], ['Debt over twice equity', []], ['New shares: up more than 5% a year', []], ['Promoters under 30%', []], ['Equity below zero at the last year-end', []]], cov = 0, left = [];
     m.names.forEach(function (x, i) {
       var f = fins[i], A = f && f.annual ? f.annual.slice(-4) : [], co = x.co || {}, ln = lender(x);
       if (ln) left.push(esc(x.n));
@@ -1179,12 +1188,13 @@
         var l2 = A.slice(-2); if (!ln && l2.length === 2 && l2.every(function (y) { return ok(y.op_cashflow) && ok(y.net_income) && y.op_cashflow < y.net_income; })) F[1][1].push(x.n);
         var g = 1, yrs = 0; for (var k = 1; k < A.length; k++) { var r = issued(x, A[k - 1], A[k]); if (ok(r)) { g *= r; yrs++; } }
         if (yrs && Math.pow(g, 1 / yrs) > 1.05) F[4][1].push(x.n);
+        if (A[A.length - 1].total_equity < 0) F[6][1].push(x.n);        // v1.4.9: it owed more than it owned
       }
       if (ok(co.interest_coverage) && co.interest_coverage < 2 && !ln) F[2][1].push(x.n);
       if (ok(co.debt_to_equity) && co.debt_to_equity > 200 && !ln) F[3][1].push(x.n);
       if (ok(prom(x)) && prom(x) < 30) F[5][1].push(x.n);
     });
-    return { F: F, cov: cov, note: 'Four years of filings for ' + cov + ' of ' + m.names.length + ' names.' + (left.length ? ' The first four leave out ' + (left.length > 1 ? left.slice(0, -1).join(', ') + ' and ' : '') + left[left.length - 1] + ': for a company that lends or insures, debt and cash flow are the business itself.' : '') + ' Splits and bonuses are not new shares. A flag is a question to ask, not a verdict.' };
+    return { F: F, cov: cov, note: 'Up to four years of filings for ' + cov + ' of ' + m.names.length + ' names.' + (left.length ? ' The first four leave out ' + (left.length > 1 ? left.slice(0, -1).join(', ') + ' and ' : '') + left[left.length - 1] + ': for a company that lends or insures, debt and cash flow are the business itself.' : '') + ' Splits and bonuses are not new shares. A flag is a question to ask, not a verdict.' };
   }
   function took(v) { if (!ok(v)) return 'not back yet'; var n = Math.round(v); return v < 0.75 ? 'under a month' : n + (n === 1 ? ' month' : ' months'); }
   function stressData(m) {                    // v1.3.4: the figures apart from the drawing, so the PDF shows the same ones
