@@ -354,7 +354,7 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
   </svg>
 </a>
 
-<script src="../assets/mfc-calc.js?v=406"></script>
+<script src="../assets/mfc-calc.js?v=407"></script>
 
 <script>
 MFCalc.init({
@@ -372,7 +372,7 @@ MFCalc.init({
     var inr = MFCalc.inr, pct = MFCalc.pct, f = 1 + v.infl / 100, N = v.years;
     var yrs = N + (N === 1 ? '\u00a0year' : '\u00a0years');
     var dbl = v.infl > 0 ? Math.log(2) / Math.log(f) : 0;
-    var dblStat = { k: 'Prices double every', v: dbl ? dbl.toFixed(1) + '\u00a0years' : '—', s: dbl ? 'at ' + pct(v.infl) + ' a year' : 'with no inflation' };
+    var dblStat = { k: 'Prices double every', v: dbl ? dbl.toFixed(1) + '\u00a0years' : '—', s: dbl ? 'at ' + MFCalc.rate(v.infl) + ' a year' : 'with no inflation' };
     var rows = [], bars = [], y;
     if (mode === 'today') {
       var pv = v.amount / Math.pow(f, N);
@@ -384,12 +384,12 @@ MFCalc.init({
       return {
         fig: { k: 'Worth in today’s money', v: inr(pv),
                cap: '<b>' + inr(v.amount) + '</b> received ' + yrs + ' from now buys what <b>' + inr(pv) +
-                    '</b> buys today, at <b>' + pct(v.infl) + '</b> inflation.' },
+                    '</b> buys today, at <b>' + MFCalc.rate(v.infl) + '</b> inflation.' },
         stats: [
           { k: 'Buying power lost', v: inr(v.amount - pv), tone: v.amount > pv ? 'neg' : '',
             s: Math.round((1 - pv / v.amount) * 100) + '% of the sum' },
           dblStat,
-          { k: 'To keep up, it must earn', v: pct(v.infl), s: 'a year, after tax' }
+          { k: 'To keep up, it must earn', v: MFCalc.rate(v.infl), s: 'a year, after tax' }
         ],
         bars: bars, barsTitle: 'What it is worth today', barsNote: 'if received at the end of each year',
         barKeys: { a: 'In today’s money', b: '' },
@@ -407,7 +407,7 @@ MFCalc.init({
     }
     return {
       fig: { k: 'Cost in ' + yrs, v: inr(fv),
-             cap: 'What <b>' + inr(v.amount) + '</b> buys today will cost about that in ' + yrs + ', at <b>' + pct(v.infl) + '</b> a year.' },
+             cap: 'What <b>' + inr(v.amount) + '</b> buys today will cost about that in ' + yrs + ', at <b>' + MFCalc.rate(v.infl) + '</b> a year.' },
       stats: [
         { k: 'Price rise', v: inr(fv - v.amount), tone: fv > v.amount ? 'neg' : '', s: '+' + Math.round((fv / v.amount - 1) * 100) + '% over ' + yrs },
         dblStat,
@@ -426,7 +426,7 @@ MFCalc.init({
 });
 </script>
 <script src="../assets/mfc-cdir.js?v=2" defer></script>
-<script src="../assets/mfc-offer.js?v=4436" defer></script>
+<script src="../assets/mfc-offer.js?v=4437" defer></script>
 <script defer src="../assets/mfc-chrome.js?v=4498"></script>
 <link rel="stylesheet" href="../assets/mfc-chrome.css?v=11">
 <script>

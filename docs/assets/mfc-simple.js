@@ -90,7 +90,7 @@
   function inr(v) { var n = Math.round(Number(v) || 0); return (n < 0 ? '−' : '') + '₹' + Math.abs(n).toLocaleString('en-IN'); }
   function nq(v) { return (Number(v) || 0).toLocaleString('en-IN'); }   // v1.3.7: a share count, with its commas
   function price(v) { return '₹' + (Math.round(Number(v) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function toast(m) { call('showToast', m); }
+  function toast(m, no) { call('showToast', m, no); }   // v1.4.7: `no` = it turns something down, so it comes without the green tick
   function track(e, l, v) { try { if (W.mfcPlan) W.mfcPlan.track(e, l, v); else if (W.mfcTrack) W.mfcTrack(e, l, v); } catch (x) {} }
   /* 9 Dec 2026 — THE SAMPLE KEEPS NOTHING ON THE DEVICE. The sample's two months, ?demo=first ("Month one") and
      ?demo=1 ("A later month"), saved their holdings under one record ('demo::' + the book), seeded once by whichever
@@ -149,8 +149,11 @@
     if (calm()) return modelBook({});
     var s = slot();
     if (s && restate(s)) { var all = loadAll(); all[bookKey()] = s; lsSet(HOLD_KEY, JSON.stringify(all)); }
-    return (s && s.h) || {};
+    return named((s && s.h) || {});
   }
+  /* v1.4.7: two companies reach the list without the full stop the others have ("Radico Khaitan Ltd"). The backend adds it from V54;
+     a holding keeps the name it was saved with, so it is added here as well. */
+  function named(H) { Object.keys(H).forEach(function (t) { var x = H[t]; if (x && /\bLtd$/.test(x.n || '')) x.n += '.'; }); return H; }
   /* v1.3.7 — A SPLIT OR BONUS INSIDE A MONTH. The backend restates the list from the ex-date's open and names the record in
      W._splits (V44.5, see _splitTicks in mfc-dash.js). The holdings kept here stayed as they were saved, so after a 1:1
      bonus a share bought at ₹1,800 stood beside a ₹900 price as a loss of half, and the list asked for shares already
@@ -447,8 +450,8 @@
   }
   function clearPending() { lsDel(PEND_KEY); }
   function ready() {
-    if (call('_mfOrdersPaused')) { toast('Still checking the latest list. Try again in a moment.'); return false; }
-    if (!(amount() > 0)) { editAmount(); toast('Enter the amount you are investing first.'); return false; }
+    if (call('_mfOrdersPaused')) { toast('Still checking the latest list. Try again in a moment.', 1); return false; }
+    if (!(amount() > 0)) { editAmount(); toast('Enter the amount you are investing first.', 1); return false; }
     return true;
   }
   function send() {
@@ -789,7 +792,7 @@
   }
   function paperHTML() {
     return '<div class="s2-top"><h2 id="s2-rebal-h">On paper</h2><span class="s2-sub">No money is in</span></div>' +
-      '<p class="s2-p">You’re watching this list with ' + inr(amount()) + ', at the prices it was published at. Nothing to do until <b>' + esc(until()) + '</b>.</p>' +
+      '<p class="s2-p">You’re watching this list with ' + inr(amount()) + ', at the prices it was published at. ' + rest() + '</p>' +
       '<div class="s2-act"><button type="button" class="s2-btn" data-a="real">Place this list for real</button></div>';
   }
   /* v1.0.4 — the one control that switches the page between "doing the rebalance" and "just my portfolio" */
@@ -803,7 +806,7 @@
   function doneHTML(when, n) {
     var e = doneAll()[bookKey()] || {}, k = e.f && Array.isArray(e.l) ? e.l.length : 0, min = Math.max(1, Math.round(spent(0) / 60));
     return '<label class="s2-tick s2-tick-on"><input type="checkbox" data-a="done" checked>' +
-      '<span><b id="s2-rebal-h">Done.' + (k ? ' That’s your ' + (NTH[k] || k + 'th') + ' list.' : '') + '</b> <span class="s2-until">Nothing to do until <b>' + esc(until()) + '</b>.</span>' +
+      '<span><b id="s2-rebal-h">Done.' + (k ? ' That’s your ' + (NTH[k] || k + 'th') + ' list.' : '') + '</b> <span class="s2-until">' + rest() + '</span>' +
       '<span class="s2-tick-sub">Untick to change your amount, your holdings or the orders, then tick it again. A new month’s list unticks it by itself.' +
       (n ? ' ' + n + (n === 1 ? ' order still differs' : ' orders still differ') + ' from the model.' : '') + '</span></span></label>' +
       (k ? '<p class="s2-calm">' + k + ' list' + (k === 1 ? '' : 's') + ' placed · about ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page in total</p>' : '');
@@ -825,6 +828,13 @@
     return f && !call('_subIsPinned', W._currentSub || {}) && new Date(f.getFullYear(), f.getMonth() + 1, 1) <= n ? MONTH[n.getMonth()] : '';
   }
   function until() { var m = listDue(); return m ? m + '’s list is out' : nextList(); }
+  /* v1.4.7: a one-month plan stays on the list it bought. Once the next month has begun there is nothing more to do on this one, and
+     the card above it says what is out: "Nothing to do until Mon 1 Feb" stood under "January’s list is out". */
+  function listOver() {
+    var f = listFirst(), d = f ? new Date(f.getFullYear(), f.getMonth() + 1, 1) : null;
+    return d && call('_subIsPinned', W._currentSub || {}) && d <= istNow() ? MONTH[d.getMonth()] : '';
+  }
+  function rest() { return listOver() ? 'Nothing more to do on this list.' : 'Nothing to do until <b>' + esc(until()) + '</b>.'; }
   // v1.4.1: on the 1st itself, or after it, a list that isn't out yet "is due any time now"
   function comes(mo, iso, fmt) {
     var n = istNow(), t = n.getFullYear() + '-' + ('0' + (n.getMonth() + 1)).slice(-2) + '-' + ('0' + n.getDate()).slice(-2);
@@ -844,10 +854,17 @@
   /* v1.3.8 — a member can have their own price (₹0 included) and any length from a day's look to 12 months, set by the owner in
      admin.html. r.price and r.plans are already theirs, r.months is what they had, and r.own says how the price is theirs. */
   function planNear(m) { m = m == null ? 1 : Number(m); return !(m > 1) ? 1 : m <= 4 ? 3 : m <= 8 ? 6 : 12; }      // the plan offered first: the one nearest what they had
+  // v1.4.7: from the 26th the card is up before the list is, and it still said "It opens here as soon as the payment is in"
   function askedHTML(r, m, mo, back) {
     return Number(r.price) > 0
-      ? '<p class="s2-lead">You’ve asked for it on WhatsApp. It opens here as soon as the payment is in.</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, m)) + '">Open WhatsApp again</a></div>' + back
+      ? '<p class="s2-lead">You’ve asked for it on WhatsApp. ' + (r.out === false ? 'It’s booked as soon as the payment is in, and it opens the day the list is out. The link comes by e\u2011mail.' : 'It opens as soon as the payment is in, and the link comes by e\u2011mail.') + '</p><div class="s2-act"><a class="s2-btn" target="_blank" rel="noopener" href="' + esc(renewWa(r, m)) + '">Open WhatsApp again</a></div>' + back
       : '<p class="s2-lead">You’ve asked for it, and there’s nothing to pay. I’ll open ' + mo + '’s list and e\u2011mail you. Sagar</p>' + back;
+  }
+  // v1.4.7: booked in Admin and waiting for its list. The card asked them to book, and pay for, what they had paid for already.
+  function bookedLine(r) {
+    var b = r.booked || {}, n = Number(b.months) || 1;
+    return '<p class="s2-lead">You’re booked for ' + (n > 1 ? n + ' months from ' : '') + esc(b.month || r.month || 'the next month') + '’s list' + (b.paid ? ', and your payment is in' : '') + '. It opens by itself, and I’ll e\u2011mail you the link.' +
+      (b.paid ? '' : Number(b.fee) > 0 ? ' Your fee is ' + inr(b.fee) + '.' : ' There’s nothing to pay.') + ' Sagar</p>';
   }
   function renewHTML(r) {
     if (!ret('RENEW')) return renewOld(r);
@@ -860,11 +877,13 @@
     var book = String(r.strategy || strat() || '').replace(/^MindForge /, '').replace(/\u00a0/g, ' ');
     var h = '<h2 class="s2-big">' + (had > 1 && !r.expired && until ? 'Your ' + (had === 12 ? 'year' : had + ' months') + ' with ' + esc(book).replace(/ (?=\d)/g, '&nbsp;') + (had === 12 ? ' ends on ' : ' end on ') + esc(until) + '.' :
       r.out === false ? comes(mo, r.date, wd) : mo + '’s list is out.') + '</h2>';
+    if (a === 'booked') return h + bookedLine(r);
     if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
     if (a === 'credit') return h + '<p class="s2-lead">Your free month from an invite is booked. I’ll open ' + mo + '’s list and e\u2011mail you. Sagar</p>' + back();
     if (a === 'ask') return h + askedHTML(r, rn.m || mine, mo, back());
-    if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off. This page stays open with your holdings. Come back on any 1st, in one tap.</p>' + back('Changed your mind?');
-    if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay. Your holdings page stays open. We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
+    var till = !r.expired && until ? ' Your own list stays open until ' + esc(until) + '.' : '';      // v1.4.7: "Your holdings page stays open", and there is no such page once a plan has ended
+    if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off.' + till + ' Your amount and holdings are kept for when you’re back: any 1st, in one tap.</p>' + back('Changed your mind?');
+    if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay.' + till + ' We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
     if (rn.step === 'pay' && r.pay) {
       var m = rn.m || mine, pay = inr(pm(m));
@@ -880,12 +899,13 @@
     var pi = MONTH.indexOf(String(r.month || '')), head = had > 1 ? 'Your ' + (had === 12 ? 'year' : had + ' months') : pi >= 0 ? 'Your ' + MONTH[(pi + 11) % 12] : 'Your month';
     if (w.live && Object.keys(H).length) li.push((pp ? 'On paper, you' : 'You') + ' put in ' + inr(w.cost) + '; ' + worthOn(w.val) + ' (' + pct(w.pc) + ').');
     if (!r.expired && (k || pp) && min >= 1) li.push(k ? '<b>' + k + ' list' + (k === 1 ? '' : 's') + '</b>, about ' + min + ' minute' + (min === 1 ? '' : 's') + ' in all.' : 'About ' + min + ' minute' + (min === 1 ? '' : 's') + ' on this page.');
+    var facts = li.length;                       // v1.4.7: with only the fee to say (nothing placed, nothing on paper) there is no month to head
     var each = pm(mine) / mine;                  // v1.3.8: a month of the plan on the button, so the two figures agree
     if (amt > 0 && each > 0) li.push(inr(each) + (mine > 1 ? ' a month' : '') + ' is <b>' + (each / amt * 100).toFixed(each / amt < 0.0005 ? 3 : 2) + '%</b> of your ' + inr(amt) + '.');
     var gl = W.mfcRet && typeof W.mfcRet.goalLine === 'function' ? W.mfcRet.goalLine() : '';
     if (gl) li.push(gl);
     var next = r.changed != null && r.of ? (r.changed ? '<b>' + r.changed + ' of your ' + r.of + ' names change in ' + mo + '.</b> Without the list you won’t know which.' : 'None of your ' + r.of + ' names change in ' + mo + '.') :
-      r.out === false ? mo + '’s list opens here the moment it’s out.' : '';
+      r.out === false ? mo + '’s list opens the moment it’s out.' : '';
     var go = '<div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-go" data-m="' + mine + '">' + (r.out === false || mine > 1 ? 'Book ' : 'Continue: ') +
       (mine > 1 ? (mine === 12 ? 'another year' : (mine === had ? 'another ' : '') + mine + ' months') + ' from ' + mo + '’s list' : mo + '’s list') + ', ' + fee(mine) + '</button></div>' +
       (r.own && !free ? '<p class="s2-note s2-own">Your own price' + (/off$/.test(r.own) ? ', ' + esc(r.own) : '') + '.</p>' : '');
@@ -895,11 +915,11 @@
     });
     var smLow = r.book === 'sm' && amt > 0 && pm(1) > 699 && pm(1) > amt * 0.0094 / 12 * 1.1;   // where what they pay a month passes a 0.94% fund by more than a tenth
     var not = rn.not
-      ? '<div class="s2-three s2-not" id="s2-not"><button type="button" class="s2-btn" data-a="rn-off">Take a month off<small>Your holdings page stays open</small></button>' +
+      ? '<div class="s2-three s2-not" id="s2-not"><button type="button" class="s2-btn" data-a="rn-off">Take a month off<small>Your holdings are kept</small></button>' +
         '<button type="button" class="s2-btn" data-a="rn-free">Move to MultiAsset<small>Free</small></button>' +
         (smLow ? '<button type="button" class="s2-btn" data-a="rn-lm">Switch to LargeMidcap<small>₹699: fits ' + inr(amt) + ' better</small></button>' : '') + '</div>'
       : '';
-    return h + (li.length ? '<p class="s2-p s2-rh"><b>' + esc(head) + '</b></p><ul class="s2-facts"><li>' + li.join('</li><li>') + '</li></ul>' : '') +
+    return h + (li.length ? (facts || gl ? '<p class="s2-p s2-rh"><b>' + esc(head) + '</b></p>' : '') + '<ul class="s2-facts"><li>' + li.join('</li><li>') + '</li></ul>' : '') +
       (next ? '<p class="s2-lead">' + next + '</p>' : '') + go +
       (longer.length ? '<p class="s2-note s2-ahead s2-seps"><span>' + (mine === 1 ? 'Or pay ahead: ' : 'Or: ') + longer.join('</span><span>') + '</span></p>' : '') +
       (Number(r.credit) > 0 ? '<p class="s2-note s2-credit">You have <b>a free month</b> from an invite. <button type="button" class="s2-in-l" data-a="rn-credit">Use it for ' + mo + '</button></p>' : '') +
@@ -911,7 +931,7 @@
   function touch() { try { return W.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
   function kit() {
     var n = Object.keys(holdings()).length;
-    return '<p class="s2-note s2-kit"><b>' + (n ? 'Your ' + n + ' shares are yours.' : 'Your shares are yours.') + '</b> Three calm ways to handle them: keep them and look again in six months; move to the free MultiAsset from the next 1st; or sell over two months to spread the tax.</p>';
+    return '<p class="s2-note s2-kit"><b>' + (n > 1 ? 'The ' + n + ' stocks you hold are yours.' : 'Your shares are yours.') + '</b> Three calm ways to handle them: keep them and look again in six months; move to the free MultiAsset from the next 1st; or sell over two months to spread the tax.</p>';
   }
   /* P3: the owner checks each payment by hand at fixed times (Script Property PAY_CHECK_TIMES, "9 am, 1 pm, 8 pm") */
   function paidLine(r) {
@@ -919,16 +939,17 @@
       var m = /^(\d{1,2})(?::(\d\d))?\s*(am|pm)$/i.exec(String(s).trim());
       return m ? { h: Number(m[1]) % 12 + (/pm/i.test(m[3]) ? 12 : 0) + (Number(m[2]) || 0) / 60, s: String(s).trim() } : null;
     }).filter(Boolean);
-    if (!t.length) return 'Thank you. It opens here as soon as the payment shows up, and we’ll e\u2011mail you.';
+    if (!t.length) return r.out === false ? 'Thank you. It’s booked as soon as the payment shows up, and it opens the day the list is out. We’ll e\u2011mail you the link.' : 'Thank you. It opens as soon as the payment shows up, and we’ll e\u2011mail you the link.';
     var now = new Date(Date.now() + 330 * 60000), hr = now.getUTCHours() + now.getUTCMinutes() / 60, nx = t.filter(function (x) { return x.h > hr; })[0];
     var s = t.map(function (x) { return x.s; }), times = s.length > 1 ? s.slice(0, -1).join(', ') + ' and ' + s[s.length - 1] : s[0];
-    return 'Thank you. I check payments by hand at ' + esc(times) + '. Yours opens by ' + esc(nx ? nx.s + ' today' : t[0].s + ' tomorrow') + ', and you’ll get an e\u2011mail. Sagar';
+    return 'Thank you. I check payments by hand at ' + esc(times) + '. Yours ' + (r.out === false ? 'is booked by ' : 'opens by ') + esc(nx ? nx.s + ' today' : t[0].s + ' tomorrow') + (r.out === false ? ', and it opens the day the list is out. You’ll get an e\u2011mail each time. Sagar' : ', and you’ll get an e\u2011mail. Sagar');
   }
   function renewOld(r) {
     var mo = esc(r.month || 'The next month'), amt = amount(), H = r.expired ? {} : holdings(), w = worth(H), a = String(r.answered || ''), li = [], pp = !!paper();
     var free = !(Number(r.price) > 0), fee = free ? 'Free' : inr(r.price), ends = r.ends ? new Date(r.ends) : null, until = ends && !isNaN(ends) ? ends.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).replace(',', '').replace(/\bSept\b/, 'Sep') : '';
     var h = '<h2 class="s2-big">' + (r.out === false ? comes(mo, r.date, dm) : mo + '’s list is out.') + '</h2>';
-    if (a === 'paid') return h + '<p class="s2-lead">Thank you. It opens here as soon as the payment shows up, and we’ll e\u2011mail you.</p>' + back('Not paid yet?');
+    if (a === 'booked') return h + bookedLine(r);
+    if (a === 'paid') return h + '<p class="s2-lead">' + paidLine(r) + '</p>' + back('Not paid yet?');
     if (a === 'ask') return h + askedHTML(r, 1, mo, back());
     if (a === 'stop') return h + '<p class="s2-lead">You’ve stopped here, and that’s fine. Your shares stay in your own account' + (until && !r.expired ? ', and your list stays open until ' + esc(until) : '') + '. We won’t ask again.</p>' + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
@@ -967,7 +988,7 @@
         if (!d || d.status !== 'ok') { var said = d && (d.error || d.message), x = new Error(said || 'no'); x.said = !!said; throw x; }
         if (choice === 'free' && d.token) { r.go = d.token; r.goName = d.strategy; redraw(); }
       })
-      .catch(function (e) { r.answered = was || ''; redraw(); toast(e && e.said ? e.message : 'That did not go through. Check your connection and try again.'); });   // v1.3.9: never a browser's own words ("Load failed" in Safari)
+      .catch(function (e) { r.answered = was || ''; redraw(); toast(e && e.said ? e.message : 'That did not go through. Check your connection and try again.', 1); });   // v1.3.9: never a browser's own words ("Load failed" in Safari)
   }
   function renewOpen() {                       // the same hand-over a strategy switch uses
     var r = W._mfRenew || {}, t = r.go, reg = call('readStratRegistry') || {};
@@ -1110,9 +1131,10 @@
       sx.setAttribute('data-k', view() || (W._mfRenew ? 'renew' : 'ask'));
       r.querySelector('#s2-head').innerHTML = headHTML();
       r.querySelector('#s2-rebal').innerHTML = rebalHTML();
-      r.querySelector('#s2-hold').innerHTML = holdHTML();
       var dn = folded();
       var mk = r.querySelector('#s2-mkt'), ho = r.querySelector('#s2-hold');
+      ho.innerHTML = holdHTML();
+      if (ho.firstChild) ho.setAttribute('aria-labelledby', 's2-hold-h'); else ho.removeAttribute('aria-labelledby');      // v1.4.7: a new list still to place: no heading here, so nothing to point to
       mk.innerHTML = dn && view() !== 'bad' ? mktHTML() : '';
       if (demo()) { if (ho.nextElementSibling !== mk) r.insertBefore(ho, mk); }   // the sample's list is five rows, so it reads first
       else if (mk.nextElementSibling !== ho) r.insertBefore(mk, ho);   // done: the market reads before the long list
@@ -1200,7 +1222,7 @@
     else if (a === 'rm') { var tr = b.closest('tr'); if (tr) { tr.querySelector('input[name^="q"]').value = '0'; tr.hidden = true; } }
     else if (a === 'copy') {
       var txt = b.getAttribute('data-copy') || '';
-      try { navigator.clipboard.writeText(txt).then(function () { toast('Copied'); }, function () { toast('Select the list and copy it'); }); } catch (x) { toast('Select the list and copy it'); }
+      try { navigator.clipboard.writeText(txt).then(function () { toast('Copied'); }, function () { toast('Select the list and copy it', 1); }); } catch (x) { toast('Select the list and copy it', 1); }
     }
   }
   function toTop() { try { W.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) {} }
@@ -1223,16 +1245,16 @@
     if (k === 'paid') { renewSend('paid', String((f.querySelector('input') || {}).value || '').replace(/\D/g, '').slice(-4), rn.m || planNear((W._mfRenew || {}).months)); return; }
     if (k === 'add') {                         // v1.2.0 — D7
       var add = Math.floor(num(D.getElementById('s2-add-in').value));
-      if (!(add > 0)) { toast('Enter the rupees you’re adding, such as 50,000'); return; }
+      if (!(add > 0)) { toast('Enter the rupees you’re adding, such as 50,000', 1); return; }
       var nv = amount() + add, fee = W.mfcRet && typeof W.mfcRet.fee === 'function' ? W.mfcRet.fee() : 0;      // v1.3.8: what this member pays a month
       call('setCapital', nv); W._capEntered = true; call('_capPush', strat(), nv);
       render();
-      toast(fee ? inr(fee) + ' is now ' + (fee / nv * 100).toFixed(2) + '% of your ' + inr(nv) + ' a month.' : 'The buys are now sized to ' + inr(nv) + '.');
+      toast(fee ? inr(fee) + ' a month is now ' + (fee / nv * 100).toFixed(2) + '% of your ' + inr(nv) + '.' : 'The buys are now sized to ' + inr(nv) + '.');
       return;
     }
     if (k === 'amount') {
       var v = Math.floor(num(D.getElementById('s2-amt-in').value));
-      if (!(v > 0)) { toast('Enter an amount in rupees, such as 10,00,000'); return; }
+      if (!(v > 0)) { toast('Enter an amount in rupees, such as 10,00,000', 1); return; }
       call('setCapital', v);
       if (!demo()) W._capEntered = true;
       call('_capPush', strat(), v);
@@ -1248,7 +1270,7 @@
       var rows = pend.o.map(function (o, i) {
         return { side: o.side, t: o.t, n: o.n, y: o.y, q: Math.floor(num(f.elements['q' + i].value)), p: num(f.elements['p' + i].value) };
       });
-      if (rows.some(function (r) { return !(r.q >= 0) || (r.q > 0 && !(r.p > 0) && r.side !== 'SELL'); })) { toast('Check the shares and prices: each needs a number'); return; }
+      if (rows.some(function (r) { return !(r.q >= 0) || (r.q > 0 && !(r.p > 0) && r.side !== 'SELL'); })) { toast('Check the shares and prices: each needs a number', 1); return; }
       apply(rows);
       clearPending(); mode = '';
       render();
@@ -1264,13 +1286,15 @@
         if (q > 0) H[t] = { q: q, p: p > 0 ? p : 0, n: (old[t] || {}).n || t, y: (old[t] || {}).y || '' };
       });
       var nt = String(f.elements.nt.value || '').trim().toUpperCase().replace(/\.NS$/, '');
-      if (nt) {
+      if (nt || String(f.elements.nq.value + f.elements.np.value).trim()) {      // v1.4.7: shares typed without a symbol were dropped, and the page said "Holdings saved"
         var nq = Math.floor(num(f.elements.nq.value)), np = num(f.elements.np.value);
-        if (!/^[A-Z0-9&\-]{1,20}$/.test(nt) || !(nq > 0)) { toast((isMA() ? 'A new ETF' : 'A new stock') + ' needs its NSE symbol and a number of shares'); return; }
-        var s = stocks().filter(function (x) { return String(x.ticker).toUpperCase() === nt; })[0];
-        H[nt] = { q: (H[nt] ? H[nt].q : 0) + nq, p: np > 0 ? np : (s ? Number(s.recommended_price) : 0), n: s ? s.company_name : nt, y: s ? s.yahoo_ticker : nt + '.NS' };
+        if (!/^[A-Z0-9&\-]{1,20}$/.test(nt) || !(nq > 0)) { toast((isMA() ? 'A new ETF' : 'A new stock') + ' needs its NSE symbol and a number of shares', 1); return; }
+        var s = stocks().filter(function (x) { return String(x.ticker).toUpperCase() === nt; })[0], had = H[nt];
+        // v1.4.7: more of a name already held joins it at the average of the two, by shares; with no price typed its average stays. The new price used to replace it.
+        if (had) H[nt] = { q: had.q + nq, p: !(np > 0) ? had.p : had.p > 0 ? Math.round((had.q * had.p + nq * np) / (had.q + nq) * 100) / 100 : np, n: had.n, y: had.y };
+        else H[nt] = { q: nq, p: np > 0 ? np : (s ? Number(s.recommended_price) : 0), n: s ? s.company_name : nt, y: s ? s.yahoo_ticker : nt + '.NS' };
       }
-      if (bad) { toast('Shares must be a whole number'); return; }
+      if (bad) { toast('Shares must be a whole number', 1); return; }
       amend(old, H);
       save(H, 'edit');
       editing = false; render();
@@ -1302,7 +1326,7 @@
     W.addEventListener('load', back);
     W.mfcSimple = { lastSes: lastSes, render: render, plan: plan, holdings: holdings, apply: apply, targets: targets, isDone: isDone, setDone: setDone, paper: paper, spent: spent,
       // v1.2.0 — read by assets/mfc-ret.js and assets/mfc-quant.js
-      worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listDue: listDue, until: until, istNow: istNow, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
+      worth: worth, doneAll: doneAll, bookKey: bookKey, cycleId: cycleId, nextList: nextList, listDue: listDue, listOver: listOver, until: until, rest: rest, istNow: istNow, listMonth: listMonth, listFirst: listFirst, isPaper: isPaper,
       fresh: fresh, folded: folded, view: view, calm: calm, demo: demo, amount: amount, strat: strat, sbook: sbook, minutes: function () { return minutes(plan().all.length); }, live: live, inr: inr, esc: esc, pct: pct,
       // v1.3.7: splits that have gone ex after a given day, [[ex-date, new shares for each old one]], for closes that end on that day
       splitsAfter: function (t, iso) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && sp.ex > iso && openMs(sp) <= Date.now() ? [[sp.ex, Number(sp.f)]] : []; },

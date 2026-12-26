@@ -411,7 +411,8 @@ html[data-theme="dark"] .btn.btn-ghost:hover{ background:rgba(120,160,240,.16) !
 .wa-btn:hover::after{ transform: translateX(130%); }
 
 @media (prefers-reduced-motion: reduce){
-  .card, .btn::after, .wa-btn::after{ animation: none !important; opacity:1; transform:none !important; }
+  .card{ animation: none !important; opacity:1; transform:none !important; }
+  .btn:not(.btn-ghost)::after, .wa-btn::after{ content:none; }   /* v1.4.7: no shine at all. transform:none parked the white band across the middle of the button, over its words */
 }
 </style>
 <!-- MF VISUAL v15 — signup a11y + atmosphere (additive, RM-safe) -->
@@ -942,7 +943,11 @@ function mfcValidMobile(d){
 
   /* ── after the button ──────────────────────────────────────────────────────────────────────── */
   var cur = null;
-  function first(n) { return String(n || '').trim().split(/\s+/)[0]; }
+  function first(n) {
+    var w = String(n || '').trim().split(/\s+/).filter(String);
+    while (w.length > 1 && /^(mr|mrs|ms|miss|dr|prof|shri|smt)\.?$/i.test(w[0])) w.shift();
+    return /^([a-z]|([a-z]\.)+[a-z]?)$/i.test(w[0] || '') ? w.join(' ') : w[0] || '';
+  }
   function wa(t) { return 'https://wa.me/' + WHATSAPP_NUMBER + '?text=' + encodeURIComponent(t); }
   function screen(kind, i) {
     cur = i || {}; var o = cur.o || {}, k = cur.k || S.k, hi = first(o.name) ? ', ' + first(o.name) : '', h = '', p = '', acts = '', nm = nb(name(k));
@@ -1086,7 +1091,7 @@ function mfcValidMobile(d){
 
 
 <script>document.documentElement.classList.add('mfc-offer-off')</script>
-<script src="assets/mfc-offer.js?v=4436" defer></script>
+<script src="assets/mfc-offer.js?v=4437" defer></script>
 <script defer src="assets/mfc-chrome.js?v=4498"></script>
 
 

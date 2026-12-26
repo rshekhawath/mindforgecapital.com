@@ -397,6 +397,7 @@ html[data-theme="dark"] .hp-seg:focus-visible{outline-color:#0c1831}   /* dark s
 .hl-card .hl-ring{ width:44px; height:44px; }
 .hl-card .hl-ring::before{ width:32px; height:32px; }
 .hl-card .hl-ring span{ font-size:15px; }
+.hl-card .hl-ring span.is-100{ font-size:12.5px; letter-spacing:-.02em; }   /* v1.4.7: three figures touched the ring on both sides */
 /* the kicker owns the top row beside the ring, so the two-line reservation that
    kept the six rows aligned (V28.2) now belongs to that row's min-height above
    and the kicker's own min-height is released. */
@@ -475,7 +476,7 @@ html[data-theme="dark"] .hp-seg:focus-visible{outline-color:#0c1831}   /* dark s
 .qv-chart-wrap{position:relative;width:100%;max-width:640px;margin:0 auto;aspect-ratio:1/1}
 .qv-chart-wrap svg{display:block;width:100%;height:100%;overflow:visible}
 .qv-corner{position:absolute;font-size:10px;font-weight:700;letter-spacing:.02em;line-height:1.2;pointer-events:none;text-transform:uppercase;opacity:.92;max-width:42%}
-.qv-corner.tr{top:8px;right:6px;text-align:right;color:#047857}
+.qv-corner.tr{top:8px;right:6px;text-align:right;color:#047857;opacity:1}
 .qv-corner.tl{top:8px;left:6px;text-align:left;color:var(--text3)}
 .qv-corner.br{bottom:6px;right:6px;text-align:right;color:var(--text3)}
 .qv-corner.bl{bottom:6px;left:6px;text-align:left;color:var(--text3)}
@@ -928,6 +929,7 @@ html[data-theme="dark"] .scr-s1{stop-color:#28bcd8}
   .ms-chip{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;font-family:inherit;font-size:12px;font-weight:600;line-height:1;white-space:nowrap;color:var(--text2);background:var(--ink);border:0.5px solid var(--border2);border-radius:999px;padding:8px 13px;min-height:34px;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
   .ms-chip:active{transform:translateY(.5px)}
   .ms-chip.on{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;font-weight:700}
+  html[data-theme="dark"] .ms-chip.on{background:linear-gradient(135deg,#1a50d8,#2f5fe0)}   /* v1.4.7: the dark theme's lighter blue left white at 3.8:1 */
   .ms-chip i{font-style:normal;font-size:11px;opacity:.9}
   .ms-chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   /* V24.9 — REBUILT. Thirteen columns transposed into thirteen full-width
@@ -1968,7 +1970,7 @@ function renderHero(){
        the concatenated text, which would have read "98 TOP QUALITY BSE BSE". */
     return`<a class="hl-card" style="--c:${card.c}" href="company.html?symbol=${encodeURIComponent(d.symbol)}" aria-label="${scEsc(full)} — ${scEsc(card.kick)}, score ${sc.toFixed(0)}. Open the full report.">
       <div class="hl-top">
-        <div class="hl-ring" data-deg="${(sc*3.6).toFixed(1)}"><span style="color:${card.c}">${sc.toFixed(0)}</span></div>
+        <div class="hl-ring" data-deg="${(sc*3.6).toFixed(1)}"><span${sc>=99.5?' class="is-100"':''} style="color:${card.c}">${sc.toFixed(0)}</span></div>
         <div class="hl-kicker">${card.kick}</div>
       </div>
       <div class="hl-meta"><div class="hl-name" title="${scEsc(full)}">${scEsc(short)}</div><div class="hl-sym">${d.symbol}</div></div>
@@ -2216,7 +2218,7 @@ function exportCSV(){
   const cols=[["symbol","Symbol"],["name","Name"],["sector","Sector"],["current_price","Price"],["graham_number","IntrinsicValue"],["market_cap_cr","MktCapCr"],["_q","QualityScore"],["_v","ValueScore"],["_overall","IntegrityScore"],["roe","ROE"],["pe_ratio","PE"]];
   const csv=[cols.map(c=>c[1]).join(","),...allResults.map(d=>cols.map(c=>String(d[c[0]]??"").replace(/,/g,"")).join(","))].join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));   /* v1.3.9: the marker Excel needs to read é */
-  a.download=`mfc-stock-integrity-scores-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  a.download=`mfc-stock-integrity-scores-${new Date(Date.now()+330*60000).toISOString().slice(0,10)}.csv`;a.click();
 }
 function showToast(msg,type="info",dur=3000){const c=document.getElementById("toastContainer");const t=document.createElement("div");t.className=`toast ${type}`;t.textContent=msg;c.appendChild(t);setTimeout(()=>t.remove(),dur);}
 
@@ -2345,7 +2347,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMethod();});
   }, { passive: true });
 })();
 </script>
-<script src="../assets/mfc-offer.js?v=4436" defer></script>
+<script src="../assets/mfc-offer.js?v=4437" defer></script>
 <style id="mf-navfix-sis">
 /* V10.x — longer nav labels (Scanner / Integrity Score) collapse to
    the hamburger menu earlier (<=1024px) so they never wrap or cramp on tablets.
@@ -2744,6 +2746,6 @@ html[data-theme="dark"] .px52-mark{ border-color:var(--accent2); box-shadow:0 1p
   }catch(e){}
 })();
 </script>
-<script src="/assets/mfc-mine.js?v=3" defer></script>
+<script src="/assets/mfc-mine.js?v=4" defer></script>
 </body>
 </html>

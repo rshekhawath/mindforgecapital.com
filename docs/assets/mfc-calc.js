@@ -47,9 +47,10 @@
   function compact(n) {
     var a = Math.abs(Number(n) || 0), sign = n < 0 ? '−' : '';
     // v1.1.2: past ₹1,000 crore the crore figure is grouped too (₹36,76,846Cr, not ₹3676846.87Cr)
-    if (a >= 1e10) return sign + '₹' + group(Math.round(a / 1e7)) + 'Cr';
-    if (a >= 1e7) return sign + '₹' + (a / 1e7).toFixed(2).replace(/\.00$/, '') + 'Cr';
-    if (a >= 1e5) return sign + '₹' + (a / 1e5).toFixed(2).replace(/\.00$/, '') + 'L';
+    // v1.4.7: each step starts where the one below would round up into it (₹99,99,900 read "₹100L", not "₹1Cr")
+    if (a >= 9999950000) return sign + '₹' + group(Math.round(a / 1e7)) + 'Cr';
+    if (a >= 9999500) return sign + '₹' + (a / 1e7).toFixed(2).replace(/\.00$/, '') + 'Cr';
+    if (a >= 99999.5) return sign + '₹' + (a / 1e5).toFixed(2).replace(/\.00$/, '') + 'L';
     if (a >= 1e3) return sign + '₹' + group(a);
     return sign + '₹' + round(a);
   }
@@ -60,6 +61,8 @@
     var s = Math.abs(n).toFixed(dp == null ? 1 : dp);
     return (n < 0 && Number(s) !== 0 ? '−' : '') + s + '%';
   }
+  // v1.4.7: a rate the visitor typed, as typed: 12%, 7.5%, 8.75%. Captions rounded it to one decimal, or none ("8.8%", "8%")
+  function rate(n) { return pct(n, 2).replace(/\.?0+%$/, '%'); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -212,8 +215,8 @@
     return { rungs: rungs, pos: pos, ticks: br.map(function (b, i) { return { v: b, p: i / (br.length - 1) }; }) };
   }
   function shortMoney(v) {
-    if (v >= 1e7) return '₹' + +(v / 1e7).toFixed(2) + 'Cr';
-    if (v >= 1e5) return '₹' + +(v / 1e5).toFixed(2) + 'L';
+    if (v >= 9999500) return '₹' + +(v / 1e7).toFixed(2) + 'Cr';
+    if (v >= 99950) return '₹' + +(v / 1e5).toFixed(2) + 'L';
     if (v >= 1e3) return '₹' + +(v / 1e3).toFixed(1) + 'k';
     return '₹' + round(v);
   }
@@ -860,7 +863,7 @@
              scenarioURL: scenarioURL };
   }
 
-  w.MFCalc = { init: init, scale: moneyScale, inr: inr, compact: compact, pct: pct, group: group, round: round,
+  w.MFCalc = { init: init, scale: moneyScale, inr: inr, compact: compact, pct: pct, rate: rate, group: group, round: round,
                clamp: clamp, esc: esc, math: math };
 
   /* ── entrance reveal (V19.1's calculator.html idiom, ported here so all

@@ -327,21 +327,21 @@
       var gain = m.src === 'held' && has('gp');
       B.push({ h: h3('Position').replace('<h3', '<h3 style="margin-top:0"'), keep: 1 });
       B.push(tbl([['Fund', 0, '30%'], ['Class'], ['Weight', 1], ['Value', 1], ['Units', 1], [m.src === 'held' ? 'Average cost' : 'List price', 1]].concat(gain ? [['Gain', 1], ['Gain %', 1]] : []), m.names.map(function (x) {
-        return [nm(x), '<span class="nw">' + esc(x.cls || '') + '</span>', '<b>' + h.pc(x.w) + '</b>', h.inr(x.val), F(x.q, 'int'), F(x.p, 'px')].concat(gain ? [col(x.g, h.inr(x.g)), col(x.gp, h.spc(x.gp))] : []); })
-        .concat([{ cls: 'tot', c: ['All ' + m.names.length + ' funds', '', '100%', h.inr(tot), '', ''].concat(gain ? [(function (G) { return col(G, h.inr(G)); })(m.names.reduce(function (q, x) { return q + (ok(x.g) ? x.g : 0); }, 0)), ''] : []) }]), { cls: 'dense' }));
+        return [nm(x), '<span class="nw">' + esc(x.cls || '') + '</span>', '<b>' + h.pc(x.w) + '</b>', h.inr(x.val), F(x.q, 'int'), F(x.p, 'px')].concat(gain ? [col(x.ga, h.inr(x.ga)), col(x.gp, h.spc(x.gp))] : []); })
+        .concat([{ cls: 'tot', c: ['All ' + m.names.length + ' funds', '', '100%', h.inr(tot), '', ''].concat(gain ? [(function (G) { return col(G, h.inr(G)); })(m.names.reduce(function (q, x) { return q + (ok(x.ga) ? x.ga : 0); }, 0)), ''] : []) }]), { cls: 'dense' }));
       B.push({ h: h3('Risk'), keep: 1 });
       B.push(tbl([['Fund', 0, '30%'], ['Risk share', 1], ['Volatility, 120 sessions', 1], ['Max drawdown', 1], ['12 months', 1], ['Corr. to the Nifty 50', 1], ['Corr. to the rest', 1]], m.names.map(function (x) {
         return [nm(x), '<b>' + h.pc(x.rs) + '</b>', h.pc(x.v120), h.pc(x.mdd), col(x.r12, h.spc(x.r12)), h.f1(x.rhoB, 2), h.f1(x.rhoRest, 2)]; }), { cls: 'dense', foot: note('Risk is from official closes to ' + h.dayY(m.asof) + (m.liveN ? '; values are ' + h.pricesOf('at the prices when this was made') : '') + '.') }));
       return { t: 'The funds', s: stampOf('q-hold'), b: B };
     }
-    var P = [['w', 'Weight', 'pc', 1], ['val', 'Value', 'inr'], ['q', 'Shares', 'int'], ['p', m.src === 'held' ? 'Average cost' : 'List price', 'px']].concat(m.src !== 'held' ? [] : [['g', 'Gain', 'inr', 0, 1], ['gp', 'Gain %', 'spc'], ['held', 'Days held', 'int']], [['b60', 'Beta', 'f2'], ['v120', 'Volatility', 'pc'], ['rs', 'Risk share', 'pc']]);
+    var P = [['w', 'Weight', 'pc', 1], ['val', 'Value', 'inr'], ['q', 'Shares', 'int'], ['p', m.src === 'held' ? 'Average cost' : 'List price', 'px']].concat(m.src !== 'held' ? [] : [['ga', 'Gain', 'inr', 0, 1], ['gp', 'Gain %', 'spc'], ['held', 'Days held', 'int']], [['b60', 'Beta', 'f2'], ['v120', 'Volatility', 'pc'], ['rs', 'Risk share', 'pc']]);
     var V = [['r1', '1 month', 'spc'], ['r3', '3 months', 'spc'], ['r12', '12 months', 'spc'], ['v50', 'vs 50-day', 'spc'], ['fh6', 'From 6-m high', 'spc'], ['pe_ratio', 'P/E', 'f1'], ['pe_forward', 'Forward P/E', 'f1'], ['pb_ratio', 'P/B', 'f2'], ['ev_ebitda', 'EV/EBITDA', 'f1']];
     var Z = [['roe', 'ROE', 'pp'], ['roce', 'ROCE', 'pp'], ['net_margin', 'Net margin', 'pp'], ['debt_to_equity', 'Debt to equity', 'pp'], ['revenue_growth', 'Revenue growth', 'pp'], ['earnings_growth', 'Earnings growth', 'pp'], ['promoter_holding', 'Promoters', 'pp'], ['institutional_holding', 'Institutions', 'pp'], ['_overall', 'Integrity Score', 'f0', 1]];
     var mk = function (L, last) { L = L.filter(function (q) { return has(q[0]); }); return tbl([['Holding', 0, '23%']].concat(L.map(function (q) { return [q[1], 1]; })), m.names.map(function (x) {
       return [nm(x, !last)].concat(L.map(function (q) { var v = c(x, q[0]), t = F(v, q[2]).replace('q-pos', 'pos').replace('q-neg', 'neg'); return q[3] ? '<b>' + t + '</b>' : q[4] ? col(v, t) : t; })); }).concat(last ? [last(L)] : []), { cls: 'dense' }); };
-    var gT = m.names.reduce(function (a, x) { return a + (ok(x.g) ? x.g : 0); }, 0);
+    var gT = m.names.reduce(function (a, x) { return a + (ok(x.ga) ? x.ga : 0); }, 0);
     B.push({ h: h3('Position and risk').replace('<h3', '<h3 style="margin-top:0"'), keep: 1 });
-    B.push(mk(P, function (L) { return { cls: 'tot', c: ['All ' + m.names.length + ' holdings'].concat(L.map(function (q) { return q[0] === 'w' || q[0] === 'rs' ? '100%' : q[0] === 'val' ? h.inr(tot) : q[0] === 'g' ? col(gT, h.inr(gT)) : ''; })) }; }));
+    B.push(mk(P, function (L) { return { cls: 'tot', c: ['All ' + m.names.length + ' holdings'].concat(L.map(function (q) { return q[0] === 'w' || q[0] === 'rs' ? '100%' : q[0] === 'val' ? h.inr(tot) : q[0] === 'ga' ? col(gT, h.inr(gT)) : ''; })) }; }));
     B.push({ h: h3('Trend and valuation'), keep: 1 }); B.push(mk(V));
     B.push({ h: h3('Quality, growth and ownership'), keep: 1 }); B.push(mk(Z)); B[B.length - 1].o.foot = note('Risk and trend are from official closes to ' + h.dayY(m.asof) + (m.liveN ? '; values are ' + h.pricesOf('at the prices when this was made') : '') + '. Company figures are the latest filings (promoters: the last NSE shareholding filing). Beta is to the Nifty 50, monthly over 60 months. “—”: not reported, or not meaningful for a company that lends or insures.');
     return { t: 'Holdings', s: stampOf('q-hold'), b: B };

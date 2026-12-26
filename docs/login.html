@@ -425,7 +425,8 @@ html[data-theme="dark"] .btn.btn-ghost:hover{ background:rgba(120,160,240,.16) !
 }
 
 @media (prefers-reduced-motion: reduce){
-  .card, .btn::after, .sub-row{ animation: none !important; transition: none !important; opacity:1; transform:none !important; }
+  .card, .sub-row{ animation: none !important; transition: none !important; opacity:1; transform:none !important; }
+  .btn:not(.btn-ghost)::after, .sub-row::after{ content:none; }   /* v1.4.7: no shine at all. transform:none parked the white band across the middle of the button, over its words */
 }
 </style>
 <!-- MF VISUAL v15 — login a11y + atmosphere -->
@@ -808,7 +809,7 @@ async function verifyOTP() {
     // gets the clean "no active subscriptions" message rather than an empty list —
     // and they're never seeded into the dashboard switcher registry below.
     if (data.subscriptions && data.subscriptions.length) {
-      data.subscriptions = data.subscriptions.filter(function(s){ return !isRetiredStrategy(s && s.strategy); });
+      data.subscriptions = data.subscriptions.filter(function(s){ return !isRetiredStrategy(s && s.strategy) && !isClosedPlan(s); });
     }
     if (data.error) {
       showError('otp-error', data.error);
@@ -836,10 +837,13 @@ function isRetiredStrategy(name){
       || /\bsp\s*500\b/.test(s)
       || /all[\s-]?access/.test(s);
 }
+// v1.4.7: a plan that a newer one replaced. The list below went by the end dates, so when the newer plan was the shorter one it kept opening
+// the old one's link, which is closed, and signing in again led back to it.
+function isClosedPlan(s){ return /^(inactive|cancelled)$/i.test(String((s && s.status) || '')); }
 function renderSubscriptions(subs) {
   var list = document.getElementById('subs-list');
   var now = new Date();
-  subs = (subs || []).filter(function(s){ return !isRetiredStrategy(s && s.strategy); }); // V26.5: defense-in-depth
+  subs = (subs || []).filter(function(s){ return !isRetiredStrategy(s && s.strategy) && !isClosedPlan(s); }); // V26.5: defense-in-depth
   // V14.4: collapse to ONE row per strategy — newest ACTIVE if any, otherwise the
   // newest expired one (so the user still gets a renew prompt). Mirrors the
   // recovery email's newest-per-strategy logic. Without this, a renewed account
@@ -903,6 +907,16 @@ function renderSubscriptions(subs) {
         '<div class="sub-go" style="color:var(--data-strong);">Start again →</div>' +
       '</a>';
     }
+    if (expired && sub.booked) {
+      // v1.4.7: the next list is booked. "Renew" asked for it again; the page behind this says when it opens.
+      return '<a class="sub-row sub-ended" href="dashboard.html?token=' + encodeURIComponent(sub.token) + '"' + (/^[A-Za-z0-9_\-]+$/.test(String(sub.token || '')) ? ' data-tok="' + sub.token + '"' : '') + ' style="text-decoration:none;">' +
+        '<div>' +
+          '<div class="sub-name">' + safeStrat + '</div>' +
+          '<div class="sub-meta">Ended on ' + dateStr + '\u00a0· ' + String(sub.booked).replace(/[^A-Za-z]/g, '') + '’s list is booked</div>' +
+        '</div>' +
+        '<div class="sub-go">Open →</div>' +
+      '</a>';
+    }
     if (expired) {
       // Don't navigate to a dashboard that will just error out — send the user
       // straight to WhatsApp to renew, with strategy + email pre-filled.
@@ -959,7 +973,7 @@ function renderSubscriptions(subs) {
   var expiredCount = subs.length - activeCount;
   var desc = 'Found ' + subs.length + ' subscription' + (subs.length > 1 ? 's' : '') + ' for ' + (_email || (subs[0] && subs[0].email) || _idRaw) + '.';
   if (expiredCount && activeCount) desc += ' (' + activeCount + ' active, ' + expiredCount + ' expired)';
-  else if (expiredCount && !activeCount) desc += subs.some(function(s){ return /multiasset/i.test(String(s.strategy || '')); })
+  else if (expiredCount && !activeCount && !subs.every(function(s){ return s.booked; })) desc += subs.some(function(s){ return /multiasset/i.test(String(s.strategy || '')); })
     ? ' All expired — tap one to renew it, or to start the free portfolio again.'
     : ' All expired — tap one to renew it.';
   document.getElementById('subs-desc').textContent = desc;
@@ -1125,7 +1139,7 @@ document.addEventListener('keydown', function(e) {
 })();
 </script>
 
-<script src="assets/mfc-offer.js?v=4436" defer></script>
+<script src="assets/mfc-offer.js?v=4437" defer></script>
 <script defer src="assets/mfc-chrome.js?v=4498"></script>
 
 

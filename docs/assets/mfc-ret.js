@@ -37,7 +37,7 @@
   function trim(s) { return s.indexOf('.') < 0 ? s : s.replace(/0+$/, '').replace(/\.$/, ''); }   // only after a decimal point: "10.00" -> "10", never "100" -> "1"
   function lakh(v) {
     var n = Math.abs(Number(v) || 0), s;
-    if (n >= 1e7) s = trim((n / 1e7).toFixed(2)) + ' crore'; else if (n >= 1e5) s = trim((n / 1e5).toFixed(1)) + ' lakh'; else return inr(v);
+    if (n >= 9995000) s = trim((n / 1e7).toFixed(2)) + ' crore'; else if (n >= 1e5) s = trim((n / 1e5).toFixed(1)) + ' lakh'; else return inr(v);
     return (v < 0 ? '−' : '') + '₹' + s;
   }
   function pc(v, d) { return (v < 0 ? '−' : '+') + Math.abs(v).toFixed(d == null ? 1 : d) + '%'; }
@@ -49,7 +49,7 @@
   function mine(k) { var o = jget(k) || {}, s = S(); return s ? o[s.bookKey()] : null; }
   function setMine(k, v) { var o = jget(k) || {}, s = S(); if (!s) return; o[s.bookKey()] = v; jset(k, o); }
   function track(e, l, v) { var s = S(); if (s) s.track(e, l, v); }
-  function toast(m) { var s = S(); if (s) s.toast(m); }
+  function toast(m, no) { var s = S(); if (s) s.toast(m, no); }
   function apiUrl() { try { return W.APPS_SCRIPT_URL || (typeof APPS_SCRIPT_URL !== 'undefined' ? APPS_SCRIPT_URL : ''); } catch (e) { return ''; } }
   function book() { var s = S(), n = s ? s.strat() : ''; return /smallmicro/i.test(n) ? 'sm' : /largemidcap/i.test(n) ? 'lm' : /multiasset/i.test(n) ? 'ma' : ''; }
   /* "dismissed" choices, per book, with the day they were made: a quarter is 91 days */
@@ -146,10 +146,10 @@
   /* ── D1 · the month rail ─────────────────────────────────────────────────────────────────────────────── */
   function railHTML(x) {
     if (!on('RAIL') || x.paper || x.fresh) return '';
-    var s = x.s, mo = s.listMonth(), nx = s.nextList(), nm = String(nx).split(' ')[2] || 'next', due = s.listDue();   // v1.4.1: due = the 1st has come, its list hasn't
+    var s = x.s, mo = s.listMonth(), nx = s.nextList(), nm = String(nx).split(' ')[2] || 'next', due = s.listDue(), over = s.listOver();   // v1.4.1: due = the 1st has come, its list hasn't. v1.4.7: over = it has come, and this plan's one list is the last
     var li = x.done
-      ? [(mo ? mo.slice(0, 3) : 'This') + ' list', 'placed' + (x.e.t ? ' ' + dayMon(x.e.t) : '') + (x.lists === 1 && x.counted && x.min ? ', ' + x.min + ' min' : ''), 'holding', due ? due.slice(0, 3) + ' list, any time now' : nm + ' list, ' + nx]
-      : [(mo ? mo.slice(0, 3) : 'This') + ' list is out', s.minutes ? s.minutes() : 'about 10 minutes', 'then nothing until ' + s.until()];
+      ? [(mo ? mo.slice(0, 3) : 'This') + ' list', 'placed' + (x.e.t ? ' ' + dayMon(x.e.t) : '') + (x.lists === 1 && x.counted && x.min ? ', ' + x.min + ' min' : ''), 'holding', over && !(W._mfRenew && W._mfRenew.out === false) ? over.slice(0, 3) + ' list is out' : due || over ? (due || over).slice(0, 3) + ' list, any time now' : nm + ' list, ' + nx]
+      : [(mo ? mo.slice(0, 3) : 'This') + ' list is out', s.minutes ? s.minutes() : 'about 10 minutes', over ? 'then nothing more on this list' : 'then nothing until ' + s.until()];
     return '<ol class="ret-rail" aria-label="Your month">' + li.map(function (t, i) { return '<li' + (x.done && i < 3 ? ' class="ret-past"' : !x.done && i === 0 ? ' class="ret-now"' : '') + '>' + esc(t) + '</li>'; }).join('') + '</ol>';
   }
 
@@ -183,7 +183,7 @@
       (worst ? ' The worst stretch was <b class="s2-nw">' + esc(worst) + '</b>' + (isFinite(wv) && amt ? ' (' + lakh(amt * wv / 100) + ' on ' + lakh(amt) + ')' : '') + (uw ? ' and took ' + esc(uw) + ' months to get back' : '') + '.' : '') + ' <span class="s2-sub">Backtest.</span></p>' +
       (fit === 'hold' || fit === 'add' ? '<p class="s2-p"><b>When you joined, you said you’d ' + (fit === 'add' ? 'add more' : 'hold') + '.</b></p>' : '') +
       (OWN[x.k] ? '<p class="s2-p">My own ' + OWN[x.k] + ' is in the same list. I’m holding it.</p>' : '') +
-      '<p class="s2-p"><b>Nothing to do until ' + esc(x.s.until()) + '.</b> · <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, a question about this month:') + '" target="_blank" rel="noopener">Talk to me on WhatsApp ↗</a></p>';
+      '<p class="s2-p"><b>' + x.s.rest().replace(/<\/?b>/g, '') + '</b> · <a href="' + WA + '?text=' + encodeURIComponent('Hi Sagar, a question about this month:') + '" target="_blank" rel="noopener">Talk to me on WhatsApp ↗</a></p>';
   }
 
   /* ── D2 + D3 · where you stand, and against the fund you'd otherwise hold ────────────────────────────────
@@ -215,7 +215,7 @@
     var pick = pickFund(x.k, P, F);
     if (days < 30) return '<p class="s2-note">' + (pick ? 'Against ' + esc(pick.n) + ' (direct): ' : 'Against a fund: ') + 'shows from ' + esc(dayMon(new Date(t0.getTime() + 30 * 864e5).toISOString())) + ', 30 days in.</p>';
     if (!pick || !P || !P.dates) return '';
-    var iso = t0.toISOString().slice(0, 10), i0 = -1, i1 = -1;
+    var iso = new Date(t0.getTime() + 198e5).toISOString().slice(0, 10), i0 = -1, i1 = -1;   // India's day
     for (var i = 0; i < P.dates.length; i++) if (P.dates[i] >= iso && pick.v[i] != null) { i0 = i; break; }
     for (i = P.dates.length - 1; i >= 0; i--) if (pick.v[i] != null) { i1 = i; break; }
     if (i0 < 0 || i1 <= i0) return '';
@@ -410,6 +410,7 @@
     var b = new Blob([rows.map(function (r) { return r.join(','); }).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }), a = D.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'mindforge-orders-' + y + '.csv'; D.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast('CSV ready');      // v1.4.7: as the other sheets' buttons say
   }
 
   /* ── P5 · the ended page: the holdings, read only, at the last official closes ──────────────────────── */
@@ -468,14 +469,14 @@
   function before(ref, el) { if (ref && ref.parentNode && ref.previousSibling !== el) ref.parentNode.insertBefore(el, ref); return el; }
   var IDS = ['ret-first', 'ret-rail', 'ret-red', 'ret-tpin', 'ret-since', 'ret-goal', 'ret-letter', 'ret-cue', 'ret-up', 'ret-know', 'ret-rec'];
   // S1/S2: what the public pages need to greet a member, kept on this device: first name, portfolio, done or not, the month of
-  // the list on the dashboard (v1.4.1), the next list.
+  // the list on the dashboard (v1.4.1), the next list, and the month they have booked (v1.4.7).
   // No amounts, no e-mail, no token. assets/mfc-offer.js reads it.
   function keepMember(x) {
     try {
       var s = S(); if (!s || s.demo()) return;
       var a = data.acct || {}, o = {}; try { o = JSON.parse(localStorage.getItem('mfc_member_v1') || '{}') || {}; } catch (e) {}
       var v = { n: a.name || o.n || '', b: String(s.strat() || '').replace(/^MindForge\s+/, '').replace(/\u00a0/g, ' '), d: x.done ? (s.listMonth() || '') : '',
-                l: s.listMonth() || '', nx: s.nextList() || '', m: a.months || o.m || 0, x: a.expires_at || o.x || '', t: new Date().toISOString().slice(0, 10) };
+                l: s.listMonth() || '', nx: s.nextList() || '', m: a.months || o.m || 0, x: a.expires_at || o.x || '', k: a.expires_at ? (a.booked && a.booked.month) || '' : o.k || '', t: new Date().toISOString().slice(0, 10) };
       localStorage.setItem('mfc_member_v1', JSON.stringify(v));
     } catch (e) {}
   }
@@ -536,7 +537,7 @@
       try { ev.prompt(); (ev.userChoice || Promise.resolve({})).then(function (c) { track('install', c && c.outcome || ''); if (c && c.outcome === 'accepted') dismiss('cue'); render(); }); } catch (x2) {}
     }
   }
-  function copy(t) { try { navigator.clipboard.writeText(t || '').then(function () { toast('Copied'); }, function () { toast('Select the text and copy it'); }); } catch (e) { toast('Select the text and copy it'); } }
+  function copy(t) { try { navigator.clipboard.writeText(t || '').then(function () { toast('Copied'); }, function () { toast('Select the text and copy it', 1); }); } catch (e) { toast('Select the text and copy it', 1); } }
   function num(v) { return Number(String(v == null ? '' : v).replace(/[,\s₹]/g, '')); }
   function onChange(e) {
     var i = e.target;
@@ -550,18 +551,18 @@
     e.preventDefault();
     if (k === 'goal') {
       var gk = (f.querySelector('input[name="gk"]:checked') || {}).value, amt = Math.floor(num(f.elements.amt.value)), yr = Number(f.elements.yr.value), add = Math.floor(num(f.elements.add.value));
-      if (!gk) { toast('Choose what the money is for'); return; }
-      if (gk !== 'grow' && !(amt > 0)) { toast('Enter the amount you’re aiming for'); f.elements.amt.focus(); return; }
+      if (!gk) { toast('Choose what the money is for', 1); return; }
+      if (gk !== 'grow' && !(amt > 0)) { toast('Enter the amount you’re aiming for', 1); f.elements.amt.focus(); return; }
       pushMine('goal', { k: gk, amt: gk === 'grow' ? 0 : amt, yr: yr, add: add > 0 ? add : 0 });
       ui.goal = 0; track('goal_set', gk); act(render); toast('Saved with your holdings');
     } else if (k === 'ask') {
       var q = String(f.elements.q.value || '').trim(), s = S(), btn = f.querySelector('button[type="submit"]');
-      if (q.length < 3) { toast('Type your question first'); return; }
+      if (q.length < 3) { toast('Type your question first', 1); return; }
       btn.disabled = true;
       fetch(apiUrl(), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'ask', token: s.tok(), q: q }) })
         .then(function (r) { return r.json(); })
         .then(function (d) { if (!d || d.status !== 'ok') { var said = d && (d.error || d.message), x = new Error(said || 'no'); x.said = !!said; throw x; } ui.asked = 1; track('ask_sent'); act(render); })
-        .catch(function (er) { btn.disabled = false; toast(er && er.said && !/invalid action/i.test(er.message) ? er.message : 'That didn’t go through. Reply to any e\u2011mail from me instead, and it reaches me the same way.'); });
+        .catch(function (er) { btn.disabled = false; toast(er && er.said && !/invalid action/i.test(er.message) ? er.message : 'That didn’t go through. Reply to any e\u2011mail from me instead, and it reaches me the same way.', 1); });
     } else if (k === 'cal') {
       var w = f.elements.when.value;
       if (typeof _downloadIcs === 'function') { _downloadIcs(calFile(w), 'monthly', 'reminder'); track('calendar_add', w); }

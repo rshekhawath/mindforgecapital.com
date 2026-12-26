@@ -21,7 +21,7 @@
   function post(body) {
     return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body) })
       .then(function (r) { return r.json(); }, function () { throw said('Check your connection and try again.'); })
-      .then(function (d) { if (!d || d.status !== 'ok') throw said((d && (d.error || d.message)) || 'That did not go through. Please try again in a minute.'); return d; });
+      .then(function (d) { if (!d || d.status !== 'ok') { var e = said((d && (d.error || d.message)) || 'That did not go through. Please try again in a minute.'); e.renewed = !!(d && d.renewed); throw e; } return d; });
   }
   function toast(msg) {
     var t = D.getElementById('acc-toast'); if (!t) return;
@@ -36,6 +36,12 @@
   root.innerHTML = '<section class="dp-sec acc-card" aria-busy="true"><p class="acc-note">Loading your account…</p></section>';
   post({ action: 'get_account', token: T }).then(function (d) { A = d.account || {}; draw(); track('account_view', A.book || ''); })
     .catch(function (e) {
+      if (e && e.renewed) {   // v1.4.7: this device has the link from before they renewed, and it showed the old plan as ended
+        D.cookie = 'mfc_dash_token=; path=/; max-age=0; SameSite=Lax'; try { localStorage.removeItem('mfc_dash_token'); } catch (x) {}
+        root.innerHTML = '<section class="dp-sec acc-card"><h2>Your plan has a new link</h2><p>The one on this device stopped when your new plan opened. The new link is in the e\u2011mail I sent you that day. Or sign in with your e\u2011mail address: it takes a minute.</p>' +
+          '<p><a class="acc-btn acc-pri" href="/login.html">Sign in</a></p></section>';
+        return;
+      }
       root.innerHTML = '<section class="dp-sec acc-card"><h2>Your account didn’t load</h2><p>' + esc(why(e)) +
         '</p><div class="acc-act"><button type="button" class="acc-btn" onclick="location.reload()">Try again</button><a class="acc-btn" href="/dashboard.html">Open my dashboard</a></div></section>';
     });
@@ -56,6 +62,7 @@
     var b = new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' }), a = D.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'mindforge-monthly-list.ics'; D.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    toast('Calendar file ready — open it to add 1 reminder');      // v1.4.7: the same words as the dashboard's; the three buttons said nothing
     track('account_cal', k);
   }
 
@@ -63,17 +70,20 @@
     return '<li class="acc-sw"><div><b>' + esc(label) + '</b><span>' + esc(sub) + '</span></div><button type="button" role="switch" class="acc-tog" data-k="' + key + '" aria-checked="' + (on(val) ? 'true' : 'false') + '" aria-label="' + esc(label) + '"><span aria-hidden="true"></span></button></li>';
   }
   function draw() {
-    var paid = A.book === 'sm' || A.book === 'lm', P = A.plans || {}, exp = new Date(A.expires_at), left = Math.ceil((exp - Date.now()) / 864e5);
+    var paid = A.book === 'sm' || A.book === 'lm', P = A.plans || {}, exp = new Date(A.expires_at), dn = function (t) { return Math.floor((+t + 198e5) / 864e5); }, left = dn(exp) - dn(Date.now());   // India's calendar days, as the e-mails count them
     var book = esc((A.strategy || '').replace(/^MindForge\s+/, '')), mo = had(), free = paid && !(Number(A.price) > 0), nothing = paid && !!(A.deal && A.deal.free);
-    var h = '';
+    var h = '', B = paid && A.booked;      // v1.4.7: the next list, booked and not out yet
     // 1 · the plan
     h += '<section class="dp-sec acc-card" id="plan" aria-labelledby="acc-plan-h"><h2 id="acc-plan-h">Your plan</h2><dl class="acc-dl">' +
       '<div><dt>Portfolio</dt><dd>' + book + '</dd></div>' +
       '<div><dt>Plan</dt><dd>' + (!paid ? 'Free' : !mo ? 'A one-day look' : mo > 1 ? mo + ' months' : 'One month at a time') + '</dd></div>' +
-      '<div><dt>' + (A.active ? 'Active until' : 'Ended') + '</dt><dd>' + esc(day(A.expires_at)) + (A.active && left >= 0 ? ' <small>' + left + ' day' + (left === 1 ? '' : 's') + ' left</small>' : '') + '</dd></div>' +
+      '<div><dt>' + (A.active ? 'Active until' : 'Ended') + '</dt><dd>' + esc(day(A.expires_at)) + (A.active && left >= 0 ? ' <small>' + (left > 1 ? left + ' days left' : left ? 'ends tomorrow' : 'ends today') + '</small>' : '') + '</dd></div>' +
       (paid ? '<div><dt>Your price</dt><dd>' + priceRow() + '</dd></div>' : '') +
       (A.started ? '<div><dt>With us since</dt><dd>' + esc(day(A.started)) + '</dd></div>' : '') + '</dl>';
-    if (free) {
+    if (B) {
+      h += '<p class="acc-note">You’re booked for ' + (B.months > 1 ? B.months + ' months from ' : '') + esc(B.month) + '’s list' + (B.paid ? ', and your payment is in' : '') + '. It opens by itself, and you get an e\u2011mail with the link. ' +
+        (B.paid ? '' : B.fee > 0 ? 'Your fee is ' + inr(B.fee) + '. ' : 'There’s nothing to pay. ') + 'To change it, just reply to the e\u2011mail that confirmed it.</p>';
+    } else if (free) {
       var nm = near(mo);
       h += '<div class="acc-act"><button type="button" class="acc-btn acc-pri" data-a="renew" data-m="' + nm + '">Ask for ' + (nm === 1 ? 'another month' : nm === 12 ? 'another year' : nm + ' more months') + '<small>Free</small></button></div>' +
         '<p class="acc-note">There’s nothing to pay. Sagar opens it by hand, and you get an e\u2011mail.</p>';
@@ -89,7 +99,7 @@
         ((A.receipts || []).some(function (r) { return Number(r.amount) > 0; }) ? '' : 'Your first paid month is <a href="/terms.html#refunds">refundable for ' + (A.refund_days || 7) + ' days</a>.') + '</p>' +
         (Number(A.credit) > 0 ? '<p class="acc-note acc-credit">You have <b>a free month</b> from an invite. <button type="button" class="acc-link" data-a="credit">Use it for the next list</button></p>' : '');
     }
-    h += '<p class="acc-row"><a href="/dashboard.html">Change portfolio</a>' + (paid && A.active ? ' · <button type="button" class="acc-link" data-a="off">Take a month off</button> · <button type="button" class="acc-link" data-a="stop">Stop</button>' : '') + '</p>' +
+    h += '<p class="acc-row"><a href="/dashboard.html">Change portfolio</a>' + (paid && A.active && !B ? ' · <button type="button" class="acc-link" data-a="off">Take a month off</button> · <button type="button" class="acc-link" data-a="stop">Stop</button>' : '') + '</p>' +
       '<div class="acc-confirm" id="acc-confirm" hidden></div></section>';
     // 2 · receipts
     var R = A.receipts || [];

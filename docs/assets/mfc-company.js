@@ -951,7 +951,7 @@
       // Revenue per employee is only meaningful when both sides are real.
       if (rev != null && rev > 0) {
         var rpe = rev * 1e7 / emp; // ₹ Cr → ₹
-        tile("Revenue / employee", "₹" + (rpe >= 1e7 ? (rpe / 1e7).toFixed(2) + " Cr" : (rpe / 1e5).toFixed(1) + " L"), "Output per head");
+        tile("Revenue / employee", "₹" + (rpe >= 9995000 ? (rpe / 1e7).toFixed(2) + " Cr" : (rpe / 1e5).toFixed(1) + " L"), "Output per head");
       }
     }
     var so = num(D.shares_outstanding);

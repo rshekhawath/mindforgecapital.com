@@ -996,6 +996,7 @@ async function init() {
         showExpired(_expNm || data.renew.strategy, data.renew);
         return;
       }
+      if (data.renewed) { _mfReplaced(); return; }
       if (isAuthFailure(data)) {
         // V21.6: clear the dead SESSION token, but KEEP the strategy switcher registry —
         // only drop this one dead strategy from it. Previously clearDashSession() wiped
@@ -1070,9 +1071,10 @@ async function init() {
 
 function firstName(name){
   if(!name) return 'Investor';
-  const s = String(name).trim();
-  if(!s) return 'Investor';
-  return s.split(/\s+/)[0];
+  const w = String(name).trim().split(/\s+/).filter(String);
+  if(!w.length) return 'Investor';
+  while(w.length > 1 && /^(mr|mrs|ms|miss|dr|prof|shri|smt)\.?$/i.test(w[0])) w.shift();
+  return /^([a-z]|([a-z]\.)+[a-z]?)$/i.test(w[0]) ? w.join(' ') : w[0];      // v1.4.7: "K. Ramesh" is not greeted as "K.", here or in an e-mail
 }
 
 function daysBetween(a, b){
@@ -1723,11 +1725,11 @@ function setupStrategySwitcher(activeStrategy){
           // definitive: this strategy's token is gone. Drop it and stay put.
           removeStratByToken(value);
           setupStrategySwitcher(currentStrategy);      // rebuild the menu without it
-          if (window.showToast) showToast('That strategy is no longer active — removed from your list.');
+          if (window.showToast) showToast('That strategy is no longer active — removed from your list.', 1);
           return;
         }
         if (!data || !data.subscription){
-          if (window.showToast) showToast('Could not open that strategy. Please try again.');
+          if (window.showToast) showToast('Could not open that strategy. Please try again.', 1);
           return;
         }
         // V29.8: hand the token over in sessionStorage, NOT in the URL. V29.7's
@@ -1763,14 +1765,14 @@ function setupStrategySwitcher(activeStrategy){
            broken" reports; a switch that tells the member to reload costs none. */
         window._switchWatchdog = setTimeout(function(){
           try {
-            if (window.showToast) showToast('Could not open that strategy — please reload the page.');
+            if (window.showToast) showToast('Could not open that strategy — please reload the page.', 1);
             pill.classList.remove('switching');
             _switching = false;
           } catch(e){}
         }, 4000);
       })
       .catch(function(){
-        if (window.showToast) showToast('Could not reach the server. Please try again.');
+        if (window.showToast) showToast('Could not reach the server. Please try again.', 1);
       })
       .then(function(){
         _switching = false;
@@ -3071,8 +3073,8 @@ function setupCapitalCalculator(stocks, strategy) {
 }
 
 function shortLakhs(v) {
-  if (v >= 10000000) return '₹' + (v/10000000).toFixed(v % 10000000 ? 1 : 0).replace(/\.0$/,'') + 'Cr';
-  if (v >= 100000) return '₹' + (v/100000).toFixed(v % 100000 ? 1 : 0).replace(/\.0$/,'') + 'L';
+  if (v >= 9995000) return '₹' + (v/10000000).toFixed(v % 10000000 ? 1 : 0).replace(/\.0$/,'') + 'Cr';
+  if (v >= 99500) return '₹' + (v/100000).toFixed(v % 100000 ? 1 : 0).replace(/\.0$/,'') + 'L';
   if (v >= 1000) return '₹' + Math.round(v/1000) + 'K';
   return '₹' + v;
 }
@@ -5660,7 +5662,7 @@ function _csPreclearText(){
 }
 function csCopyPreclear(){
   var t = _csPreclearText();
-  if (!t){ showToast('No orders left to pre-clear this cycle'); return; }
+  if (!t){ showToast('No orders left to pre-clear this cycle', 1); return; }
   copyText(t).then(function(){ showToast('Copied — paste it into your pre-clearance request'); });
 }
 function csHoldToCalendar(ticker){
@@ -6519,7 +6521,7 @@ function _fmAskFunds(){
     if (Object.keys(loadBought(currentStrategy) || {}).length) return false;
     window._fmFundsAsked = true;
     abarGoToBand();
-    showToast('Is the money in your broker? A buy is checked against your cash.');
+    showToast('Is the money in your broker? A buy is checked against your cash.', 1);
     return true;
   } catch (e) { return false; }
 }
@@ -6697,13 +6699,13 @@ function sendKiteBasket(pos) {
   // no basket goes to Kite sized to an amount the member never set.
   if (!isDemo && !window._capEntered) {
     abarEditCapital();
-    showToast('Enter your amount first — every quantity is sized to it');
+    showToast('Enter your amount first — every quantity is sized to it', 1);
     return;
   }
   // V43.8 — and none before the member has said what to place this month.
   if (needsOrderChoice()) {
     abarGoToOrderMode();
-    showToast('Choose what to place this month first');
+    showToast('Choose what to place this month first', 1);
     return;
   }
   var plan = kiteBasketPlan();
@@ -6711,11 +6713,11 @@ function sendKiteBasket(pos) {
   // V44.2 — sales first, then buys. Every send path ends here, so the rule lives here.
   if (plan.buysWait && (!b || b.kind === 'buy')) {
     abarGoToBand();
-    showToast(plan.waitFor === 'send' ? 'Sales first: the buys use what they bring in' : 'The buys open once your sales have filled');
+    showToast(plan.waitFor === 'send' ? 'Sales first: the buys use what they bring in' : 'The buys open once your sales have filled', 1);
     return;
   }
   if (!b || !b.open.length) {
-    showToast(plan.openN ? 'Every basket has been opened on Kite — tick what filled' : 'Nothing left to place');
+    showToast(plan.openN ? 'Every basket has been opened on Kite — tick what filled' : 'Nothing left to place', !plan.openN);
     return;
   }
   var rows = b.open.slice(0, KITE_BASKET_MAX).map(_kbRow);   // <= 10 by construction
@@ -6864,7 +6866,7 @@ function copyOrderSheet(){
   if (_mfOrdersPaused()) return;   // V44.3
   var oc = cycleOrders(), placed = loadBought(currentStrategy) || {};
   var rows = oc.all.filter(function(o){ return o.qty >= 1 && !placed[orderKey(o)]; });
-  if (!rows.length) { showToast('Nothing left to place'); return; }
+  if (!rows.length) { showToast('Nothing left to place', 1); return; }
   var w = rows.reduce(function(m, o){ return Math.max(m, o.ticker.length); }, 6);
   var txt = rows.map(function(o){ return (o.side === 'BUY' ? 'BUY  ' : 'SELL ') + o.ticker + new Array(Math.max(1, w - o.ticker.length + 2)).join(' ') + o.qty; }).join('\n');
   copyText(txt).then(function(){ showToast('Copied ' + rows.length + ' order' + (rows.length === 1 ? '' : 's')); });
@@ -7316,12 +7318,16 @@ function refreshSession(map) {
 }
 
 // ── COPY / EXPORT ACTIONS ──────────────────────────────────────────────────
-function showToast(msg) {
-  const t = document.getElementById('toast');
+/* v1.4.7: `no` is for a message that turns something down ("Type your question first"): it comes without the green tick. A longer
+   message stays up for as long as it takes to read, and its underline drains at the same pace (--toast-ms, dashboard.html). */
+function showToast(msg, no) {
+  const t = document.getElementById('toast'), ms = Math.max(2200, 1000 + String(msg).length * 42);
+  t.classList.toggle('is-no', !!no);
+  t.style.setProperty('--toast-ms', ms + 'ms');
   document.getElementById('toast-msg').textContent = msg;
   t.classList.add('show');
   clearTimeout(window._toastT);
-  window._toastT = setTimeout(() => t.classList.remove('show'), 2200);
+  window._toastT = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 /* V39.6 — writeText can REJECT, not only be missing: Chrome refuses it while the
@@ -7348,7 +7354,7 @@ function _copyViaTextarea(text) {
 function copyText(text) {
   function fallback() {
     if (_copyViaTextarea(text)) return;
-    showToast('Your browser blocked copying — select the text and copy it instead');
+    showToast('Your browser blocked copying — select the text and copy it instead', 1);
     return new Promise(function(){});
   }
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -7435,7 +7441,7 @@ function copyAllTickers() {
         .then(function(){ showToast('Copied ' + rw.length + ' holding' + (rw.length === 1 ? '' : 's') + ' to re-weight'); });
       return;
     }
-    showToast('No orders to place this cycle'); return;
+    showToast('No orders to place this cycle', 1); return;
   }
   const rows = visibleStocks();
   if (!rows.length) return;
@@ -7530,11 +7536,11 @@ function exportCSV() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   const strat = (currentStrategy || 'portfolio').replace(/[^a-z0-9]+/gi,'_');
-  const date  = new Date().toISOString().slice(0,10);
+  const date  = new Date(Date.now() + 330 * 60000).toISOString().slice(0,10);      // v1.4.7: India's day; before 5:30 am this was yesterday's
   a.href = url; a.download = 'mindforge_' + strat + '_' + date + '.csv';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url);
-  showToast('CSV downloaded');
+  showToast('CSV ready');      // v1.4.7: a phone still asks before it saves the file
 }
 
 // ── NOTIFICATION PREFERENCES ──
@@ -7783,7 +7789,7 @@ function saveNotifPref() {
   if (!isValid) {
     input.style.borderColor = 'var(--red)';
     input.focus();
-    showToast('Please enter a valid e\u2011mail address');
+    showToast('Please enter a valid e\u2011mail address', 1);
     return;
   }
   input.style.borderColor = '';
@@ -7850,6 +7856,7 @@ function showError(title, msg, opts) {
       else { actA.removeAttribute('target'); actA.removeAttribute('rel'); }
     }
   }
+  var again = document.getElementById('error-again'); if (again) again.hidden = !!(opts.action && opts.action.href === 'login.html');   // v1.4.7: the button above it goes there already
   var rnb = document.getElementById('error-renew'); if (rnb) { rnb.hidden = true; rnb.innerHTML = ''; }
   var pros = document.getElementById('error-prospect');   // V42.1 — A3: only the no-token branch shows it
   if (pros) pros.hidden = true;
@@ -7932,6 +7939,15 @@ function showExpired(name, rn){
         label: 'Renew on WhatsApp →', ext: true } });
   }
 }
+// v1.4.7: they renewed, and this device still has the link from before. It said "Access Denied", and from the day the old plan ended it
+// asked them to renew what they had just paid for.
+function _mfReplaced(){
+  clearDashSession({ keepRegistry: true });
+  removeStratByToken(token);
+  _mfPxStop(); _mfVerified();
+  showError('Your plan has a new link', 'This link stopped when your new plan opened. The new one is in the e\u2011mail I sent you that day. Or sign in with your e\u2011mail address: it takes a minute.',
+    { action: { href: 'login.html', label: 'Sign in →' } });
+}
 function offerOtherStrategies(){
   try {
     var box  = document.getElementById('error-strats'),
@@ -7984,6 +8000,7 @@ async function refreshDashboard() {
        which carries the way back to the member's other strategies. */
     if (isErrorPayload(data)) {
       if (data.renew && /expired/i.test(errMessage(data))) { showExpired(data.renew.strategy, data.renew); return; }   // v1.1.0
+      if (data.renewed) { _mfReplaced(); return; }
       if (isAuthFailure(data)) {
         var _expNm2 = _expiredStrategy();       // V40.3 — B2.3: read before the registry drops it
         clearDashSession({ keepRegistry: true });
@@ -7992,9 +8009,9 @@ async function refreshDashboard() {
         showError('Access Denied', errMessage(data) || 'This link is invalid or your subscription has expired.');
         return;
       }
-      showToast('Refresh failed'); return;
+      showToast('Refresh failed', 1); return;
     }
-    if (!data.subscription) { showToast('Refresh failed'); return; }
+    if (!data.subscription) { showToast('Refresh failed', 1); return; }
     _mfLastSave(token, data);   // V44.3
     _mfVerified();              // V44.3 — a Refresh that lands is as good as the first answer
     window._splits = data.splits || null;   // V44.5 — see _splitTicks
@@ -8011,7 +8028,7 @@ async function refreshDashboard() {
     loadLiveProfit(true);   // V14.3: force-refresh live prices on manual refresh
     showToast('Data refreshed');
   } catch (e) {
-    showToast('Refresh failed');
+    showToast('Refresh failed', 1);
   } finally {
     if (btn) btn.classList.remove('refreshing');
   }

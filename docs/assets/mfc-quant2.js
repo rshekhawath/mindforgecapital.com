@@ -152,7 +152,7 @@
       ((ev.up && ev.up[t]) || []).forEach(function (e) { if (e[0] >= T && e[0] < end) E.push({ d: e[0], t: t, n: n, k: e[1], g: 'stk', s: e[1] === 'results' ? 'Results: ' + n : e[1] === 'ex' ? n + ': ' + e[2].replace(/^Ex-date: /, '') : n + ': ' + e[2] }); });
       var nr = nextResults(t); if (nr && !nr.sure && nr.d < end) E.push({ d: nr.d, t: t, n: n, k: 'guess', g: 'stk', s: 'Results expected around now: ' + n });
     });
-    E.push({ d: end, k: 'list', g: 'mfc', s: 'Your next MindForge list' });
+    E.push({ d: end, k: 'list', g: 'mfc', s: (typeof W._subIsPinned === 'function' && W._subIsPinned(W._currentSub || {}) && !m.demo ? 'The' : 'Your') + ' next MindForge list' });      // v1.4.7: a one-month plan has the list it bought; the next is booked
     var d = new Date(T + 'T12:00:00Z');
     [[2, 'March'], [8, 'September']].forEach(function (p) {                  // NSE's index review: changes take effect after the last Friday of March and September
       for (var y = d.getUTCFullYear(); y <= d.getUTCFullYear() + 1; y++) { var last = new Date(Date.UTC(y, p[0] + 1, 0)); while (last.getUTCDay() !== 5) last.setUTCDate(last.getUTCDate() - 1);
@@ -173,7 +173,7 @@
     if (!V.length) return '<p class="q-p q2-none">' + (calF === 'stk' ? 'Nothing filed by the companies on this month’s list before the next list is out.' : 'Nothing in the next ' + CAL_DAYS + ' days.') + '</p>';
     V.slice(0, cut).forEach(function (e) {
       var dt = new Date(e.d + 'T12:00:00Z'), m2 = MONTHS[dt.getUTCMonth()] + ' ' + dt.getUTCFullYear(), n = daysTo(e.d);
-      if (m2 !== mo) { out += (mo ? '</ol></div>' : '') + '<div class="q2-mg"><h4 class="q2-mo">' + m2 + '</h4><ol class="q2-agenda">'; mo = m2; }
+      if (m2 !== mo) { out += (mo ? '</ol></div>' : '') + '<div class="q2-mg"><h4 class="q2-mo" aria-level="3">' + m2 + '</h4><ol class="q2-agenda">'; mo = m2; }
       var txt = e.t ? '<button type="button" class="q2-lnk" data-q2="open" data-t="' + h.esc(e.t) + '">' + h.esc(e.s) + '</button>' : h.esc(e.s);
       out += '<li class="q2-ev q2-g-' + e.g + ' q2-k-' + h.esc(e.k) + '"><span class="q2-day"><b>' + dt.getUTCDate() + '</b><small>' + WDS[dt.getUTCDay()] + '</small></span>' +
         '<span class="q2-evt"><span class="q2-tag">' + h.esc(CAL_TAG[e.k] || 'Event') + '</span>' + txt + (e.k === 'guess' ? ' <small>(from its past dates)</small>' : '') + '</span>' +
@@ -209,6 +209,7 @@
     L.push('END:VCALENDAR');
     var a = D.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' })); a.download = 'mindforge-calendar.ics'; D.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    if (typeof W.showToast === 'function') W.showToast('Calendar file ready — open it to add ' + E.length + ' date' + (E.length === 1 ? '' : 's'));   // v1.4.7
     H().track('quant_ics', calF + ':' + E.length);
   }
 
@@ -417,7 +418,8 @@
       '<li>Cash conversion <b>' + h.f1(conv, 2) + '×</b> profit</li>') +
       '<li>ROE as margin × turnover × leverage: <b>' + h.pc(nm, 1) + '</b> × <b>' + h.f1(tu, 2) + '</b> × <b>' + h.f1(em, 2) + '</b> = <b>' + h.pc(nm * tu * em, 1) + '</b></li>' +
       (ln ? '' : '<li>Return on invested capital <b>' + h.pc(roic, 1) + '</b> after a 25% tax, against an assumed 13% cost of capital ' + (h.ok(roic) ? (roic > 0.13 ? '<span class="q-pos">(creating value)</span>' : '<span class="q-neg">(below it)</span>') : '') + '</li>' +
-      '<li>Priced for free cash flow to grow <b>' + (h.ok(implied) ? h.pc(implied, 0) + ' a year' : '—') + '</b> for ten years, then 5% <small>reverse DCF at 13%, from ' + (f0 > 0 ? 'last year’s ' + h.cr(f0 / 1e7) : 'a negative free cash flow: not meaningful') + '</small></li>') + '</ul></div>' +
+      (f0 > 0 ? '<li>Priced for free cash flow to grow <b>' + (h.ok(implied) ? h.pc(implied, 0) + ' a year' : '—') + '</b> for ten years, then 5% <small>reverse DCF at 13%, from last year’s ' + h.cr(f0 / 1e7) + '</small></li>'
+        : h.ok(f0) ? '<li>Free cash flow was <b>' + h.cr(f0 / 1e7) + '</b> last year, so the price can’t be read as a growth rate <small>a reverse DCF needs cash coming in</small></li>' : '')) + '</ul></div>' +
       '<p class="q-note">From the last ' + A.length + ' annual reports (' + h.esc(A[0].year) + '–' + h.esc(L.year) + ').' + (ln ? ' The checks and ratios built on cash flow, debt and margins are left out: for a company that lends or insures, they are the business itself.' : '') + '</p>';
   }
   function tradingTab(m, x) {

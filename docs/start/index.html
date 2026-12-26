@@ -643,7 +643,7 @@ html[data-theme="dark"] .st-long > summary{ color:#9dbcff; }
 
 <script src="/assets/mfc-plan.js?v=8" defer></script>
 <script src="/assets/mfc-deep.js?v=6" defer></script>
-<script src="/assets/mfc-offer.js?v=4436" defer></script>
+<script src="/assets/mfc-offer.js?v=4437" defer></script>
 <script defer src="/assets/mfc-chrome.js?v=4498"></script>
 <link rel="stylesheet" href="/assets/mfc-chrome.css?v=11">
 <script>
@@ -730,6 +730,9 @@ var CHECKLIST_MAIL = true, INDEX_HISTORY_LINE = true;
     link.href = URL.createObjectURL(new Blob([body], { type: 'text/calendar' }));
     link.download = 'read-this-on-saturday.ics';
     D.body.appendChild(link); link.click(); link.remove();
+    if (ics.getAttribute('aria-live')) return;              // v1.4.7: say the file is there; it goes to the downloads without a word
+    var was = ics.textContent; ics.setAttribute('aria-live', 'polite'); ics.textContent = 'File ready: open it';
+    setTimeout(function () { ics.removeAttribute('aria-live'); ics.textContent = was; }, 5000);
   });
   var form = D.getElementById('st-list');
   if (form && CHECKLIST_MAIL) {

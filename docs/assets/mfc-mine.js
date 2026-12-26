@@ -24,12 +24,13 @@
     var anchor = D.querySelector('main h1'); if (!anchor) return;
     var host = anchor.closest('header, .content-header, section, div') || anchor.parentNode;
     var want = mp === '1' || !!only;
-    var box = D.createElement('section'); box.className = 'mfc-mine'; box.id = 'mine'; box.setAttribute('aria-labelledby', 'mine-h');
+    var box = D.createElement('section'); box.className = 'mfc-mine'; box.id = 'mine';
     host.parentNode.insertBefore(box, host.nextSibling);
     if (!want) {
       box.innerHTML = '<p class="mfc-mine-l"><a href="?mine=1#mine">Show only my ' + T.length + ' compan' + (T.length === 1 ? 'y' : 'ies') + ' →</a></p>';
       return;
     }
+    box.setAttribute('aria-labelledby', 'mine-h');      // v1.4.7: only here; the link alone has no heading to be named by
     box.innerHTML = '<h2 id="mine-h">Your companies <small>' + T.length + ', from the holdings on this device</small></h2><p class="mfc-mine-n">Loading…</p>';
     /* v1.4.3: the page is still filling when the browser goes to #mine, so go there again once the table is in, unless the reader has
        moved, or came Back or reloaded (the browser puts them where they were). The browser's own scroll must be a jump as well: on an

@@ -87,7 +87,7 @@
   function inr(v) { if (!ok(v)) return '—'; var n = Math.round(v); return (n < 0 ? '−' : '') + '₹' + Math.abs(n).toLocaleString('en-IN'); }
   function lakh(v) {
     if (!ok(v)) return '—';
-    var n = Math.abs(v), u = n >= 1e7 ? ' crore' : n >= 1e5 ? ' lakh' : '';
+    var n = Math.abs(v), u = n >= 9999500 ? ' crore' : n >= 1e5 ? ' lakh' : '';      // v1.4.7: from where two decimals of a lakh would print "100 lakh"
     if (!u) return inr(v);
     var s = (n / (u === ' crore' ? 1e7 : 1e5)).toFixed(2);
     s = s.replace(/0+$/, '').replace(/\.$/, '');          // only the decimals: "10.00" -> "10", never "10" -> "1"
@@ -762,7 +762,7 @@
   }
   /* Q5 — the holdings sheet */
   var PRESETS = {
-    Position: [['w', 'Weight', 'pc'], ['val', 'Value', 'inr'], ['q', 'Shares', 'int'], ['p', 'Average cost', 'px'], ['g', 'Gain', 'inr'], ['gp', 'Gain %', 'spc'], ['held', 'Days held', 'int']],
+    Position: [['w', 'Weight', 'pc'], ['val', 'Value', 'inr'], ['q', 'Shares', 'int'], ['p', 'Average cost', 'px'], ['ga', 'Gain', 'inr'], ['gp', 'Gain %', 'spc'], ['held', 'Days held', 'int']],
     Risk: [['b60', 'Beta to the Nifty 50', 'f2'], ['v120', 'Volatility (120 s)', 'pc'], ['mdd', 'Max drawdown', 'pc'], ['rhoRest', 'Corr. to the rest', 'f2'], ['rs', 'Risk share', 'pc'], ['fh6', 'From 6-month high', 'spc']],
     Trend: [['r1', '1 month', 'spc'], ['r3', '3 months', 'spc'], ['r12', '12 months', 'spc'], ['v50', 'vs 50-day avg', 'spc'], ['v100', 'vs 100-day avg', 'spc'], ['r3b', '3 m vs index', 'spc']],
     Valuation: [['pe_ratio', 'P/E', 'f1'], ['pe_forward', 'Forward P/E', 'f1'], ['pb_ratio', 'P/B', 'f2'], ['ev_ebitda', 'EV/EBITDA', 'f1'], ['fcf_yield', 'FCF yield', 'pp'], ['earnings_yield', 'Earnings yield', 'pp'], ['peg_ratio', 'PEG', 'f2']],
@@ -777,7 +777,7 @@
     Monitor: [['_flag', 'Flags', 'txt'], ['_next', 'Next event', 'txt'], ['_dlv', 'Delivery (20 days)', 'pp'], ['_plp', 'Promoter shares pledged', 'pp'], ['_promq', 'Promoters, a quarter', 'txt']]
   };
   var MA_PRESETS = {
-    Position: [['cls', 'Class', 'txt'], ['w', 'Weight', 'pc'], ['val', 'Value', 'inr'], ['q', 'Units', 'int'], ['p', 'Average cost', 'px'], ['g', 'Gain', 'inr'], ['gp', 'Gain %', 'spc']],
+    Position: [['cls', 'Class', 'txt'], ['w', 'Weight', 'pc'], ['val', 'Value', 'inr'], ['q', 'Units', 'int'], ['p', 'Average cost', 'px'], ['ga', 'Gain', 'inr'], ['gp', 'Gain %', 'spc']],
     Risk: [['rs', 'Risk share', 'pc'], ['v120', 'Volatility (120 s)', 'pc'], ['mdd', 'Max drawdown', 'pc'], ['r12', '12 months', 'spc'], ['rhoB', 'Corr. to the Nifty 50', 'f2'], ['rhoRest', 'Corr. to the rest', 'f2']] };
   var sheet = { preset: 'Position', sort: 'w', dir: -1, q: '' };
   /* v1.3.1: promoter holding from the company's latest NSE shareholding filing (screener/qx-extra.json, the source of the
@@ -812,15 +812,15 @@
   }
   function pctIn(cuts, v) { if (!cuts || !ok(v)) return NaN; if (v <= cuts[0]) return 0; for (var i = 1; i < cuts.length; i++) if (v <= cuts[i]) return (i - 1 + (v - cuts[i - 1]) / ((cuts[i] - cuts[i - 1]) || 1)) * 10; return 100; }
   function sheetRows(m) {
-    var P = ((m.b === 'ma' ? MA_PRESETS : PRESETS)[sheet.preset] || PRESETS.Position).filter(function (c) { return m.src === 'held' || !/^(g|gp|held)$/.test(c[0]); }).map(function (c) { return c[0] === 'p' && m.src !== 'held' ? ['p', 'List price', c[2]] : c; }), q = sheet.q.toLowerCase();
+    var P = ((m.b === 'ma' ? MA_PRESETS : PRESETS)[sheet.preset] || PRESETS.Position).filter(function (c) { return m.src === 'held' || !/^(ga|gp|held)$/.test(c[0]); }).map(function (c) { return c[0] === 'p' && m.src !== 'held' ? ['p', 'List price', c[2]] : c; }), q = sheet.q.toLowerCase();
     var has = function (v) { return typeof v === 'number' ? isFinite(v) : v != null && v !== ''; };
     var P2 = P.filter(function (c) { return m.names.some(function (x) { return has(cell(x, c[0])); }); }); if (P2.length) P = P2;   // v1.3.3: no all-blank column (all blank: still loading)
     var rows = m.names.filter(function (x) { return !q || (x.n + ' ' + x.t).toLowerCase().indexOf(q) >= 0; });
-    rows.sort(function (a, z) { var p = cell(a, sheet.sort), r = cell(z, sheet.sort); if (typeof p === 'string' || typeof r === 'string') return sheet.dir * String(p || '').localeCompare(String(r || '')); p = ok(p) ? p : -Infinity; r = ok(r) ? r : -Infinity; return sheet.dir * (p - r); });
+    rows.sort(function (a, z) { var p = cell(a, sheet.sort), r = cell(z, sheet.sort); if (has(p) !== has(r)) return has(p) ? -1 : 1; if (typeof p === 'string' || typeof r === 'string') return sheet.dir * String(p || '').localeCompare(String(r || '')); return ok(p) && ok(r) ? sheet.dir * (p - r) : 0; });      // v1.4.7: a name with no figure goes last, whichever way it is sorted
     return '<table class="q-t q-sheet"><thead><tr><th scope="col" class="q-name"><button type="button" data-q="sort" data-k="n">Name</button></th>' + P.map(function (c) {
       return '<th scope="col" class="q-n"' + (sheet.sort === c[0] ? ' aria-sort="' + (sheet.dir < 0 ? 'descending' : 'ascending') + '"' : '') + '><button type="button" data-q="sort" data-k="' + c[0] + '">' + esc(c[1]) + (sheet.sort === c[0] ? (sheet.dir < 0 ? ' ↓' : ' ↑') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (x) { return '<tr><th scope="row" class="q-name"><button type="button" class="q-nm" data-q="tear" data-t="' + esc(x.t) + '">' + esc(x.n) + '</button><span class="q-tk">' + esc(x.t) + '</span></th>' +
-        P.map(function (c) { return '<td class="q-n" data-l="' + esc(c[1]).replace(/-/g, '\u2011') + '">' + about(x, c[0]) + fmt(cell(x, c[0]), c[2]) + '</td>'; }).join('') + '</tr><tr class="q-tear" id="q-tear-' + esc(x.t) + '" hidden><td colspan="' + (P.length + 1) + '"></td></tr>'; }).join('') + '</tbody></table>';
+        P.map(function (c) { return '<td class="q-n" data-l="' + esc(c[1]).replace(/-/g, '\u2011') + '">' + about(x, c[0]) + fmt(cell(x, c[0]), c[2]) + '</td>'; }).join('') + '</tr><tr class="q-tear" id="q-tear-' + esc(x.t) + '" hidden><td colspan="' + (P.length + 1) + '"></td></tr>'; }).join('') + (rows.length ? '' : '<tr class="q-nomatch"><td colspan="' + (P.length + 1) + '">No ' + (m.b === 'ma' ? 'fund' : 'name') + ' here matches “' + esc(sheet.q) + '”.</td></tr>') + '</tbody></table>';
   }
   function q5(m) {
     var P = m.b === 'ma' ? MA_PRESETS : PRESETS, keys = Object.keys(P).filter(function (k) { return k !== 'Tax' || m.src === 'held'; });
@@ -978,8 +978,8 @@
     var seg = function (o) { return ['Large', 'Mid', 'Small'].map(function (k, i) { var v = o[k] || 0; return v > 0.0005 ? '<span class="q-sz' + i + '" style="width:' + (v * 100).toFixed(1) + '%">' + (v >= 0.12 ? pc(v, 0) : '') + '</span>' : ''; }).join(''); };
     var lg = function (k, i, lab) { return '<span><i class="q-sz' + i + '"></i>' + lab + ' <b>' + pc(buckets[k], 0) + '</b>' + (cons ? ' · index ' + pc(bb[k], 0) : '') + '</span>'; };
     return card('q-liq', 'Liquidity and costs', '<div class="q-tiles">' + qtile('Sellable in a day', any ? pc(in1, 0) : '—', 'of the portfolio, at 20% of a day’s volume') +
-      qtile('Average days to exit', any ? (wExit < 0.01 ? '&lt;0.01' : dx(wExit)) : '—', 'weighted by holding, at 20%') +
-      qtile('Largest position', top ? (top.posAdv < 0.00005 ? '&lt;0.01%' : pc(top.posAdv, 2)) : '—', top ? 'of a day’s trading · ' + esc(top.n) : '') +
+      qtile('Average days to exit', any ? dx(wExit) : '—', 'weighted by holding, at 20%') +
+      qtile('Largest position', top ? pcTiny(top.posAdv) : '—', top ? 'of a day’s trading · ' + esc(top.n) : '') +
       qtile('Order costs', cost ? inr(cost.ch + cost.imp) : '—', cost ? (cost.bps < 0.5 ? '' : 'about ') + bpw(cost.bps) + ' · charges ' + inr(cost.ch) + ' + impact ' + inr(cost.imp) : 'no orders to place') + '</div>' +
       '<div class="q-tw q-gap"><table class="q-t q-nostack q-liqt"><thead><tr><th scope="col">Name</th><th scope="col" class="q-n q-wo">Daily traded</th><th scope="col" class="q-n"><span class="q-wo">Your position of a day</span><span class="q-nar">Of a day’s trading</span></th><th scope="col" class="q-n">Days to exit<span class="q-wo"> at 20%</span></th><th scope="col" class="q-n q-wo">at 10%</th><th scope="col" class="q-n q-wo">Impact ' + tip('impact', 'impact') + '</th><th scope="col" class="q-wo">Series</th></tr></thead><tbody>' +
       m.names.map(function (x) { var ns = x.series && x.series !== 'EQ'; return '<tr><th scope="row">' + esc(x.n) + (ns ? ' <span class="q-tag">' + esc(x.series) + '</span>' : '') + '<small class="q-nar">' + cr(x.adv) + ' traded a day</small></th><td class="q-n q-wo">' + cr(x.adv) + '</td><td class="q-n">' + pcCell(x.posAdv) + '</td><td class="q-n">' + dxCell(x.exit20) + '</td><td class="q-n q-wo">' + dx(x.exit10) + '</td><td class="q-n q-wo">' + pcCell(x.impact) + '</td><td class="q-wo">' + esc(x.series) + (x.series === 'BE' || x.series === 'BZ' ? ' <small>trade-for-trade</small>' : x.series === 'SM' || x.series === 'ST' ? ' <small>SME lots</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
@@ -1328,6 +1328,7 @@
       x.term = !b.length ? '' : kind === 'debt' ? 'Slab rate' : lt ? 'Long-term' : 'Short-term'; x.toLt = first && !lt && kind !== 'debt' ? Math.max(0, daysBetween(now, ltFrom(first.d))) : NaN;
       x.tb = { s: 0, o: 0, l: 0, f: 0 }; b.forEach(function (l) { x.tb[bucket(kind, !!l.d && isLt(l.d, now))] += l.q * (x.px - l.p); });
       x.g = x.tb.s + x.tb.o + x.tb.l + x.tb.f; x.gp = x.p > 0 ? x.px / x.p - 1 : NaN;
+      x.ga = x.p > 0 ? x.q * (x.px - x.p) : NaN;      // v1.4.7: the gain on the average cost, for the sheet that prints that cost: x.g counts the oldest shares as sold first, as the tax does, and didn't agree with the Gain % beside it
       x.taxNow = ['s', 'o', 'l', 'f'].reduce(function (a, k) { return a + Math.max(0, x.tb[k]) * rateOf(k); }, 0);
     });
     return realised;
@@ -1353,9 +1354,13 @@
     o.unk = m.names.filter(function (x) { return x.lots && x.lots.some(function (l) { return !l.d; }); }).length;
     return o;
   }
+  function lotNote(m) {      // v1.4.7: only when the two ways of counting give this member different sums
+    var a = 0, b = 0; m.names.forEach(function (x) { if (ok(x.g) && ok(x.ga)) { a += x.g; b += x.ga; } });
+    return Math.abs(a - b) < 1 ? '' : 'The gain here takes your oldest shares as sold first, as the tax rules do. The ' + (m.b === 'ma' ? 'funds table' : 'holdings sheet') + ' uses your average cost, so its total is ' + inr(b) + '. ';
+  }
   function taxNote(m) {
-    return m.b === 'ma' ? 'Information only, before surcharge and cess. Indian share funds: 20% up to 12 months, 12.5% after, above ₹1.25 lakh a year. US, gold and silver funds: your income-tax slab up to 12 months, 12.5% after. Bond funds: your slab however long you hold them. Your slab is taken as ' + Math.round(slab() * 100) + '%. The column is each fund sold on its own; the total above sets this year’s losses against its gains and takes the exemption first. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.'
-      : 'Information only, at 20% short-term and 12.5% long-term above ₹1.25 lakh a year, before surcharge and cess. The column is each name sold on its own; the total above sets this year’s losses against its gains (a short-term loss against either kind) and takes the exemption first. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.';
+    return lotNote(m) + (m.b === 'ma' ? 'Information only, before surcharge and cess. Indian share funds: 20% up to 12 months, 12.5% after, above ₹1.25 lakh a year. US, gold and silver funds: your income-tax slab up to 12 months, 12.5% after. Bond funds: your slab however long you hold them. Your slab is taken as ' + Math.round(slab() * 100) + '%. The column is each fund sold on its own; the total above sets this year’s losses against its gains and takes the exemption first. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.'
+      : 'Information only, at 20% short-term and 12.5% long-term above ₹1.25 lakh a year, before surcharge and cess. The column is each name sold on its own; the total above sets this year’s losses against its gains (a short-term loss against either kind) and takes the exemption first. The list still decides what to sell. Your broker’s tax P&amp;L is the record for filing.');
   }
   function fy() { var d = new Date(Date.now() + 330 * 60000), y = d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; return y + '-04-01'; }
   function today() { return new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10); }
@@ -1584,7 +1589,7 @@
   var rep = null;
   function report() {
     if (W.mfcQuantReport) return Promise.resolve(W.mfcQuantReport);
-    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=11'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
+    if (!rep) rep = new Promise(function (res) { var s = D.createElement('script'); s.src = 'assets/mfc-quant-report.js?v=12'; s.onload = function () { res(W.mfcQuantReport || null); }; s.onerror = function () { rep = null; res(null); }; D.body.appendChild(s); });
     return rep;
   }
   var io = null, seen = {};
@@ -1601,6 +1606,7 @@
     var text = rows.map(function (r) { return r.map(function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n') + '\r\n';
     var a = D.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' }));   /* v1.3.9: the marker Excel needs to read ₹ */ a.download = 'mindforge-quant-holdings-' + m.asof + '.csv'; D.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    if (typeof W.showToast === 'function') W.showToast('CSV ready');      // v1.4.7: as the order sheet's does
   }
   function onClick(e) {
     var b = e.target.closest && e.target.closest('[data-q], [data-tip]'); if (!b || !M) return;

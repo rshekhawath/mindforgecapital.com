@@ -362,7 +362,7 @@ if(D.readyState==='loading')D.addEventListener('DOMContentLoaded',build);else bu
   </svg>
 </a>
 
-<script src="../assets/mfc-calc.js?v=406"></script>
+<script src="../assets/mfc-calc.js?v=407"></script>
 
 <script>
 MFCalc.init({
@@ -418,9 +418,11 @@ MFCalc.init({
       };
     }
     if (r.m == null) {
+      // v1.4.7: inflation is the reason only when the gap is wider after 50 years than it is today
+      var end = v.goal * Math.pow(1 + v.infl / 100, 50), wider = v.infl > 0 && end - r.bal > v.goal - v.have;
       return {
-        fig: { k: 'Time to goal', v: 'Not within 50 years', cap: 'At these numbers' + costTxt + ', your money does not catch up with the goal within 50 years: the goal grows with inflation faster than the savings close the gap.' },
-        stats: [ { k: 'After 50 years you would have', v: MFCalc.inr(r.bal), s: 'against a goal of ' + MFCalc.inr(v.goal * Math.pow(1 + v.infl / 100, 50)) },
+        fig: { k: 'Time to goal', v: 'Not within 50 years', cap: 'At these numbers' + costTxt + ', your money does not catch up with the goal within 50 years: ' + (wider ? 'the goal grows with inflation faster than the savings close the gap.' : 'the savings need longer than that, or a larger amount every month.') },
+        stats: [ { k: 'After 50 years you would have', v: MFCalc.inr(r.bal), s: 'against a goal of ' + MFCalc.inr(end) },
                  { k: 'You would put in', v: MFCalc.inr(r.put), s: 'your lump sum and 600 monthly amounts' } ],
         note: note
       };
@@ -453,7 +455,7 @@ MFCalc.init({
 });
 </script>
 <script src="../assets/mfc-cdir.js?v=2" defer></script>
-<script src="../assets/mfc-offer.js?v=4436" defer></script>
+<script src="../assets/mfc-offer.js?v=4437" defer></script>
 <script defer src="../assets/mfc-chrome.js?v=4498"></script>
 <link rel="stylesheet" href="../assets/mfc-chrome.css?v=11">
 <script>

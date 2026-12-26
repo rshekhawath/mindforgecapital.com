@@ -1369,7 +1369,10 @@ function addMonths(v, n) {                       // the backend's rule: 31 Janua
   d.setUTCDate(Math.min(dd, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
   return new Date(d.getTime() - 330 * 60000);
 }
-function daysLeft(v) { return Math.ceil((new Date(v).getTime() - Date.now()) / 86400000); }
+function daysLeft(v) {   // India's calendar days, as the reminder e-mails count them
+  var d = function (t) { return Math.floor((t + 330 * 60000) / 86400000); };
+  return d(new Date(v).getTime()) - d(Date.now());
+}
 function daysWord(n) { return n + (n === 1 ? ' day' : ' days'); }
 
 // ── Requests ────────────────────────────────────────────────────────────────
@@ -1528,12 +1531,17 @@ function asksNext(l, k) {                        // the request names the list t
   var L = LISTS && LISTS[k], p = String((l && l.price) || '').toUpperCase(), n = L && L.next ? L.next.toUpperCase() + '’S LIST' : '';
   return !!n && p.indexOf(n) >= 0 && /STARTS WITH|RENEWAL/.test(p);
 }
+// v1.4.7: by the list itself. The end date stood in for it, and a month that began on 28 November, with December's list, ends before the 1st:
+// renewed on the 27th, it opened December's list again.
+function holdsList(L, has) {
+  return !!(L && has && has.active && has.months === 1) && (has.list && L.key ? has.list >= L.key : new Date(has.ends) >= new Date(L.next_iso));
+}
 // A one-month plan is one list. Someone who holds the list that is out now wants the next one, and so does anyone who asked for it by name.
 function startFor(l, k, m, has) {
   var L = LISTS && LISTS[k], live = !!(has && has.active);
   if (!L || k === 'ma' || !m) return 'now';
   if (l && leadState(l) === 'booked' && !(l.plan && l.plan.ready)) return 'next';
-  if (live && m === 1 && has.months === 1 && new Date(has.ends) >= new Date(L.next_iso)) return 'next';
+  if (m === 1 && holdsList(L, has)) return 'next';
   if (asksNext(l, k) && (m === 1 || !live)) return 'next';
   return live ? 'after' : 'now';
 }
@@ -1678,8 +1686,9 @@ function priceCell(x) {
 }
 function memRow(x) {
   var i = _members.indexOf(x), open = !!_mOpen[memKey(x)], live = memActive(x), n = daysLeft(x.expires_at), at = ' data-i="' + i + '"', who = esc(x.name || x.email);
-  var left = !memPaid(x) && live ? '' : live ? (n <= 60 ? '<div class="td-sub' + (n <= 7 ? ' lead-red' : '') + '">' + (n <= 1 ? 'ends within a day' : daysWord(n) + ' left') + '</div>' : '')
+  var left = !memPaid(x) && live ? '' : live ? (n <= 60 ? '<div class="td-sub' + (n <= 7 ? ' lead-red' : '') + '">' + (n <= 0 ? 'ends today' : n === 1 ? 'ends tomorrow' : daysWord(n) + ' left') + '</div>' : '')
     : '<div class="td-sub">' + (x.current ? 'ended' : 'replaced by a newer plan') + '</div>';
+  if (x.current && x.booked) left += '<div class="td-sub">' + esc(x.booked.month) + '’s list is booked</div>';      // v1.4.7
   var acts = (x.current ? '<button type="button" class="btn-line" data-act="m-edit"' + at + ' aria-label="Edit the plan of ' + who + '">Edit plan</button>' +
       (memPaid(x) ? '<button type="button" class="btn-line" data-act="m-renew"' + at + ' aria-label="Renew ' + who + '">Renew</button>' : '') : '') +
     '<button type="button" class="btn-line" data-act="m-more"' + at + ' aria-expanded="' + open + '" aria-label="' + (open ? 'Less' : 'More') + ' about ' + who + '">' + (open ? 'Less' : 'More') + '</button>';
@@ -1738,7 +1747,11 @@ function sendLink(b, x) {
 }
 
 // ── WhatsApp: a message ready to send, from your own phone or WhatsApp Web ──
-function firstName(n) { return String(n || '').trim().split(/\s+/)[0] || 'there'; }
+function firstName(n) {
+  var w = String(n || '').trim().split(/\s+/).filter(String);
+  while (w.length > 1 && /^(mr|mrs|ms|miss|dr|prof|shri|smt)\.?$/i.test(w[0])) w.shift();
+  return (/^([a-z]|([a-z]\.)+[a-z]?)$/i.test(w[0] || '') ? w.join(' ') : w[0]) || 'there';
+}
 function waLink(phone, text) {
   var d = String(phone || '').replace(/\D/g, '');
   if (d.length === 11 && d.charAt(0) === '0') d = d.slice(1);
@@ -1748,6 +1761,7 @@ function waLink(phone, text) {
 function waMember(x) {
   var k = bookOf(x.strategy), L = LISTS && LISTS[k], hi = 'Hi ' + firstName(x.name) + ', this is Sagar from MindForge Capital. ', live = memActive(x);
   if (!memPaid(x) || !L || (live && daysLeft(x.expires_at) > 21)) return hi;
+  if (x.booked) return hi + 'You’re booked for ' + x.booked.month + '’s ' + BOOK[k] + ' list' + (x.booked.paid ? ', and your payment is in' : '') + '. It opens by itself on ' + x.booked.long + ', or a day or two before, and you’ll get an e-mail with the link.';      // v1.4.7
   return hi + 'Your ' + BOOK[k] + ' plan ' + (live ? 'runs to ' : 'ended on ') + longDay(x.expires_at) + '. ' + L.next + '’s list comes out on ' + L.next_long + ', or a day or two before, and ' +
     (x.renew_month ? 'a month is ' + inr(x.renew_month) : 'it is free for you') + ' if you want it. You can say yes on your dashboard: https://mindforgecapital.com/dashboard.html\n\nIf you would rather stop, there is nothing to do.';
 }
@@ -1883,7 +1897,7 @@ function openPay(x) {
 function hasNow(k) {                             // what this e-mail has for this portfolio: the members list if it has loaded, else the request's own
   var e = $id('act-email').value.toLowerCase().trim(); if (!e || !k) return null;
   var m = _members.filter(function (x) { return x.current && String(x.email).toLowerCase().trim() === e && bookOf(x.strategy) === k; })[0], l = D.lead;
-  if (m) return { ends: m.expires_at, months: m.duration_months, deal: m.deal, active: memActive(m), agreement: m.agreement, words: planWords(m) };
+  if (m) return { ends: m.expires_at, months: m.duration_months, deal: m.deal, list: m.list, active: memActive(m), agreement: m.agreement, words: planWords(m) };
   return l && String(l.email).toLowerCase().trim() === e && bookOf(l.strategy) === k ? l.has : null;
 }
 // What is chosen, as the backend will work it out. term: the months the price is for; m: the months of it that count for a list price.
@@ -1960,11 +1974,11 @@ function paint() {
     put('act-price-meta', !paid || !m || p.err ? '' : p.f === 0 ? 'instead of ' + inr(p.list) : p.f < 1 ? (p.mode === 'pct' ? p.value + '% off ' : 'instead of ') + inr(p.list) : PRICE[k] * m > p.list ? 'the list price, ' + inr(PRICE[k] * m - p.list) + ' less than month by month' : 'the list price');
     var until = addMonths(start === 'now' || !act ? new Date() : has.ends, Math.max(1, m)), one = m === 1 && !(start === 'after' && has.months > 1);
     put('act-dates', !k ? '' : k === 'ma' ? 'It stays open while they use it.' : !m ? 'Open until ' + day(Date.now() + 864e5) + ', ' + clock(Date.now() + 864e5) + ', then it closes by itself.'
-      : start === 'next' ? 'It opens by itself when ' + L.next + '’s list is out (' + L.next_long + ', or a day or two before)' + (act ? ', and runs to ' + day(until) + '.' : ', and runs ' + (m === 1 ? 'a month' : m + ' months') + ' from then.')
+      : start === 'next' ? 'It opens by itself when ' + L.next + '’s list is out (' + L.next_long + ', or a day or two before)' + (act && new Date(has.ends) >= new Date(L.next_iso) ? ', and runs to ' + day(until) + '.' : ', and runs ' + (m === 1 ? 'a month' : m + ' months') + ' from then.')
       : 'Runs ' + (start === 'after' ? 'to ' + day(until) + ', with the ' + daysWord(Math.max(1, daysLeft(has.ends))) + ' they have left.' : 'from today to ' + day(until) + '.') + (one ? (L.month ? ' One month is one list: ' + L.month + '’s.' : '') : ' Every list that comes out in that time is theirs.'));
     put('act-renew', !paid || p.err ? '' : renewWords(k, p, m ? 'When they renew: ' : 'If they stay on: '));
     if (act && !m) stop = 'They have ' + BOOK[k] + ' until ' + day(has.ends) + ', and one day’s look would replace it. To end their access, use Edit plan in Members.';
-    else if (paid && m === 1 && start !== 'next' && act && has.months === 1 && L.next && new Date(has.ends) >= new Date(L.next_iso)) warn = 'They have ' + L.month + '’s list already, and one month is one list. For ' + L.next + '’s, choose it under Starts.';
+    else if (paid && m === 1 && start !== 'next' && act && L.next && holdsList(L, has)) warn = 'They have ' + L.month + '’s list already, and one month is one list. For ' + L.next + '’s, choose it under Starts.';
     else if (paid && m === 1 && start !== 'next' && asksNext(D.lead, k)) warn = 'They asked for ' + L.next + '’s list, and it is not out yet. One month given now opens ' + L.month + '’s.';
     else if (paid && act && start === 'now') warn = 'The ' + daysWord(Math.max(1, daysLeft(has.ends))) + ' they have left are lost.';
     // the payment
@@ -2030,7 +2044,7 @@ function confirmActivate() {
   if (!k) { actErr('Choose a portfolio.'); $id('act-strategy').focus(); return; }
   dlgSend({ action: 'activate', name: name, email: mail.value.trim(), phone: phone, strategy: 'MindForge ' + BOOK[k], duration_months: D.term, lead_ts: D.lead ? leadTs(D.lead) : '', price: k === 'ma' ? null : deal,
     start: has && has.active && D.start !== 'now' ? 'after' : '', when: D.start === 'next' ? 'next' : '', list: L.next_key || '', amount_received: D.got || 0, payment_ref: $id('act-ref').value.trim(), req: D.req },
-    function (d) { doneGive(d, { name: name, email: mail.value.trim(), phone: phone, k: k, m: D.term }); });
+    function (d) { doneGive(d, { name: name, email: mail.value.trim(), phone: phone, k: k, m: D.term, had: !!has }); });
 }
 function dlgSend(body, ok) {
   var b = $id('act-confirm-btn'), was = $id('act-confirm-txt').textContent, end = function () { if (!D) return; D.busy = false; put('act-confirm-txt', was); b.disabled = false; };
@@ -2049,11 +2063,11 @@ function doneGive(d, w) {
   put('act-title', d.booked ? 'Booked for ' + d.month + '’s list' : 'Access is open');
   if (d.booked) {
     h = '<p><b>' + esc(w.name || w.email) + '</b>: ' + esc(short + ', ' + String(d.given).replace(/^[^:]*: /, '')) + '. It opens by itself when the list is out.</p>';
-    text = hi + 'you’re booked for ' + d.month + '’s ' + short + ' list. It comes out on ' + d.opens + ', or a day or two before, and opens on your dashboard by itself. Until then there is nothing to do.\n\nSagar, MindForge Capital';
+    text = hi + 'you’re booked for ' + d.month + '’s ' + short + ' list. It comes out on ' + d.opens + ', or a day or two before. It opens by itself, and your link to it comes by e-mail. Until then there is nothing to do.\n\nSagar, MindForge Capital';
   } else {
     h = '<p><b>' + esc(w.name || w.email) + '</b> has ' + esc(short) + ': ' + esc(d.given) + (w.k === 'ma' ? '' : ', to ' + esc(to)) + '.</p>' +
       (d.receipt_no ? '<p>Receipt <a class="rc-pdf" href="' + esc(d.receipt_pdf) + '" target="_blank" rel="noopener">' + esc(d.receipt_no) + '</a> is made.</p>' : d.receipt_failed ? '<p class="pl-warn">The receipt was not made. Use Record a payment in Members.</p>' : d.state === 'due' ? '<p>Not paid yet: use Record a payment in Members when it arrives.</p>' : '');
-    text = hi + 'your MindForge ' + short + ' dashboard is open' + (w.k === 'ma' ? '.' : look ? ' until ' + to + '.' : ' until ' + to + '.') + '\n\nYour own link, please keep it private:\n' + d.dashboard_url + '\n\nYou can also sign in with this e-mail address at https://mindforgecapital.com/login.html\n\nSagar, MindForge Capital';
+    text = hi + 'your MindForge ' + short + ' dashboard is open' + (w.k === 'ma' ? '.' : look ? ' until ' + to + '.' : ' until ' + to + '.') + '\n\n' + (w.had ? 'This is a new link, and your old one has stopped. Please keep it private:' : 'Your own link, please keep it private:') + '\n' + d.dashboard_url + '\n\nYou can also sign in with this e-mail address at https://mindforgecapital.com/login.html\n\nSagar, MindForge Capital';
   }
   h += d.emailed ? '<p>The e-mail went to ' + esc(w.email) + '.</p>' : '<p class="pl-warn">Gmail did not take the e-mail to ' + esc(w.email) + ', so send ' + (d.booked ? 'word' : 'them the link') + ' yourself.</p>';
   $id('act-done-txt').innerHTML = h;

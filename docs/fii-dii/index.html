@@ -1210,8 +1210,24 @@ function renderCumulative(d){
     + `<b>₹${grp(Math.abs(Math.round(last.f)))}&nbsp;cr</b> and DIIs have <b>${verb(last.i)}</b> `
     + `<b>₹${grp(Math.abs(Math.round(last.i)))}&nbsp;cr</b> in the cash market · `
     + `combined <b>₹${grp(Math.abs(Math.round(last.f+last.i)))}&nbsp;cr</b> of net `
-    + `${last.f+last.i>=0?"inflow":"outflow"}. Provisional NSE figures, the same rows as the table below.`;
+    + `${last.f+last.i>=0?"inflow":"outflow"}. Provisional NSE figures, the same rows as the table below.<span id="cumuGap"></span>`;
   box.style.display="";
+  cumuGap(rows);
+}
+/* v1.4.7 — NSE shows only the latest day of these figures, so a day its feed could not be read is gone for good. The totals leave
+   those days out, and nothing said so. Counted on NSE's own holiday list; silent when that list doesn't cover the whole span. */
+function cumuGap(rows){
+  fetch("../screener/nse-holidays.json").then(r=>r.ok?r.json():null).then(h=>{
+    const el=document.getElementById("cumuGap"); if(!el||!h||!h.holidays) return;
+    const got={}; rows.forEach(r=>{ got[dkey(r.date)]=1; });
+    const end=dkey(rows[rows.length-1].date), d=new Date(dkey(rows[0].date)); let n=0;
+    for(; d.getTime()<=end; d.setDate(d.getDate()+1)){
+      if((h.years||[]).indexOf(d.getFullYear())<0) return;
+      const iso=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+      if(d.getDay()%6!==0&&!h.holidays[iso]&&!got[d.getTime()]) n++;
+    }
+    if(n) el.innerHTML=` <b>${n}</b> trading day${n===1?"":"s"} between these dates ${n===1?"is":"are"} not on record (NSE shows only the latest one), so the totals leave ${n===1?"it":"them"} out.`;
+  }).catch(()=>{});
 }
 
 /* V40.2 — NSE writes "01-Oct-2026"; every other date on this site (and the
@@ -1530,7 +1546,7 @@ fetch("fii-dii.json?v="+Date.now()).then(r=>{if(!r.ok)throw new Error("http "+r.
 })();
 </script>
 <!-- V16.4: site-wide strip — consistent with every other public page (self-injecting, dismissible, reduced-motion safe) -->
-<script src="../assets/mfc-offer.js?v=4436" defer></script>
+<script src="../assets/mfc-offer.js?v=4437" defer></script>
 <script defer src="../assets/mfc-chrome.js?v=4498"></script>
 
 <!-- ═══ V27.6 · MOBILE DENSITY — PHONES ONLY (max-width:600px) ════════════════

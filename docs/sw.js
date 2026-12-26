@@ -1075,7 +1075,15 @@
 // taken from the lists starts from a day the market was open and says "about", Attribution says where it ends, MCX and CDSL are
 // not lenders, a holiday's prices carry their day, and an upright tablet's risk bars are long enough to read.
 // mfc-simple.js?v=19, mfc-quant.js?v=23, mfc-quant2.js?v=17, mfc-quant.css?v=16, mfc-quant-report.js?v=11, mfc-ret.js?v=12, mfc-plan.js?v=8, mfc-account.js?v=8.
-const CACHE = 'mfc-v214';
+// v1.4.7 (mfc-v215): a full test of the site, the dashboard and the Admin page in Chrome and in Safari on an iPhone and iPads. The link from
+// before a renewal says it has been replaced; more of a stock already held joins it at the average price; the messages at the foot of the
+// screen stand in the middle, with no tick when they turn something down; the Quant sheet's gain is on the average cost it prints; day counts
+// are India's calendar days; the Scanner's P/B and EV/EBITDA ceilings leave loss-makers out; captions keep the rate as typed. Someone who has
+// booked the next list is told so on every page, and not asked to book it. Needs Apps Script Version 54 for the e-mails, the replaced link and
+// the bookings; an older backend's answers are still read.
+// mfc-simple.js?v=20, mfc-simple.css?v=11, mfc-quant.js?v=24, mfc-quant2.js?v=18, mfc-quant.css?v=17, mfc-quant-report.js?v=12, mfc-ret.js?v=13, mfc-ret.css?v=6, mfc-orders.js?v=5,
+// mfc-account.js?v=9, mfc-calc.js?v=407, mfc-company.js?v=4463, mfc-countup.js?v=2462, screener-data.js?v=157, mfc-mine.js?v=4, mfc-offer.js?v=4437, mfc-dash.js by its hash.
+const CACHE = 'mfc-v215';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

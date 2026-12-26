@@ -59,11 +59,12 @@
         function ym(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2); }
         // the month whose list has just come out: the file says so, or this member's own dashboard has shown it
         var up = early && (!news || news >= ym(now) || shown === thisMon) ? thisMon : late && (news >= ym(nx) || shown === nextMon) ? nextMon : "";
-        var wait = early && !up && did !== thisMon, done = !!did && did === (up || thisMon), then = up === nextMon ? nx2 : nx, mine = !one || !shown || shown === up;
+        var got = fresh ? M.k : "";        // v1.4.7: the month whose list they have booked already: "Book it" stayed beside it
+        var wait = early && !up && did !== thisMon, done = !!did && did === (up || thisMon), then = up === nextMon ? nx2 : nx, mine = !one || !shown || shown === up || (!!up && got === up);
         var dash = ["/dashboard.html", "Open my dashboard →"], book = ["/account/#plan", "Book it →"], txt, cta = dash;
         if (up && !done) { txt = "<strong>" + up + "’s list is out</strong>"; cta = mine || ended ? ["/dashboard.html", "Open it →"] : book; }
-        else if (wait) { txt = "<strong>" + thisMon + "’s list is on its way</strong>"; if (one && !ended) cta = book; }
-        else if (endsSoon && !up) { txt = "<strong>" + nextMon + "’s list comes out " + fmt(nx) + "</strong>"; cta = book; }
+        else if (wait) { txt = "<strong>" + thisMon + "’s list is on its way</strong>"; if (one && !ended && got !== thisMon) cta = book; }
+        else if (endsSoon && !up) { txt = "<strong>" + nextMon + "’s list comes out " + fmt(nx) + "</strong>"; if (got !== nextMon) cta = book; }
         else txt = "<strong>" + (ended ? "The" : "Your") + " next list: " + fmt(then) + "</strong><span class=\"mfc-offer-sub\"> · <a href=\"/account/#calendar\" style=\"color:inherit\">Add to calendar</a></span>";
         var bar = D.getElementById("mfc-offer-bar"), inner = bar && bar.querySelector(".mfc-offer-inner"), dismissed = false;
         try { dismissed = sessionStorage.getItem("mfc-offer-dismissed") === "1"; } catch (e) {}

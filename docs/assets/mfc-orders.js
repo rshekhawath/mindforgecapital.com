@@ -64,7 +64,7 @@
   function esc(s) { var f = fn('escapeHtml'); return f ? f(s) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(v) { var f = fn('fmtMoney'); return f ? f(Math.round(v)) : '₹' + Math.round(v).toLocaleString('en-IN'); }
   function px(v) { return '₹' + (Math.round(Number(v) * 100) / 100).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  function toast(m) { var f = fn('showToast'); if (f) f(m); }
+  function toast(m, no) { var f = fn('showToast'); if (f) f(m, no); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   function orders() { var o = call('cycleOrders'); return (o && Array.isArray(o.all)) ? o : { all: [], buys: [], sells: [], holdBack: [] }; }
@@ -741,7 +741,7 @@
     if (a === 'amt-edit') { amtEdit = true; renderSX(); var i = D.getElementById('sx-amt-in'); if (i) { try { i.focus(); i.select(); } catch (x) {} } return; }
     if (a === 'amt-set') {
       var inp = D.getElementById('sx-amt-in'), v = fn('parseINR') ? W.parseINR(inp && inp.value) : Number(String(inp && inp.value).replace(/\D/g, ''));
-      if (!(v > 0)) { toast('Enter the amount you are putting into this book'); return; }
+      if (!(v > 0)) { toast('Enter the amount you are putting into this book', 1); return; }
       amtEdit = false;
       call('setCapital', v, null, false);
       call('refreshBoughtProgress');

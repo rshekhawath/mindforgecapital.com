@@ -260,6 +260,11 @@
       if (!chk(d, "quick_ratio",     f.min_quick_ratio,   null)) continue;
       if (!chk(d, "net_debt_ebitda", null,                f.max_net_debt_ebitda)) continue;
       if (!chk(d, "earnings_q_growth",f.min_earn_q_growth, null)) continue;
+      // v1.4.7: "at most" on P/B or EV/EBITDA asks for cheap companies. One that owes more than it owns (P/B below 0), or that
+      // lost money at the EBITDA line, isn't cheap, and passed because its figure is below any ceiling. A company holding more
+      // cash than it is worth (EV below 0 on a profit) stays.
+      if (f.max_pb !== null && !(d.pb_ratio > 0)) continue;
+      if (f.max_ev_ebitda !== null && d.ev_ebitda < 0 && !(d.ev_revenue < 0)) continue;
       if (aboveSma === "true" && !d.above_sma200) continue;
       if (sector && String(d.sector || "").toLowerCase() !== sector.toLowerCase()) continue;
       out.push(d);

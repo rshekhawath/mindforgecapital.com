@@ -20,7 +20,7 @@
   "use strict";
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-  var NUM_RE = /^([+\-]?)(\d{1,3}(?:\.\d+)?)(%?)$/;
+  var NUM_RE = /^([+\-\u2212]?)(\d{1,3}(?:\.\d+)?)(%?)$/;
   var DUR = 950;
 
   function findTextNode(el) {
@@ -59,7 +59,8 @@
       var m = node.nodeValue.trim().match(NUM_RE);
       if (!m) return;
       var dec = (m[2].split(".")[1] || "").length;
-      targets.push({ el: el, node: node, sign: m[1], val: parseFloat(m[2]), suffix: m[3], dec: dec });
+      // v1.4.7: a fall rolls with a true minus. The publish writes a hyphen, mfc-chrome.js shows a minus, and the roll put the hyphen back
+      targets.push({ el: el, node: node, sign: m[1] === "-" ? "\u2212" : m[1], val: parseFloat(m[2]), suffix: m[3], dec: dec });
     });
     if (!targets.length) return;
 
@@ -82,7 +83,7 @@
     }, { threshold: 0.4 });
 
     targets.forEach(function (t) {
-      t.orig = t.node.nodeValue;                   // V36.6 — keep the real text
+      t.orig = t.node.nodeValue.replace("-", "\u2212");   // V36.6 — keep the real text
       t.node.nodeValue = t.sign + (0).toFixed(t.dec) + t.suffix; // pre-zero to avoid flash
       io.observe(t.el);
     });

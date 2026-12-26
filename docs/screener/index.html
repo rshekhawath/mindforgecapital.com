@@ -853,10 +853,10 @@ tbody tr.rowlink{cursor:pointer}
    again on /screener/stocks/*, which link here as "full directory".)
 
    V27.1 already looked at this row and fixed its LAYOUT for tablets; the order
-   was never the question then. The fix is order, not styling: at <=600px the
+   was never the question then. The fix is order, not styling: at <=1100px (v1.4.7; it was 600) the
    script below moves the <aside> to sit immediately after .content-header, so
    the phone reads title -> what this is -> filters -> results, and moves it back
-   the moment the viewport grows. Nothing above 600px is touched, and the DOM is
+   the moment the viewport grows. Nothing above 1100px is touched, and the DOM is
    identical at parse time, so crawlers see what they saw before.
 
    Nested, the sidebar keeps the full-bleed rail it already is — it just starts
@@ -894,7 +894,7 @@ tbody tr.rowlink{cursor:pointer}
   }
 }
 </style>
-<script src="screener-data.js?v=156"></script>
+<script src="screener-data.js?v=157"></script>
 <script>/* MFC theme (V17.5): FOUC-free apply + injected nav toggle. Default LIGHT; dark is explicit opt-in. Self-contained, no deps. */
 (function(){var D=document,R=D.documentElement;
 function get(){try{return localStorage.getItem('mfc-theme')==='dark'?'dark':'light';}catch(e){return'light';}}
@@ -2561,7 +2561,7 @@ function exportCSV(){
   const cols=COLUMNS.filter(c=>c.visible&&c.key!=="_actions");
   const csv=[cols.map(c=>c.label).join(","),...allResults.map(d=>cols.map(c=>String(d[c.key]??"").replace(/,/g,"")).join(","))].join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}));   /* v1.3.9: the marker Excel needs to read ₹ and é */
-  a.download=`mfc-screener-${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  a.download=`mfc-screener-${new Date(Date.now()+330*60000).toISOString().slice(0,10)}.csv`;a.click();
 }
 
 function showToast(msg,type="info",dur=3500){
@@ -2591,7 +2591,7 @@ document.getElementById("btnClearFilters")?.addEventListener("click",clearFilter
 /* V34.1 — PHONE READING ORDER: heading before the action row. See the CSS note
    on .sidebar.mfx-inflow for the measurements. The <aside> moves to sit right
    after .content-header inside <main> (an aside is valid there), and moves back
-   to being .app-layout's first child above 600px — so a rotation or a resize
+   to being .app-layout's first child above 1100px — so a rotation or a resize
    restores the tablet/desktop layout exactly. Fail-soft: any failure leaves the
    page in its parsed order, which is today's behaviour. */
 (function(){
@@ -2601,7 +2601,7 @@ document.getElementById("btnClearFilters")?.addEventListener("click",clearFilter
         main  =document.querySelector(".app-layout > .main-content"),
         head  =main && main.querySelector(":scope > .content-header");
     if(!layout||!aside||!main||!head) return;
-    var mq=window.matchMedia("(max-width:600px)");
+    var mq=window.matchMedia("(max-width:1100px)");   // v1.4.7: iPads too (it was 600): the same width as the stacking above
     function place(){
       if(mq.matches){
         if(aside.parentElement===main) return;
@@ -2872,7 +2872,7 @@ checkHealth();
   }
 })();
 </script>
-<script src="../assets/mfc-offer.js?v=4436" defer></script>
+<script src="../assets/mfc-offer.js?v=4437" defer></script>
 <style id="mf-navfix-sis">
 /* V10.x — longer nav labels (Scanner / Integrity Score) collapse to
    the hamburger menu earlier (<=1024px) so they never wrap or cramp on tablets.
@@ -3386,6 +3386,6 @@ h1, h2, h3, h4, th,
   }catch(e){}
 })();
 </script>
-<script src="/assets/mfc-mine.js?v=3" defer></script>
+<script src="/assets/mfc-mine.js?v=4" defer></script>
 </body>
 </html>

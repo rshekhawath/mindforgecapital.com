@@ -28,7 +28,7 @@
      the way down. Measured on slow 4G: with this hint the first visit's main content comes 0.7 s
      sooner than without it. (The stylesheet stayed inline in this page on purpose: as a file of
      its own it delayed first paint by 0.55 s and saved a repeat visitor nothing that matters.) -->
-<link rel="preload" as="script" href="assets/mfc-dash.js?v=7db75e17">
+<link rel="preload" as="script" href="assets/mfc-dash.js?v=f52da09b">
 <script id="mf-v443-early">
 /* V44.3 — START THE MEMBER'S TWO READS AT THE TOP OF THE PAGE. init() sits 76% of the way
    down this file, so on a slow 4G phone the request for the member's picks did not even
@@ -2060,16 +2060,20 @@ html[data-theme="dark"] .state-box::before{
 
 /* TOAST */
 .toast{
-  /* V35.5 — clears the sticky action bar; --mf-abar-h is 0px when there is none. */
-  position:fixed;left:50%;bottom:calc(28px + var(--mf-abar-h, 0px));transform:translateX(-50%) translateY(20px);
+  /* V35.5 — clears the sticky action bar; --mf-abar-h is 0px when there is none.
+     v1.4.7: pinned on both sides and centred by its margins. The entrance rule further down sets a transform of its own, which
+     dropped the translateX(-50%) that used to centre it: on a phone every message sat squeezed into the right half of the screen. */
+  position:fixed;left:16px;right:16px;margin:0 auto;width:fit-content;max-width:560px;bottom:calc(28px + var(--mf-abar-h, 0px));transform:translateY(20px);
   background:#0c1831;color:#fff;padding:12px 22px;border-radius:12px;
   font-size:13.5px;font-weight:600;letter-spacing:.01em;
   box-shadow:0 12px 40px rgba(12,24,49,0.32);
   opacity:0;pointer-events:none;transition:all .25s ease;z-index:200;
   display:flex;align-items:center;gap:8px;
 }
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.show{opacity:1;transform:translateY(0);}
 .toast svg{flex:none;width:16px;height:16px;color:#34d399;}   /* v1.3.8: on a phone a two-line message squeezed the tick to 4px */
+.toast.is-no svg{display:none;}   /* v1.4.7: no tick on a message that turns something down */
+@media (max-width:768px){ .toast{right:88px;} }   /* clear of the WhatsApp and back-to-top buttons, like .toast-container (mfc-finish.css) */
 
 /* MOBILE */
 @media(max-width:768px){
@@ -3652,7 +3656,7 @@ html[data-calm-pill="on"] .pc-bench .pcb-bench.down{ color:var(--text2,#1e3a5f) 
       <div id="error-strats-list" class="err-strats-list"></div>
     </div>
     <br>
-    <p style="font-size:13px;color:var(--text3);"><a href="login.html" class="state-lnk">Sign in again →</a> &nbsp;·&nbsp; Lost your link? <a href="recover.html" class="state-lnk">Recover&nbsp;dashboard&nbsp;access&nbsp;→</a></p>
+    <p style="font-size:13px;color:var(--text3);"><span id="error-again"><a href="login.html" class="state-lnk">Sign in again →</a> &nbsp;·&nbsp; </span>Lost your link? <a href="recover.html" class="state-lnk">Recover&nbsp;dashboard&nbsp;access&nbsp;→</a></p>
   </div>
 </div>
 
@@ -6116,7 +6120,7 @@ html[data-theme="dark"] .new-tag{ color:#34d399; background:rgba(52,211,153,.13)
   <span id="toast-msg">Copied</span>
 </div>
 
-<script src="assets/mfc-dash.js?v=7db75e17"></script>
+<script src="assets/mfc-dash.js?v=f52da09b"></script>
 <script>
 // MF-SCROLL-PROG v3.4
 (function() {
@@ -7264,8 +7268,8 @@ th.sortable.sort-asc, th.sortable.sort-desc{ color:var(--accent2); }
   background:linear-gradient(90deg,#2dd4bf,#0891b2,#2563eb);
   transform-origin:left; transform:scaleX(0);
 }
-.toast.show[data-mf102="a"]::after{ animation: mf102-drain-a 2.2s linear forwards; }
-.toast.show[data-mf102="b"]::after{ animation: mf102-drain-b 2.2s linear forwards; }
+.toast.show[data-mf102="a"]::after{ animation: mf102-drain-a var(--toast-ms,2.2s) linear forwards; }
+.toast.show[data-mf102="b"]::after{ animation: mf102-drain-b var(--toast-ms,2.2s) linear forwards; }
 @keyframes mf102-drain-a{ from{ transform:scaleX(1); } to{ transform:scaleX(0); } }
 @keyframes mf102-drain-b{ from{ transform:scaleX(1); } to{ transform:scaleX(0); } }
 
@@ -8603,13 +8607,13 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <script defer src="assets/mfc-insight.js?v=23"></script>
 <!-- v1.2.0 — "This month, step by step", "Match my orders" and the return from Kite (mfc-orders.js). After
      mfc-insight.js, because the step card sits under its view switch. SIMPLE / MATCH / KITE_RETURN in that file. -->
-<script defer src="assets/mfc-orders.js?v=4"></script>
+<script defer src="assets/mfc-orders.js?v=5"></script>
 <script defer src="assets/mfc-gloss.js?v=3"></script>
 <!-- v1.2.2 — SIMPLE2: the rebalance and the holdings (mfc-simple.js). After mfc-orders.js. -->
 <script defer src="assets/mfc-plan.js?v=8"></script>
-<script defer src="assets/mfc-simple.js?v=19"></script>
+<script defer src="assets/mfc-simple.js?v=20"></script>
 <!-- v1.2.0 — the member's home: the month, since you started, the goal, the letter, the record (mfc-ret.js). After mfc-simple.js. -->
-<script defer src="assets/mfc-ret.js?v=12"></script>
+<script defer src="assets/mfc-ret.js?v=13"></script>
 <!-- v1.2.0 — the Quant view's switch. The view itself (assets/mfc-quant.js and .css) loads on the first flip. -->
 <script id="mf-quant-switch">(function () {
   var F = window.MFC_QUANT || {}, D = document, W = window, KEY = 'mfc_view_v1', HINT = 'mfc_qhint';
@@ -8622,10 +8626,10 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
   function load() {
     if (loading) return loading;
     loading = new Promise(function (res) {
-      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=16'; D.head.appendChild(l);
+      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=17'; D.head.appendChild(l);
       // v1.3.0 — Quant view 2 (the dossier, monitor and risk model) rides with the view; the view works without it
-      var s2 = D.createElement('script'); s2.src = 'assets/mfc-quant2.js?v=17'; D.body.appendChild(s2);
-      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=23'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
+      var s2 = D.createElement('script'); s2.src = 'assets/mfc-quant2.js?v=18'; D.body.appendChild(s2);
+      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=24'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
     });
     return loading;
   }
@@ -8710,8 +8714,8 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <link rel="stylesheet" href="assets/mfc-chrome.css?v=11">
 <link rel="stylesheet" href="assets/mfc-insight.css?v=10">
 <link rel="stylesheet" href="assets/mfc-orders.css?v=3">
-<link rel="stylesheet" href="assets/mfc-simple.css?v=10">
-<link rel="stylesheet" href="assets/mfc-ret.css?v=5">
+<link rel="stylesheet" href="assets/mfc-simple.css?v=11">
+<link rel="stylesheet" href="assets/mfc-ret.css?v=6">
 <link rel="stylesheet" href="assets/mfc-plan.css?v=1">
 
 <!-- ============================================================================
@@ -10133,7 +10137,7 @@ function _preheldForm(p){
   function sendAdj(key, idx, orders){
     var chunks = adjChunks(orders), chunk = chunks[idx];
     if (!chunk || !chunk.length) return;
-    if (chunk[0].side !== 'SELL' && adjSalesUnsent(key, chunks)){ showToast('Sales first: the buys use what they bring in'); return; }   // V44.2
+    if (chunk[0].side !== 'SELL' && adjSalesUnsent(key, chunks)){ showToast('Sales first: the buys use what they bring in', 1); return; }   // V44.2
     // V44.0 — through _kbRow, the cycle basket's own row: this copy still sent the bare
     // symbol (STLTECH, not STLTECH-BE) and 'regular' at night, both of which Kite refuses.
     var rows = chunk.map(function(o){ return _kbRow(o); });
@@ -10388,7 +10392,7 @@ function _preheldForm(p){
   })();
   $('adj-sync-file').addEventListener('change', function(){
     var f = this.files && this.files[0]; if (!f) return;
-    if (f.size > 2 * 1024 * 1024){ showToast('That file is too large to be a holdings export'); return; }
+    if (f.size > 2 * 1024 * 1024){ showToast('That file is too large to be a holdings export', 1); return; }
     var r = new FileReader();
     r.onload = function(){ $('adj-sync-in').value = String(r.result || ''); state.syncText = $('adj-sync-in').value; state.syncRan = true; renderSync(); };
     r.readAsText(f);
@@ -10402,7 +10406,7 @@ function _preheldForm(p){
     var plan = which === 'add' ? lastAdd : which === 'take' ? lastTake : lastSync;
     if (!plan || !plan.orders || !plan.orders.length) return;
     var strat = String((typeof currentStrategy !== 'undefined' && currentStrategy) || 'MindForge');
-    var stamp = new Date().toISOString().slice(0, 10);
+    var stamp = new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
     if (t.hasAttribute('data-adj-send')){
       sendAdj(which, Number(t.getAttribute('data-adj-send').split(':')[1]) || 0, plan.orders);
     } else if (t.hasAttribute('data-adj-copy')){
