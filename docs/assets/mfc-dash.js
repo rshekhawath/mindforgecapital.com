@@ -219,6 +219,7 @@ function syncStrategiesFromServer(activeStrategy){
     .then(function(r){ return r.json(); })
     .then(function(data){
       if (!data || isErrorPayload(data) || !Array.isArray(data.strategies)) return false;
+      window._myStrats = data.strategies;                      // v1.4.9: the plans running now, in the server's own words (the Quant view adds them up)
       var added = 0;
       data.strategies.forEach(function(s){
         var name = String((s && s.strategy) || '').trim();
@@ -290,13 +291,19 @@ function _mfStocksText(){
    it) and short enough that a later Refresh still asks the server afresh. The TEXT is what
    is shared, so each caller parses its own copy and none can see another's edits. A failed
    read is not kept: the next caller tries again. Each of the four merges by timestamp, so a
-   reply a few seconds older than this device's own last write still merges correctly. */
+   reply a few seconds older than this device's own last write still merges correctly.
+   v1.4.9 — ONLY AN ANSWER COUNTS AS ONE. "Server error", or Google's own error page, used to be shared for those 15
+   seconds as if it were the record, so one hiccup lost the amount, the holdings and the ticks at once. Such a reply is
+   now a failure like a dropped connection, and a failed read is tried once more, a second and a half later, before
+   anyone is told. */
 var GP_SHARE_MS = 15000, _gpText = null, _gpAt = 0;
 function _getProgress(){
   if (!_gpText || (Date.now() - _gpAt) > GP_SHARE_MS) {
     _gpAt = Date.now();
-    var p = _earlyTake('progress') || fetch(APPS_SCRIPT_URL + '?action=get_progress&token=' + encodeURIComponent(token) + '&_=' + Date.now())
-      .then(function(r){ return r.text(); });
+    var good = function(t){ var d = JSON.parse(t); if (!d || d.status !== 'ok') throw new Error('progress'); return t; };
+    var read = function(){ return fetch(APPS_SCRIPT_URL + '?action=get_progress&token=' + encodeURIComponent(token) + '&_=' + Date.now()).then(function(r){ return r.text(); }).then(good); };
+    var early = _earlyTake('progress');
+    var p = (early ? early.then(good) : read()).catch(function(){ return new Promise(function(r){ setTimeout(r, 1500); }).then(read); });
     _gpText = p;
     p.catch(function(){ if (_gpText === p) _gpText = null; });
   }
@@ -1034,10 +1041,6 @@ async function init() {
     const _same = _painted && _saved.sig === _mfSig(data.subscription, data.stocks, data.note);
     _mfLastSave(token, data);
     window._splits = data.splits || null;   // V44.5 — see _splitTicks
-    if (!_same) {
-      stocksData = data.stocks || [];
-      window._mfNote = (data && data.note) || null;   // V42.3 — M10: the analyst's latest note for this book, if any
-    }
     window._mfRenew = data.renew || null;   // v1.1.0 — a one-month plan whose next list is out (mfc-simple.js draws it)
     // V38.7 — awaited, and ONLY on a device with no history of its own: see
     // bookHistSyncLoad(). On every other load it resolves synchronously-fast
@@ -1048,6 +1051,13 @@ async function init() {
     // started beside this one, so a first-month member waits for one call's time, not two.
     let _histNew = false;
     try { _histNew = !!(await bookHistSyncLoad(data.subscription.strategy)); } catch (e) {}
+    // v1.4.9 — the list is published only now, in the same step as the portfolio's name (renderDashboard). It used to be set
+    // before that wait. Whatever watches for the list (mfc-simple.js, the Quant view) could then find it with no name beside
+    // it, look the saved holdings up under none, and not ask again: a new device said "You hold 0 of the 15" until a reload.
+    if (!_same) {
+      stocksData = data.stocks || [];
+      window._mfNote = (data && data.note) || null;   // V42.3 — M10: the analyst's latest note for this book, if any
+    }
     if (_same && !_histNew) {
       window._currentSub = data.subscription;   // the whole reply, not the trimmed saved copy
     } else {
@@ -8016,15 +8026,15 @@ async function refreshDashboard() {
     _mfLastSave(token, data);   // V44.3
     _mfVerified();              // V44.3 — a Refresh that lands is as good as the first answer
     window._splits = data.splits || null;   // V44.5 — see _splitTicks
-    stocksData = data.stocks || [];
     window._mfRenew = data.renew || null;
-    window._mfNote = (data && data.note) || null;   // V42.3 — M10: the analyst's latest note for this book, if any
     // V38.7 — awaited, and ONLY on a device with no history of its own: see
     // bookHistSyncLoad(). On every other load it resolves synchronously-fast
     // without a request, so this costs a first paint nothing in the normal case
     // — and in the case it does cost something, the alternative is painting a
     // fifteen-order month at a member who has four orders to place.
     try { await bookHistSyncLoad(data.subscription.strategy); } catch (e) {}
+    stocksData = data.stocks || [];                 // v1.4.9 — with the name, as in init()
+    window._mfNote = (data && data.note) || null;   // V42.3 — M10: the analyst's latest note for this book, if any
     renderDashboard(data.subscription, stocksData);
     loadLiveProfit(true);   // V14.3: force-refresh live prices on manual refresh
     showToast('Data refreshed');

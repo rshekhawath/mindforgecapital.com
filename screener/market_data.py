@@ -349,7 +349,7 @@ def ff_weight(snap_row):
 #   h  harmonic, weighted (P/E, forward P/E, P/B, EV/EBITDA): a loss-maker counts as no earnings, not as a negative
 #   m  weighted mean (the yields)
 #   q  weighted median (the rest, so one company with near-zero equity or a tiny base cannot carry the figure)
-# ROE is look-through (P/B over P/E) and earnings growth is the book's: earnings per rupee held against a year ago,
+# ROE is look-through (earnings over book value, the companies that have both) and earnings growth is the book's: earnings per rupee held against a year ago,
 # each company's growth held to -90%..+300%. The market is the median listed company, multiples over positive values.
 FUND = (('pe', 'pe_ratio', 'h'), ('pef', 'pe_forward', 'h'), ('pb', 'pb_ratio', 'h'), ('eveb', 'ev_ebitda', 'h'),
         ('ey', 'earnings_yield', 'm'), ('fcf', 'fcf_yield', 'm'), ('dy', 'dividend_yield', 'm'),
@@ -400,7 +400,11 @@ def fund_stats(pairs):
             out[k] = r2(ws / inv, 2) if inv > 0 else None
         else:
             out[k] = r2(sum(w * v for v, w in have) / ws, 2)
-    out['roe'] = r2(out['pb'] / out['pe'] * 100, 1) if out.get('pb') and out.get('pe') else None
+    # v1.4.9: earnings over book value, both from the companies that have both (as in mfc-quant.js): it set the P/B of every
+    # company against the P/E of the ones with earnings
+    both = [(w, _fnum(r.get('pe_ratio')), _fnum(r.get('pb_ratio'))) for r, w in pairs]
+    both = [(w, pe, pb) for w, pe, pb in both if pe and pe > 0 and pb and pb > 0]
+    out['roe'] = r2(sum(w / pe for w, pe, _ in both) / sum(w / pb for w, _, pb in both) * 100, 1) if sum(w for w, _, _ in both) >= 0.4 else None
     now = then = 0.0
     for r, w in pairs:
         ey, pe, g = _fnum(r.get('earnings_yield')), _fnum(r.get('pe_ratio')), _fnum(r.get('earnings_growth'))
@@ -691,6 +695,18 @@ def build_series(as_of):
             'counts': counts, 'series': series}
 
 
+# NSE's feed lists one calendar year at a time and takes up the next only when that year begins, but its circular is out in
+# the third week of December. Until the feed has a year, its days come from the circular (v1.4.9: the Quant view's Calendar
+# had none after 26 January, and an after-market order placed on New Year's Eve could not name its day).
+NSE_NEXT = {      # NSE/CMTR/78111, circular 173/2026 of 22 December 2026, "Trading holidays for the calendar year 2027"
+    '2027-01-26': 'Republic Day', '2027-03-06': 'Mahashivratri', '2027-03-10': 'Id-Ul-Fitr (Ramadan Eid)', '2027-03-22': 'Holi',
+    '2027-03-26': 'Good Friday', '2027-04-14': 'Dr. Baba Saheb Ambedkar Jayanti', '2027-04-15': 'Shri Ram Navami',
+    '2027-04-19': 'Shri Mahavir Jayanti', '2027-05-01': 'Maharashtra Day', '2027-05-17': 'Bakri Id', '2027-06-16': 'Muharram',
+    '2027-08-15': 'Independence Day', '2027-09-04': 'Ganesh Chaturthi', '2027-10-02': 'Mahatma Gandhi Jayanti',
+    '2027-10-09': 'Dussehra', '2027-10-29': 'Diwali Laxmi Pujan', '2027-10-30': 'Diwali-Balipratipada',
+    '2027-11-14': 'Prakash Gurpurb Sri Guru Nanak Dev', '2027-12-25': 'Christmas'}
+
+
 def build_holidays(prev):
     """NSE's trading holidays for the cash market (the CM segment of its holiday master).
     Zerodha refuses a regular order while NSE is shut, so the dashboard sends Kite baskets as
@@ -717,13 +733,18 @@ def build_holidays(prev):
         got[d.isoformat()] = re.sub(r'\s*\*+\s*$', '', str(row.get('description') or '')).strip() or 'a trading holiday'
     if len(got) < 8:
         raise ValueError(f'NSE listed only {len(got)} cash-market holidays')
-    fetched = {int(k[:4]) for k in got}
-    years = sorted(fetched | {y for y in (prev.get('years') or []) if y >= date.today().year - 1})
+    fetched, now = {int(k[:4]) for k in got}, date.today()
+    ahead = {k: v for k, v in NSE_NEXT.items() if int(k[:4]) not in fetched and int(k[:4]) >= now.year}
+    years = sorted(fetched | {int(k[:4]) for k in ahead} | {y for y in (prev.get('years') or []) if y >= now.year - 1})
     keep = {k: v for k, v in (prev.get('holidays') or {}).items() if int(k[:4]) in years and int(k[:4]) not in fetched}
+    keep.update(ahead)
     keep.update(got)
+    if now.month == 12 and now.day > 20 and now.year + 1 not in years:
+        log(f"  ⚠ nse-holidays: no days for {now.year + 1} yet: add NSE's circular to NSE_NEXT in market_data.py")
     return {'as_of': date.today().isoformat(),
-            'notes': "NSE's trading holidays for the cash market (CM segment of its holiday master), including those "
-                     "that fall on a weekend. Diwali's Muhurat session is not marked.",
+            'notes': "NSE's trading holidays for the cash market (CM segment of its holiday master, or its circular for a "
+                     "year the master does not list yet), including those that fall on a weekend. Diwali's Muhurat "
+                     "session is not marked.",
             'years': years, 'holidays': dict(sorted(keep.items()))}
 
 

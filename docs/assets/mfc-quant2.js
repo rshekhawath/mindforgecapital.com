@@ -153,10 +153,12 @@
       var nr = nextResults(t); if (nr && !nr.sure && nr.d < end) E.push({ d: nr.d, t: t, n: n, k: 'guess', g: 'stk', s: 'Results expected around now: ' + n });
     });
     E.push({ d: end, k: 'list', g: 'mfc', s: (typeof W._subIsPinned === 'function' && W._subIsPinned(W._currentSub || {}) && !m.demo ? 'The' : 'Your') + ' next MindForge list' });      // v1.4.7: a one-month plan has the list it bought; the next is booked
-    var d = new Date(T + 'T12:00:00Z');
-    [[2, 'March'], [8, 'September']].forEach(function (p) {                  // NSE's index review: changes take effect after the last Friday of March and September
-      for (var y = d.getUTCFullYear(); y <= d.getUTCFullYear() + 1; y++) { var last = new Date(Date.UTC(y, p[0] + 1, 0)); while (last.getUTCDay() !== 5) last.setUTCDate(last.getUTCDate() - 1);
-        var iso = last.toISOString().slice(0, 10); if (iso >= T && daysTo(iso) <= 200) E.push({ d: iso, k: 'index', g: 'in', s: 'NSE index review takes effect (' + p[1] + ')' }); }
+    /* v1.4.9: NSE's index review takes effect on the last trading day of March and September (niftyindices.com, Index Reconstitution
+       Calendar). It was the last Friday here, which for March 2027 is Good Friday, a day NSE is shut. */
+    var d = new Date(T + 'T12:00:00Z'), shut = {}, isoD = function (x) { return x.toISOString().slice(0, 10); }; (ev.macro || []).forEach(function (e) { if (e[1] === 'holiday') shut[e[0]] = 1; });
+    [[2, 'March'], [8, 'September']].forEach(function (p) {
+      for (var y = d.getUTCFullYear(); y <= d.getUTCFullYear() + 1; y++) { var last = new Date(Date.UTC(y, p[0] + 1, 0)); while (last.getUTCDay() % 6 === 0 || shut[isoD(last)]) last.setUTCDate(last.getUTCDate() - 1);
+        var iso = isoD(last); if (iso >= T && daysTo(iso) <= 200) E.push({ d: iso, k: 'index', g: 'in', s: 'NSE index review takes effect (' + p[1] + ')' }); }
     });
     (ev.macro || []).forEach(function (e) { if (e[0] >= T) E.push({ d: e[0], k: e[1] === 'results' ? 'season' : e[1], g: e[2] === 'gl' ? 'gl' : 'in', s: e[3] }); });
     E.sort(function (a, z) { return a.d < z.d ? -1 : a.d > z.d ? 1 : (a.g === 'stk' ? 0 : 1) - (z.g === 'stk' ? 0 : 1); });
@@ -248,7 +250,7 @@
 
   /* ── before you trade, capacity, crash gauge, macro ───────────────────────────────────────────── */
   function preCard(m, bk) {
-    var h = H(), s = h.S(); if (m.src !== 'held' || !bk || !data.rm) return '';   // v1.3.7: with no holdings there is no "now" to set the list against
+    var h = H(), s = h.S(); if (m.src !== 'held' || !bk || !data.rm || h.settled(m)) return '';   // v1.3.7: with no holdings there is no "now" to set the list against; v1.4.9: and once every share on it is held there is nothing to place
     var tg = {}; try { tg = s.targets() || {}; } catch (e) { tg = {}; } if (!Object.keys(tg).length) return '';
     var rm = data.rm, K = rm.factors.length, xp = [], wsum = 0, spec = 0, i;
     for (i = 0; i < K; i++) xp.push(0);
@@ -342,6 +344,136 @@
     var top = rm.factors.slice(ns).map(function (nm, j) { return [nm, sty[j]]; }).sort(function (a, z) { return Math.abs(z[1]) - Math.abs(a[1]); }).slice(0, 4);
     return '<div class="q-sub"><h3>What drove the gap to the index</h3><ul class="q-facts"><li>Sectors <b>' + h.spc(sec, 1) + '</b></li>' + top.map(function (x) { return '<li>' + h.esc(x[0]) + ' <b>' + h.spc(x[1], 1) + '</b></li>'; }).join('') +
       '<li>The companies themselves, and the rest <b>' + h.spc(rest, 1) + '</b></li></ul><p class="q-note">Today’s tilts against the index times each factor’s daily return on your days, summed; an approximation, since the tilts drift between lists.</p></div>';
+  }
+
+  /* ── v1.4.9: ALL YOUR PORTFOLIOS TOGETHER ─────────────────────────────────────────────────────────
+     A member with two or three plans had two or three Quant views and no answer to "how much can I lose, in all?". Each other plan's
+     holdings are read from this device or from the member's own record on the server (whichever is newer), valued at the same closes,
+     and the three are added up: the risk of the whole, what each brings to it, how alike they move, and any company held twice. */
+  var asked = {}, whole = null, wait = 0;
+  function plain(n) { return String(n || '').replace(/\u00a0/g, ' ').trim(); }
+  function brief(n) { return plain(n).replace(/^MindForge /, '').replace(/^MultiFactor /, ''); }
+  function bookId(n) { return /largemidcap/i.test(n) ? 'lm' : /multiasset/i.test(n) ? 'ma' : /smallmicro/i.test(n) ? 'sm' : ''; }
+  /* The member's other plans, one for each portfolio. The server's own list says which are running (my_strategies, a few seconds after
+     the page); this browser's memory stands in only when that list does not come, since it can still name a plan that has ended, and an
+     old link is answered "nothing saved", not "no such plan". */
+  function plans() {
+    var L = W._myStrats, me = bookId(H().S().bookKey()), by = {}, reg = {}, exp = {};
+    if (!L) {
+      try { reg = W.readStratRegistry() || {}; } catch (e) {}
+      try { exp = W._stratExpRead() || {}; } catch (e) {}
+      L = Object.keys(reg).map(function (k) { return { strategy: k, token: reg[k], expires_at: exp[plain(k)] }; });
+    }
+    L.forEach(function (s) {
+      var n = plain(s && s.strategy), b = bookId(n), x = Date.parse((s && s.expires_at) || '') || 0;
+      if (b && b !== me && s.token && !(x && x < Date.now()) && (!by[b] || x > by[b].x)) by[b] = { n: n, tok: s.token, x: x };
+    });
+    return Object.keys(by).map(function (b) { return by[b]; });
+  }
+  function heldIn(p) {
+    if (asked[p.n]) return asked[p.n];
+    var s = H().S(), url = W.APPS_SCRIPT_URL || (typeof APPS_SCRIPT_URL !== 'undefined' ? APPS_SCRIPT_URL : ''), jp = function (t) { try { return JSON.parse(t); } catch (e) { return null; } };
+    return (asked[p.n] = fetch(url + '?action=get_progress&token=' + encodeURIComponent(p.tok) + '&_=' + Date.now()).then(function (r) { return r.json(); }).catch(function () { return null; }).then(function (d) {
+      var e = (d && d.progress && d.progress[('capital::' + p.n).slice(0, 120)]) || {}, sv = e.hold && e.hold.d ? { t: e.hold.t, h: jp(e.hold.d) } : null;
+      var loc = (jp(s.lsGet('mfc_hold_v1') || '{}') || {})[p.n], lp = (jp(s.lsGet('mfc_s2_paper_v1') || '{}') || {})[p.n], sp = e.paper && e.paper.d ? jp(e.paper.d) : null;
+      var pp = sp && (!lp || String(sp.t || '') > String(lp.t || '')) ? sp : lp;      // the newer copy, as the dashboard takes it
+      if (!d || d.status === 'error') { delete asked[p.n]; if (!loc) return { no: 'fail' }; }      // no answer: asked again next time, and this device's copy stands in
+      if (pp && pp.on) return { no: 'paper' };  // a list watched on paper is not money
+      return (!sv || !sv.h || loc && String(loc.t || '') > String(sv.t || '') ? loc : sv) || { no: 'none' };
+    }));
+  }
+  function valued(m, p, got) {                 // one plan's holdings at the last closes, and its daily returns as held today
+    var h = H(), S1 = (got && got.h) || {}, T = Object.keys(S1).filter(function (t) { return Number(S1[t].q) > 0; }), b = bookId(p.n), bn = m.base.bench[b], at = Date.parse((got && got.t) || '');
+    if (got && got.no || !T.length || !bn) return Promise.resolve({ no: (got && got.no) || 'none', n: p.n });
+    var rb = h.rets(bn.c);
+    return Promise.all(T.map(function (t) { return h.J('/screener/qx/' + h.fname(t) + '.json'); })).then(function (Q) {
+      var L = [], V = 0, rp = [], i;
+      T.forEach(function (t, k) {
+        var c = Q[k] && Q[k].c, x = S1[t], q = Number(x.q), last = 0; if (!c) return;
+        for (var j = c.length - 1; j >= 0; j--) if (h.ok(c[j])) { last = c[j]; break; }
+        ((Q[k] && Q[k].x) || []).forEach(function (z) { if (!(x.sp && x.sp >= z[0]) && at < Date.parse(z[0] + 'T09:15:00+05:30') && z[1] > 0) q = Math.floor(q * z[1] + 1e-6); });   // saved before a split: today's shares
+        if (last > 0 && q > 0) { L.push({ t: t, n: x.n || t, v: q * last, r: h.rets(c) }); V += q * last; }
+      });
+      if (!(V > 0)) return { no: 'fail', n: p.n };
+      for (i = 0; i < m.ses.length - 1; i++) rp.push(L.reduce(function (a, x) { return a + x.v / V * (h.ok(x.r[i]) ? x.r[i] : h.ok(rb[i]) ? rb[i] : 0); }, 0));
+      return { n: p.n, b: b, V: V, rp: rp, L: L, miss: T.length - L.length };
+    });
+  }
+  function addUp(m, B, out) {
+    var h = H(), V = B.reduce(function (a, x) { return a + x.V; }, 0), R = m.rp.map(function (_, i) { return B.reduce(function (a, x) { return a + x.V / V * x.rp[i]; }, 0); }), rn = h.rets(m.base.bench.ma.c), yr = Math.sqrt(252), mu = h.mean(R);
+    B.forEach(function (x) { x.w = x.V / V; x.vol = h.sd(x.rp) * yr; x.rs = x.w * h.beta(x.rp, R); x.beta = h.beta(x.rp, rn); });
+    var pairs = [], by = {}, cls = {}, i, j;
+    for (i = 0; i < B.length; i++) for (j = i + 1; j < B.length; j++) pairs.push([B[i], B[j], h.corr(B[i].rp, B[j].rp)]);
+    B.forEach(function (x) { x.L.forEach(function (y) { var k = x.b === 'ma' ? h.cls[y.t] || 'Other' : 'Indian shares'; cls[k] = (cls[k] || 0) + y.v / V; if (x.b === 'ma') return; (by[y.t] = by[y.t] || { n: h.shortN(y.n), v: 0, in: [] }).v += y.v; by[y.t].in.push(x.n); }); });
+    var one = Object.keys(by).map(function (t) { return by[t]; }).sort(function (a, z) { return z.v - a.v; });
+    return { m: m, B: B, out: out, V: V, vol: h.sd(R) * yr, nvol: h.sd(rn) * yr, apart: B.reduce(function (a, x) { return a + x.w * x.vol; }, 0), beta: h.beta(R, rn), v95: -h.quant(R.map(function (r) { return r - mu; }), 0.05), mdd: (h.drawdowns(h.path(R))[0] || { d: 0 }).d,
+             nmdd: (h.drawdowns(h.path(rn))[0] || { d: 0 }).d, pairs: pairs.sort(function (a, z) { return z[2] - a[2]; }), top: one[0], twice: one.filter(function (x) { return x.in.length > 1; }), cls: cls };
+  }
+  function together(m) {
+    var h = H(), P = plans(); if (!P.length || m.demo || m.src !== 'held') return Promise.resolve(null);
+    var L = m.names.map(function (x) { return { t: x.t, n: x.n, v: x.q * (x.last || 0) }; }).filter(function (x) { return x.v > 0; }), mine = { n: plain(h.S().bookKey()), b: m.b, rp: m.rp, L: L, V: L.reduce(function (a, x) { return a + x.v; }, 0), miss: 0 };
+    return Promise.all(P.map(function (p) { return heldIn(p).then(function (g) { return valued(m, p, g); }); })).then(function (A) {
+      var B = [mine].concat(A.filter(function (x) { return !x.no; })), out = { none: [], paper: [], fail: [] };
+      A.forEach(function (x) { if (x.no) out[x.no].push(brief(x.n)); });
+      return B.length > 1 && mine.V > 0 ? addUp(m, B, out) : { m: m, out: out };
+    });
+  }
+  function left(A) { return A.out.none.length + A.out.paper.length + A.out.fail.length; }
+  function names(L) { return L.map(H().esc).join(' and '); }
+  function why(A) {                            // the plans that are not in the sum, and the reason
+    var o = A.out, one = function (L, a, z) { return L.length ? ' ' + names(L) + (L.length > 1 ? z : a) : ''; };
+    return one(o.none, ' has no holdings recorded yet, so it is not counted.', ' have no holdings recorded yet, so they are not counted.') +
+      one(o.paper, ' is followed on paper, so it is not counted.', ' are followed on paper, so they are not counted.') +
+      one(o.fail, ' could not be loaded just now, so it is missing from these figures.', ' could not be loaded just now, so they are missing from these figures.');
+  }
+  function allTiles(A) {
+    var h = H(); return [['All together', h.lakh(A.V), A.B.length + (left(A) ? ' of ' + (A.B.length + left(A)) : '') + ' portfolios'], ['Volatility', h.pc(A.vol), 'Nifty 50 ' + h.pc(A.nvol) + ' · a year'], ['1-day VaR (95%)', h.inr(A.v95 * A.V), h.pc(A.v95) + ' of ' + h.lakh(A.V)], ['Max drawdown', h.pc(A.mdd), 'Nifty 50 ' + h.pc(A.nmdd)]];
+  }
+  function allFacts(A) {
+    var h = H(), hi = A.pairs[0], lo = A.pairs[A.pairs.length - 1], nm = function (p) { return h.esc(brief(p[0].n)) + ' and ' + h.esc(brief(p[1].n)) + ' (<b>' + h.f1(p[2], 2) + '</b>)'; }, c = A.cls, g = (c.Gold || 0) + (c.Silver || 0), F = [];
+    F.push('On their own they swing <b>' + h.pc(A.apart) + '</b> a year on average, by weight. Together, <b>' + h.pc(A.vol) + '</b>: holding ' + (A.B.length > 2 ? 'all of them' : 'both') + ' takes out <b>' + h.pc(1 - A.vol / A.apart, 0) + '</b> of it');
+    F.push(A.pairs.length > 1 ? 'Most alike day to day: ' + nm(hi) + '. Least alike: ' + nm(lo) : 'Correlation between ' + nm(hi));
+    F.push(A.twice.length ? 'Held in more than one: ' + A.twice.slice(0, 4).map(function (x) { return h.esc(x.n) + ' <b>' + h.pc(x.v / A.V) + '</b>'; }).join(', ') + ' of everything' : 'No company is in more than one of them');
+    if (A.top) F.push('Largest company: ' + h.esc(A.top.n) + ', <b>' + h.pc(A.top.v / A.V) + '</b> of everything');
+    if (c['US shares'] || g || c.Bonds) F.push(h.seps(['Indian shares <b>' + h.pc(c['Indian shares'] || 0) + '</b>', c['US shares'] ? 'US shares <b>' + h.pc(c['US shares']) + '</b>' : '', g ? 'gold and silver <b>' + h.pc(g) + '</b>' : '', c.Bonds ? 'bonds <b>' + h.pc(c.Bonds) + '</b>' : ''].filter(Boolean).join(' · ')));
+    return F;
+  }
+  function allNote(A) {
+    var h = H(), miss = A.B.reduce(function (a, x) { return a + x.miss; }, 0);
+    return 'Each portfolio as you hold it today, over the past year, at the closes of ' + h.day(A.m.asof, 1) + '. Share of risk: each one’s part of the swings of the whole.' + why(A) + (miss ? ' ' + miss + ' holding' + (miss === 1 ? '' : 's') + ' with no price history ' + (miss === 1 ? 'is' : 'are') + ' left out.' : '');
+  }
+  function allRead(A) { var h = H(), x = A.B.slice().sort(function (a, z) { return z.rs - a.rs; })[0]; return '<b>' + h.esc(brief(x.n)) + '</b> is ' + h.pc(x.w, 0) + ' of the money and <b>' + h.pc(x.rs, 0) + '</b> of the risk. On about 1 day in 20, all of it together has lost more than <b>' + h.inr(A.v95 * A.V) + '</b>.'; }
+  function allCard(A) {
+    var h = H(), o = A.out, again = o.fail.length ? '<div class="q-act"><button type="button" class="s2-btn" data-q2="again">Try again</button></div>' : '';
+    if (!A.B) return h.card('q2-all', 'All your portfolios', '<p class="q-p">' + (o.fail.length ? names(o.fail) + ' could not be loaded just now, so there is nothing to add up yet.'
+      : !o.none.length ? names(o.paper) + (o.paper.length > 1 ? ' are' : ' is') + ' followed on paper, so this is the only portfolio with money in it.'
+      : 'Only this portfolio has holdings recorded so far. Record the orders of ' + names(o.none) + ' and ' + (o.none.length > 1 ? 'their' : 'its') + ' risk adds up here, as one.') + '</p>' + again, {});
+    return h.card('q2-all', 'All your portfolios', '<div class="q-tiles">' + allTiles(A).map(function (t, i) { return h.qtile(t[0], t[1], t[2], i ? '' : 'q2-amt'); }).join('') + '</div>' +
+      '<div class="q-sub"><h3>What each one brings</h3><div class="q-tw"><table class="q-t q-nostack q2-allt"><thead><tr><th scope="col">Portfolio</th><th scope="col" class="q-n q-wo">Value</th><th scope="col" class="q-n">Money</th><th scope="col" class="q-n">Risk</th><th scope="col" class="q-n">' + h.wn('Volatility', 'Vol.') + '</th><th scope="col" class="q-n q-wo">Beta to the Nifty&nbsp;50</th></tr></thead><tbody>' +
+      A.B.map(function (x) { return '<tr><th scope="row">' + h.esc(brief(x.n)) + '<small class="q-nar">' + h.inr(x.V) + '</small></th><td class="q-n q-wo">' + h.inr(x.V) + '</td><td class="q-n">' + h.pc(x.w) + '</td><td class="q-n"><b>' + h.pc(x.rs) + '</b></td><td class="q-n">' + h.pc(x.vol) + '</td><td class="q-n q-wo">' + h.f1(x.beta, 2) + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><th scope="row">Together<small class="q-nar">' + h.inr(A.V) + '</small></th><td class="q-n q-wo">' + h.inr(A.V) + '</td><td class="q-n">100%</td><td class="q-n"><b>100%</b></td><td class="q-n">' + h.pc(A.vol) + '</td><td class="q-n q-wo">' + h.f1(A.beta, 2) + '</td></tr></tfoot></table></div></div>' +
+      '<ul class="q-facts">' + allFacts(A).map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul><p class="q-note">' + allNote(A) + '</p>' + again, { stamp: (A.m.ses.length - 1) + ' sessions to ' + h.day(A.m.asof, 1), reading: allRead(A) });
+  }
+  /* The card keeps its place while the other plans' holdings are on their way, so nothing below it moves twice. On a device that has
+     not met the other plans yet, the list of them arrives a few seconds after the page. */
+  function allWait() { return H().card('q2-all', 'All your portfolios', '<p class="q-note q2-allw" aria-busy="true">Adding up your portfolios…</p>', {}); }
+  function allGone(root) { wait = 0; var el = D.getElementById('q2-all'), c = root.querySelector('.q-secs [href="#q2-all"]'); if (el) el.remove(); if (c) c.remove(); }
+  function allStart(m, root, n, again) {
+    n = n || 0;
+    if (m.demo || m.src !== 'held' || !root.isConnected || W.mfcQuant._m() !== m) { wait = 0; return; }
+    var P = plans(), sure = !!W._myStrats;
+    if (P.length || sure) wait = P.length ? 1 : 0;
+    if (P.length && !D.getElementById('q2-all')) {
+      insert(root, allWait(), D.getElementById('q2-mon') ? 'q2-mon' : m.b === 'ma' ? 'q-mix' : 'q-risk'); chip(root, 'q2-all', 'All portfolios');
+    }
+    if (!sure && n < 24) { setTimeout(function () { allStart(m, root, n + 1, again); }, 350); return; }      // the server's list is on its way: about eight seconds, then this browser's memory
+    if (!P.length) { allGone(root); return; }
+    together(m).then(function (A) {
+      wait = 0; var el = D.getElementById('q2-all'); if (!el || !root.isConnected || W.mfcQuant._m() !== m) return;
+      if (!A) { allGone(root); return; }
+      whole = A.B ? A : null; el.outerHTML = allCard(A);
+      if (again) { el = D.getElementById('q2-all'); var b = el.querySelector('[data-q2="again"]'); if (!b) { b = el; b.tabIndex = -1; } b.focus({ preventScroll: true }); }      // the pressed button is gone: the keyboard stays with the card
+    }).catch(function () { allGone(root); });
   }
 
   /* ── the dossier ──────────────────────────────────────────────────────────────────────────────── */
@@ -510,10 +642,12 @@
   function chip(root, id, label, afterId) {
     var bar = root.querySelector('.q-secs'); if (!bar || bar.querySelector('[href="#' + id + '"]')) return;
     var a = D.createElement('a'); a.href = '#' + id; a.setAttribute('data-q', 'sec'); a.textContent = label;
-    var ref = afterId && bar.querySelector('[href="#' + afterId + '"]'); if (ref) ref.after(a); else bar.insertBefore(a, bar.firstChild);
+    var ref = afterId && bar.querySelector('[href="#' + afterId + '"]'), f = bar.firstElementChild;
+    if (!ref && f && f.getAttribute('href') === '#q-rebal') ref = f;      // v1.4.9: with a list out, the rebalance comes first
+    if (ref) ref.after(a); else bar.insertBefore(a, bar.firstChild);
   }
   function after(m, root) {
-    M = m;
+    M = m; whole = null;
     need().then(function () {
       if (!root.isConnected || W.mfcQuant._m() !== m) return;
       if (m.b !== 'ma') {
@@ -532,12 +666,14 @@
       }
       insert(root, calCard(m), 'q-mkt'); chip(root, 'q2-cal', 'Calendar', 'q-stress');   // v1.3.3: every book; the market's dates matter to MultiAsset too
       insert(root, gaugeCard(m), 'q-mkt'); chip(root, 'q2-gauge', 'Temperature', 'q2-cal');
+      allStart(m, root, 0);
       if (!root._q2) { root._q2 = 1; root.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('[data-q2]'); if (!b) return;
         var q = b.getAttribute('data-q2');
         if (q === 'open') open(W.mfcQuant._m(), b.getAttribute('data-t'), b);
         else if (q === 'ics') ics(W.mfcQuant._m());
         else if (q === 'calf') { calF = b.getAttribute('data-f') || 'all'; calMore = false; calRedraw(); H().track('quant_calf', calF); }
+        else if (q === 'again') { var wc = D.getElementById('q2-all'); if (wc) wc.outerHTML = allWait(); allStart(W.mfcQuant._m(), root, 99, 1); }
         else if (q === 'calmore') { calMore = !calMore; calRedraw(); if (!calMore) { var c = D.getElementById('q2-cal'); if (c) c.scrollIntoView({ block: 'nearest' }); } }
       }); }
       var mm = /^#quant\/(.+)$/.exec(location.hash); if (mm) { var t = decodeURIComponent(mm[1]); setTimeout(function () { var el = root.querySelector('.q-nm[data-t="' + t.replace(/"/g, '') + '"]'); open(m, t, el); }, 60); }
@@ -545,5 +681,7 @@
   }
   W.mfcQuant2 = { after: after, open: open, since: function (m, s2) { return since(m, s2); }, close: close, _book: function () { return M && data ? book(M) : null; },
     // v1.3.4 — read by assets/mfc-quant-report.js (the PDF)
-    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, macroDay: macroDay, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd } };
+    _r: { need: need, parts: activeParts, partsNote: PARTS_NOTE, share: share, book: function (m) { return data ? book(m) : null; }, events: function (m) { return data ? events(m) : []; }, rm: function () { return data && data.rm; }, capAt: capAt, macroRows: macroRows, macroDay: macroDay, goldNote: goldNote, tag: CAL_TAG, daysTo: daysTo, days: CAL_DAYS, listEnd: listEnd,
+      // v1.4.9: every portfolio together
+      all: function (m) { return whole && whole.m === m ? whole : null; }, allBusy: function () { return !!wait; }, allTiles: allTiles, allFacts: allFacts, allNote: allNote, allRead: allRead, brief: brief } };
 })();

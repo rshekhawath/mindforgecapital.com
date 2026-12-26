@@ -1089,7 +1089,14 @@
 // Scanner's count and the Score page's bar, legend and cards are whole, and a class's list share on the Quant view's phone table keeps its
 // separator.
 // mfc-simple.js?v=21, mfc-quant.js?v=25, mfc-quant.css?v=18, mfc-account.js?v=10, mfc-dash.js by its hash.
-const CACHE = 'mfc-v216';
+// v1.4.9 (mfc-v217): the Quant view reviewed as a fund manager would, every figure in it checked, and the site and dashboard tested again in Chrome
+// and in Safari on an iPhone and an iPad. New in the Quant view and its PDF: all of a member's portfolios as one, a stress test on sliders, how long
+// a holding period the backtest needed, the year's five worst days, risk through the year, the trend of the holdings, and the months behind the
+// gain. ROE is earnings over book value on both sides; NSE's 2027 holidays are in the Calendar and in the wording of after-hours orders. The
+// dashboard: on a new device the saved holdings are read whichever answer comes first (it could say "You hold 0 of the 15"), two open tabs no
+// longer overwrite each other, last month's list is not taken for holdings nobody recorded, and a record that cannot be read is said to be so.
+// mfc-quant.js?v=26, mfc-quant2.js?v=19, mfc-quant.css?v=19, mfc-quant-report.js?v=13, mfc-simple.js?v=22, mfc-dash.js by its hash.
+const CACHE = 'mfc-v217';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

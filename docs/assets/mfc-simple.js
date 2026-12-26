@@ -63,7 +63,7 @@
   if (D.documentElement.getAttribute('data-simple2') !== 'on') return;
   function ret(k) { var f = W.MFC_RET || {}; return !!f[k]; }
 
-  var HOLD_KEY = 'mfc_hold_v1', PEND_KEY = 'mfc_s2_pending', DONE_KEY = 'mfc_s2_done_v1', PAPER_KEY = 'mfc_s2_paper_v1', HOW_KEY = 'mfc_s2_how_v1', TIME_KEY = 'mfc_s2_time_v1', KB_MAX = 10;
+  var HOLD_KEY = 'mfc_hold_v1', PEND_KEY = 'mfc_s2_pending', DONE_KEY = 'mfc_s2_done_v1', PAPER_KEY = 'mfc_s2_paper_v1', HOW_KEY = 'mfc_s2_how_v1', TIME_KEY = 'mfc_s2_time_v1', SEEN_KEY = 'mfc_s2_seen_v1', KB_MAX = 10;
 
   /* ── mfc-dash.js state, read by name and guarded ─────────────────────────────────────────────────────── */
   function fn(n) { return typeof W[n] === 'function' ? W[n] : null; }
@@ -214,11 +214,12 @@
       }).catch(function () {});
     } catch (e) {}
   }
-  // another device's holdings, when they are newer than this one's
+  /* another device's holdings, when they are newer than this one's. v1.4.9: asked at the first draw, however late that is, and
+     when no answer comes on a device that holds no copy of its own, the page says so (sayHTML) instead of "You hold 0 of the 15" */
+  var asked = false, lost = false;
   function pull() {
     if (demo() || !tok() || typeof _getProgress !== 'function') return;
     _getProgress().then(function (d) {
-      if (!d || d.status !== 'ok' || !d.progress) return;
       if (Array.isArray(d.features) && d.features.indexOf('capital') >= 0) W._capServer = true;
       var ent = d.progress[call('_capServerKey', strat())] || {}, e = ent.hold, changed = false;
       // v1.0.4: the "Rebalance done" tick from another device, when it is newer
@@ -262,19 +263,23 @@
         if (mine2 && mine2.t && (!srv || String(mine2.t) > String(srv.t || ''))) pushEntry(x[0], x[2] ? x[2](mine2) : { t: mine2.t, d: JSON.stringify(mine2) });
       });
       if (changed) render();
-    }).catch(function () {});
+    }, function () { var own = slot(); if (!(own && own.t)) { lost = true; render(); } }).catch(function () {});
   }
   /* The first visit with this layer: what the dashboard already knew. Last cycle's positions (the quantities its sells
      are sized from), then this cycle's placed orders on top: a placed sale empties its name, a placed buy sets its
      shares and price. A member with neither starts with no holdings, and the rebalance is the whole book to buy. */
   function seed() {
     if (slot()) return;
-    var h = {};
+    var h = {}, seen = {}; try { seen = JSON.parse(lsGet(SEEN_KEY) || '{}') || {}; } catch (e) {}
+    if (seen[bookKey()]) return;
     try {
       var hist = call('_loadBookHist') || {}, sl = hist[call('_bookHistStrat', strat())] || {};
-      var pos = (sl.prev && sl.prev.pos) || null;
+      // v1.4.9: only from a list the older dashboard kept: until 6 Dec 2026 it took last month's list as held. Since then holdings are
+      // what the member records, and a new device must not say more than the first one does
+      var kept = function (r) { return r && r.pos && (demo() || !(Date.parse(r.when) >= Date.UTC(2026, 11, 7))) ? r.pos : null; };
+      var pos = kept(sl.prev);
       // a cycle that has not rolled over yet: the book on record is still the one held
-      if (!pos && sl.cur && sl.cur.pos && sl.cur.key && sl.cur.key !== call('_cycleKey', W._currentSub)) pos = sl.cur.pos;
+      if (!pos && sl.cur && sl.cur.pos && sl.cur.key && sl.cur.key !== call('_cycleKey', W._currentSub)) pos = kept(sl.cur);
       Object.keys(pos || {}).forEach(function (t) {
         var p = pos[t] || {}, q = Math.floor(Number(p.held != null ? p.held : p.qty) || 0);
         if (q > 0) h[String(t).toUpperCase()] = { q: q, p: Number(p.rec) || 0, n: p.n || t, y: p.y || '' };
@@ -293,6 +298,9 @@
         if (q > 0) h[k.toUpperCase()] = { q: q, p: p, n: s ? s.company_name : k, y: s ? s.yahoo_ticker : '' };
       });
     } catch (e) {}
+    // v1.4.9: nothing was known. That is noted under a key of its own (so that next month last month's list is not taken for holdings).
+    // It used to be an empty entry among the holdings, and one tab's could overwrite what another tab had just saved
+    if (!Object.keys(h).length) { seen[bookKey()] = 1; lsSet(SEEN_KEY, JSON.stringify(seen)); return; }
     var all = loadAll(), S = splits();
     Object.keys(h).forEach(function (k) { if (S[k]) h[k].sp = S[k].ex; });   // v1.3.7: both sources above are restated by mfc-dash.js
     all[bookKey()] = { t: '', h: h, why: 'seed' };   // no time: any saved copy on the server wins over a seed
@@ -673,6 +681,8 @@
       return '<h2 class="s2-big">The list is out.</h2><p class="s2-lead"><b>' + n + ' orders</b>, ' + ten + '. Then nothing until the next 1st.</p>' +
         '<p class="s2-note">This is month one, when everything is a buy. <button type="button" class="s2-in-l" data-a="day-later">See a later month</button></p>';
     }
+    if (lost) return '<h2 class="s2-big">We couldn’t load what you have saved.</h2><p class="s2-lead">So this page shows no holdings, and not your own amount. If you have placed orders before, please don’t place the ones below.</p>' +
+      '<div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="reload">Try again</button></div>';      // v1.4.9
     if (W._mfRenew) { if (!rn.seen) { rn.seen = 1; track('renew_view', String(W._mfRenew.months || 1)); } return renewHTML(W._mfRenew); }
     var pd = paperDue();
     if (pd) {
@@ -1145,6 +1155,7 @@
       D.documentElement.setAttribute('data-s2-done', dn ? 'on' : 'off');
       if (aid) { var b = r.querySelector('#' + CSS.escape(aid)) || r.querySelector('[name="' + aid + '"]') || r.querySelector('[data-a="' + aid + '"]'); if (b) try { b.focus({ preventScroll: true }); } catch (e) {} }
     } finally { _drawing = false; }
+    if (!asked) { asked = true; pull(); }
     fillPx();
     if (W.mfcRet && typeof W.mfcRet.render === 'function') { try { W.mfcRet.render(); } catch (e) {} }   // v1.2.0
     // v1.3.7: the Quant view on screen follows a new list, amount or set of holdings (it compares first, and does nothing when they are the same)
@@ -1216,6 +1227,7 @@
     else if (a === 'rn-open') renewOpen();
     else if (a === 'rn-back') { rn.not = false; if (rn.step) { rn.step = ''; redraw(); } else renewSend('back'); }
     else if (a === 'amount') editAmount();
+    else if (a === 'reload') { b.disabled = true; b.textContent = 'Trying again…'; location.reload(); }
     else if (a === 'cancel') { editing = false; if (mode === 'record') mode = ''; render(); }
     else if (a === 'send') send();
     else if (a === 'list') showList();
@@ -1333,7 +1345,7 @@
       // v1.3.7: splits that have gone ex after a given day, [[ex-date, new shares for each old one]], for closes that end on that day
       splitsAfter: function (t, iso) { var sp = splits()[t]; return sp && Number(sp.f) > 0 && sp.ex > iso && openMs(sp) <= Date.now() ? [[sp.ex, Number(sp.f)]] : []; },
       wd: wd, dm: dm, pushEntry: pushEntry, lsGet: lsGet, lsSet: lsSet, stocks: stocks, track: track, toast: toast, ret: ret, tok: tok, fig: fig,
-      ledger: led, ledgerT: ledT, istDay: istDay,
+      ledger: led, ledgerT: ledT, istDay: istDay, lost: function () { return lost; },
       ledgerFrom: ledFrom,
       // v1.4.5: whether a sale can have come before `day`. Not for someone still on their first list then
       soldBefore: function (day) {
@@ -1343,8 +1355,8 @@
     startClock();
     var tries = 0;
     (function wait() {
-      if (stocks().length) { render(); back(); pull(); return; }
-      if (++tries < 120) setTimeout(wait, 250);
+      if (stocks().length) { render(); back(); return; }
+      if (++tries < 600) setTimeout(wait, tries < 120 ? 250 : 1000);      // v1.4.9: a server slower than 30 seconds, as the Quant view's switch waits
     })();
     W.addEventListener('storage', function (e) { if (e.key === HOLD_KEY || e.key === PEND_KEY || e.key === DONE_KEY || e.key === PAPER_KEY || e.key === LED_KEY) render(); });
   }
