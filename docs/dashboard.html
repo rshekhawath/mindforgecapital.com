@@ -28,7 +28,7 @@
      the way down. Measured on slow 4G: with this hint the first visit's main content comes 0.7 s
      sooner than without it. (The stylesheet stayed inline in this page on purpose: as a file of
      its own it delayed first paint by 0.55 s and saved a repeat visitor nothing that matters.) -->
-<link rel="preload" as="script" href="assets/mfc-dash.js?v=f52da09b">
+<link rel="preload" as="script" href="assets/mfc-dash.js?v=1543926f">
 <script id="mf-v443-early">
 /* V44.3 — START THE MEMBER'S TWO READS AT THE TOP OF THE PAGE. init() sits 76% of the way
    down this file, so on a slow 4G phone the request for the member's picks did not even
@@ -5501,13 +5501,13 @@ html[data-theme="dark"] .new-tag{ color:#34d399; background:rgba(52,211,153,.13)
           @media (max-width:420px){ #notif-email-row input{ flex:1 1 100% !important; } #notif-email-row button{ flex:1 1 100%; min-height:44px; } }</style>
         <div id="notif-success" style="display:none;margin-top:12px;font-size:13px;color:var(--data-strong,#047454);">✓ You’ll be e&#8209;mailed when next month’s picks are published.</div>
         <!-- V42.6 · M12 — the weekly e-mail. Hidden until get_progress lists 'digest' (a
-             backend without set_digest must never be offered a switch that does nothing),
-             and off until the member switches it on. Monthly plans get no rebalance
+             backend without set_digest must never be offered a switch that does nothing).
+             v1.4.8: on until the member turns it off. Monthly plans get no rebalance
              e-mail, so for them this card carries this switch alone (.digest-only). -->
         <div id="digest-row" class="digest-row" hidden>
           <div class="digest-txt">
             <div class="digest-title">Weekly e&#8209;mail</div>
-            <div class="digest-desc">Your portfolio this week, explained: about 120 words each Saturday morning on how it moved against its index and what kind of market it has been. Off unless you switch it on.</div>
+            <div class="digest-desc">On Saturday mornings: how what you hold moved, which names moved it, and what&rsquo;s coming up. It stays on until you turn it off.</div>
           </div>
           <div class="digest-ctl">
             <button type="button" class="notif-switch" id="digest-switch" role="switch"
@@ -6120,7 +6120,7 @@ html[data-theme="dark"] .new-tag{ color:#34d399; background:rgba(52,211,153,.13)
   <span id="toast-msg">Copied</span>
 </div>
 
-<script src="assets/mfc-dash.js?v=f52da09b"></script>
+<script src="assets/mfc-dash.js?v=1543926f"></script>
 <script>
 // MF-SCROLL-PROG v3.4
 (function() {
@@ -8611,7 +8611,7 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
 <script defer src="assets/mfc-gloss.js?v=3"></script>
 <!-- v1.2.2 — SIMPLE2: the rebalance and the holdings (mfc-simple.js). After mfc-orders.js. -->
 <script defer src="assets/mfc-plan.js?v=8"></script>
-<script defer src="assets/mfc-simple.js?v=20"></script>
+<script defer src="assets/mfc-simple.js?v=21"></script>
 <!-- v1.2.0 — the member's home: the month, since you started, the goal, the letter, the record (mfc-ret.js). After mfc-simple.js. -->
 <script defer src="assets/mfc-ret.js?v=13"></script>
 <!-- v1.2.0 — the Quant view's switch. The view itself (assets/mfc-quant.js and .css) loads on the first flip. -->
@@ -8626,10 +8626,10 @@ html[data-theme="dark"] .pmap-grid.mf255-ret .rt-dn3 .pmap-ret{ color:#f87171; }
   function load() {
     if (loading) return loading;
     loading = new Promise(function (res) {
-      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=17'; D.head.appendChild(l);
+      var l = D.createElement('link'); l.rel = 'stylesheet'; l.href = 'assets/mfc-quant.css?v=18'; D.head.appendChild(l);
       // v1.3.0 — Quant view 2 (the dossier, monitor and risk model) rides with the view; the view works without it
       var s2 = D.createElement('script'); s2.src = 'assets/mfc-quant2.js?v=18'; D.body.appendChild(s2);
-      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=24'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
+      var s = D.createElement('script'); s.src = 'assets/mfc-quant.js?v=25'; s.onload = function () { res(true); }; s.onerror = function () { loading = null; res(false); }; D.body.appendChild(s);
     });
     return loading;
   }
@@ -11370,11 +11370,8 @@ var CALM_FOR_ALL_MEMBERS = true;
     var ns = D.getElementById('notif-section');
     if (!_subIsPinned(sub) && ns && ns.style.display !== 'none') {
       var on = (typeof _notifOn !== 'undefined') && !!_notifOn;
-      var dgRow = D.getElementById('digest-row'), dgSw = D.getElementById('digest-switch');
-      var dgAsk = first && on && dgRow && !dgRow.hidden && dgSw && !dgSw.classList.contains('on');   // V44.5
       out.push({ k: 'mail', done: on, h: 'The e\u2011mail when the new list lands',
-        t: (on ? 'On: it arrives the day the list changes.' : 'Off for now. It is the switch in the notification card.') +
-           (dgAsk ? '<span class="su-also">Also a short note each Saturday, for your first months? <button type="button" class="su-link" data-su="digest">Turn it on</button></span>' : ''),
+        t: (on ? 'On: it arrives the day the list changes.' : 'Off for now. It is the switch in the notification card.'),
         a: on ? '' : '<button type="button" class="su-btn" data-su="mail">Go to the switch</button>' });
     }
     return out;
@@ -11419,7 +11416,6 @@ var CALM_FOR_ALL_MEMBERS = true;
     if (k === 'sell') { _sellAuthOk(); return; }
     if (k === 'demat' || k === 'funds' || k === 'fall') { ls('mfc_setup_' + k, '1'); renderSetup(); return; }   // V44.4
     if (k.indexOf('broker:') === 0) { try { setBroker(k.slice(7)); } catch (x) {} ls('mfc_setup_demat', '1'); renderSetup(); return; }   // V44.5
-    if (k === 'digest') { try { toggleDigest(); } catch (x) {} setTimeout(renderSetup, 0); return; }   // V44.5
     if (k === 'match') { try { _rwOpenMatch(); } catch (x) {} return; }
     if (k === 'mail') {
       try { if (window.mfcFootOpen) window.mfcFootOpen(); } catch (x) {}

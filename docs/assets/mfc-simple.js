@@ -883,7 +883,7 @@
     if (a === 'ask') return h + askedHTML(r, rn.m || mine, mo, back());
     var till = !r.expired && until ? ' Your own list stays open until ' + esc(until) + '.' : '';      // v1.4.7: "Your holdings page stays open", and there is no such page once a plan has ended
     if (a === 'off') return h + '<p class="s2-lead">You’re taking ' + mo + ' off.' + till + ' Your amount and holdings are kept for when you’re back: any 1st, in one tap.</p>' + back('Changed your mind?');
-    if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay.' + till + ' We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit() + back('Changed your mind?');
+    if (a === 'stop') return h + '<p class="s2-lead">Done. There’s nothing more to pay.' + till + ' We’ll send one note in 30 days about what changed in your names, then nothing.</p>' + kit(r) + back('Changed your mind?');
     if (a === 'free') return h + '<p class="s2-lead">You’ve moved to MultiAsset. It’s free, and open.</p><div class="s2-act"><button type="button" class="s2-btn s2-pri" data-a="rn-open">Open MultiAsset</button></div>' + back();
     if (rn.step === 'pay' && r.pay) {
       var m = rn.m || mine, pay = inr(pm(m));
@@ -929,9 +929,11 @@
     function back(q) { return '<p class="s2-note">' + (q ? q + ' ' : '') + '<button type="button" class="s2-in-l" data-a="rn-back">Choose again</button></p>'; }
   }
   function touch() { try { return W.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } }
-  function kit() {
-    var n = Object.keys(holdings()).length;
-    return '<p class="s2-note s2-kit"><b>' + (n > 1 ? 'The ' + n + ' stocks you hold are yours.' : 'Your shares are yours.') + '</b> Three calm ways to handle them: keep them and look again in six months; move to the free MultiAsset from the next 1st; or sell over two months to spread the tax.</p>';
+  function kit(r) {
+    var n = Object.keys(holdings()).length, on = paper() || !demo() && paperAll()[String(r.strategy || '').replace(/\u00a0/g, ' ').trim()];
+    // v1.4.8: a member who only watched the list was told how to handle "the 15 stocks you hold"
+    if (on && on.on) return '<p class="s2-note s2-kit"><b>You followed it on paper, so there’s nothing to sell.</b></p>';
+    return '<p class="s2-note s2-kit"><b>' + (n > 1 ? 'The ' + n + ' stocks you hold are yours.' : 'Any shares you hold are yours.') + '</b> Three calm ways to handle them: keep them and look again in six months; move to the free MultiAsset from the next 1st; or sell over two months to spread the tax.</p>';
   }
   /* P3: the owner checks each payment by hand at fixed times (Script Property PAY_CHECK_TIMES, "9 am, 1 pm, 8 pm") */
   function paidLine(r) {

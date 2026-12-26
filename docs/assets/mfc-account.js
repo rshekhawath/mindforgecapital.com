@@ -114,7 +114,7 @@
     h += '<section class="dp-sec acc-card" id="notify" aria-labelledby="acc-nt-h"><h2 id="acc-nt-h">E-mails and messages</h2><ul class="acc-sws">' +
       sw('notify', 'When the list is out', 'An e\u2011mail on the 1st, with the orders' + (mo > 1 ? ', and a reminder on the 28th' : ''), A.notify) +   // v1.4.2: the reminder goes to plans longer than a month
       sw('letter', 'The founder’s letter', 'Once a month: what changed and why', A.letter) +
-      sw('digest', 'The weekly e\u2011mail', 'Saturday morning: your week in one page', A.digest) +
+      sw('digest', 'The weekly e\u2011mail', 'On Saturday mornings: how your holdings moved, and what’s coming up', A.digest) +
       sw('wa', 'WhatsApp on the 1st', 'One message when the list is out', A.wa) + '</ul></section>';
     // 4 · calendar and tax
     h += '<section class="dp-sec acc-card" id="calendar" aria-labelledby="acc-cal-h"><h2 id="acc-cal-h">A reminder in your calendar</h2><p>A repeating event, made on this device. Pick the time that suits you:</p><div class="acc-act">' +

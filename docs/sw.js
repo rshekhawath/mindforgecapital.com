@@ -1083,7 +1083,13 @@
 // the bookings; an older backend's answers are still read.
 // mfc-simple.js?v=20, mfc-simple.css?v=11, mfc-quant.js?v=24, mfc-quant2.js?v=18, mfc-quant.css?v=17, mfc-quant-report.js?v=12, mfc-ret.js?v=13, mfc-ret.css?v=6, mfc-orders.js?v=5,
 // mfc-account.js?v=9, mfc-calc.js?v=407, mfc-company.js?v=4463, mfc-countup.js?v=2462, screener-data.js?v=157, mfc-mine.js?v=4, mfc-offer.js?v=4437, mfc-dash.js by its hash.
-const CACHE = 'mfc-v215';
+// v1.4.8 (mfc-v216): the weekly e-mail is rewritten in the backend (Apps Script Version 55): how a member's own holdings moved, which names moved
+// them, and what's coming up, one e-mail a person. The account page and the privacy page say what it holds and that it is on from 2 January
+// 2027 unless turned off; the dashboard no longer asks. A member who followed on paper is told there is nothing to sell. With larger text the
+// Scanner's count and the Score page's bar, legend and cards are whole, and a class's list share on the Quant view's phone table keeps its
+// separator.
+// mfc-simple.js?v=21, mfc-quant.js?v=25, mfc-quant.css?v=18, mfc-account.js?v=10, mfc-dash.js by its hash.
+const CACHE = 'mfc-v216';
 const ASSET_PATHS = [
   '/login.html',                    // manifest start_url — the installed app's entry
   '/offline.html',                  // offline navigation fallback (see fetch handler)

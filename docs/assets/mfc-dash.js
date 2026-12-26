@@ -7727,6 +7727,7 @@ function restoreNotifState() {
    Shown only once get_progress lists 'digest', so a backend without set_digest is never
    offered a switch that does nothing; until then the card is exactly as it was. The
    server's column Q is the only record of the choice — no device copy to drift from it.
+   v1.4.8: it is on for everyone with a running plan until they turn it off, so the server says 'on' or 'off', never blank.
    Its own action, set_digest: an older backend answers "Invalid action" to it rather
    than flipping the rebalance flag that set_notify writes. */
 window._digestServer = false;   // set by capitalSyncLoad() from get_progress's `features`
