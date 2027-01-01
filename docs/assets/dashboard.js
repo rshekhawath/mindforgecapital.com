@@ -67,7 +67,7 @@
       el('form', {
         novalidate: true, onsubmit: function (e) {
           e.preventDefault(); m.textContent = '';
-          if (t.value.trim().length < 2) { m.textContent = 'Please write an answer first.'; t.focus(); return; }
+          if (t.value.trim().length < 2) { m.textContent = 'Please write an answer first.'; mf.wrong(t); return; }
           mf.busy(b, 'Sending…', function () { return mf.call('reply', { id: a.id, text: t.value }); }).then(function () { window.toast('Your answer is sent.'); load(true); }, function (x) { m.textContent = x.message; });
         }
       }, el('div', { class: 'field' }, el('label', { for: 'ans' }, 'Your answer'), t), m, b));
@@ -169,7 +169,7 @@
     }
     plain();
     return el('article', { class: 'card formcard' },
-      el('p', { class: 'meta' }, a.app.company + ', number ' + a.id + ', sent on ' + show.date(a.received)),
+      el('p', { class: 'meta' }, a.app.company + ', number ' + a.id + ', sent on ' + show.date(a.received).replace(/ /g, '\u00a0')),
       latest ? el('div', { style: 'margin:22px 0 28px' }, track(a)) : null,
       el('h2', {}, msg[0]), msg[1] ? el('p', { style: 'margin-top:8px;color:var(--t2)' }, msg[1]) : null, msg[2] || null,
       talk.length && a.status !== 'asked' ? el('details', { class: 'fold', style: 'margin-top:22px' }, el('summary', {}, 'Questions and answers so far'), el('ul', { class: 'log' }, talk.map(function (l) { return el('li', {}, el('time', {}, show.date(l.t)), l.w === 'me' ? 'Sagar: ' : 'You: ', said(l.x)); }))) : null,

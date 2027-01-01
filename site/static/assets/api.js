@@ -62,12 +62,23 @@
     return f().then(function (r) { btn.disabled = false; btn.textContent = old; return r; }, function (e) { btn.disabled = false; btn.textContent = old; throw e; });
   }
 
+  /** Marks a field as wrong, in red and for screen readers, until something else is entered. */
+  function wrong(x) {
+    x.setAttribute('aria-invalid', 'true');
+    x.addEventListener('input', function () { x.removeAttribute('aria-invalid'); }, { once: true });
+    x.focus();
+  }
+
   /**
    * The two sign-in steps. o: {why:'apply'|'', email: fixed address or '', button: text, done: function(session)}
    */
   function signIn(box, o) {
     var msg = el('p', { class: 'msg', role: 'alert' });
-    function say(t) { msg.textContent = t || ''; }
+    function say(t, field) {
+      [].forEach.call(box.querySelectorAll('[aria-invalid]'), function (x) { x.removeAttribute('aria-invalid'); });
+      msg.textContent = t || '';
+      if (field) wrong(field);
+    }
 
     function askMail(prefill) {
       box.textContent = '';
@@ -77,8 +88,8 @@
         novalidate: true, onsubmit: function (e) {
           e.preventDefault(); say('');
           var mail = inp.value.trim();
-          if (!/^\S+@\S+\.\S{2,}$/.test(mail)) { say('Please type your email address.'); inp.focus(); return; }
-          busy(btn, 'Sending…', function () { return call('code', { email: mail, why: o.why || '' }); }).then(function () { askCode(mail); }, function (x) { x.code === 'wait' ? askCode(mail, x.message) : say(x.message); });
+          if (!/^\S+@\S+\.\S{2,}$/.test(mail)) { say('Please type your email address.', inp); return; }
+          busy(btn, 'Sending…', function () { return call('code', { email: mail, why: o.why || '' }); }).then(function () { askCode(mail); }, function (x) { x.code === 'wait' ? askCode(mail, x.message) : say(x.message, x.code === 'email' && inp); });
         }
       }, el('div', { class: 'field' }, el('label', { for: 'si-mail' }, 'Your email address'), o.hint ? el('span', { class: 'hint' }, o.hint) : null, inp), msg, btn));
       if (prefill) { inp.focus(); inp.select(); } // back from the code: type the other address straight away
@@ -98,8 +109,8 @@
         novalidate: true, onsubmit: function (e) {
           e.preventDefault(); say('');
           var c = inp.value.replace(/\D/g, '');
-          if (c.length !== 6) { say('The code has six digits.'); inp.focus(); return; }
-          busy(btn, 'Checking…', function () { return call('verify', { email: mail, code: c }).then(function (r) { return o.done(session.set(r)); }); }).catch(function (x) { say(x.message); inp.select(); });
+          if (c.length !== 6) { say('The code has six digits.', inp); return; }
+          busy(btn, 'Checking…', function () { return call('verify', { email: mail, code: c }).then(function (r) { return o.done(session.set(r)); }); }).catch(function (x) { say(x.message, /^(code|expired)$/.test(x.code) && inp); inp.select(); });
         }
       },
         el('div', { class: 'field' }, el('label', { for: 'si-code' }, 'Six-digit code'),
@@ -123,8 +134,8 @@
   // ── words for dates and amounts ───────────────────────────────────────────
   function fmt(t, o) { return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Asia/Kolkata' }, o)).format(new Date(t)); }
   var show = {
-    day: function (t) { return fmt(t, { weekday: 'long', day: 'numeric', month: 'long' }); },
-    date: function (t) { return fmt(t, { day: 'numeric', month: 'long', year: 'numeric' }); },
+    day: function (t) { return fmt(t, { weekday: 'long', day: 'numeric', month: 'long' }).replace(/(\d) /, '$1\u00a0'); }, // the day and the month stay on one line
+    date: function (t) { return fmt(t, { day: 'numeric', month: 'long', year: 'numeric' }).replace(/(\d) /, '$1\u00a0'); },
     time: function (t) { return fmt(t, { hour: 'numeric', minute: '2-digit', hour12: true }).replace(/\s?([ap])\.?m\.?$/i, function (m, x) { return '\u00a0' + x.toLowerCase() + 'm'; }); }, // the hour and am or pm stay on one line
     key: function (t) { return fmt(t, { year: 'numeric', month: '2-digit', day: '2-digit' }).split('/').reverse().join('-'); },
     rupees: function (n) {
@@ -135,7 +146,7 @@
     }
   };
 
-  // Every question of the form, in order: used by the summary, the founder's page and the owner's page
+  // Every question of the form, in order: used by the summary, the founder's page, the owner's page and the owner's list
   var QUESTIONS = [
     ['stage', 'Where you are', function (v) { return v === 'revenue' ? 'First revenue' : 'Prototype or first users'; }], ['line', 'In one line'], ['sector', 'Field'], ['url', 'Link'],
     ['what', 'What you make, and for whom'], ['since', 'Working on it for'], ['instead', 'What people use today, and why they would switch'], ['edge', 'What is hard to copy'], ['learned', 'What surprised you'],
@@ -159,5 +170,5 @@
   }
   function link(u) { return /^https?:\/\//i.test(u) ? el('a', { href: u, target: '_blank', rel: 'noopener noreferrer nofollow' }, u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')) : u; }
 
-  window.mf = { el: el, call: call, busy: busy, session: session, signIn: signIn, show: show, answers: answers, link: link, local: local };
+  window.mf = { el: el, call: call, busy: busy, wrong: wrong, session: session, signIn: signIn, show: show, questions: QUESTIONS, answers: answers, link: link, local: local };
 })();

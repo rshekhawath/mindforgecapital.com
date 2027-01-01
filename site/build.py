@@ -34,7 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 DOCS = os.path.join(ROOT, 'docs')
 SITE = 'https://mindforgecapital.com'
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 CHECKED, CHECKED_ISO = '30 December 2026', '2026-12-30'
 
 TOPICS = [
@@ -47,6 +47,9 @@ TOPICS = [
     ('running', 'Running it', 'Runway, first hires, shares for the team, and what to do when it goes wrong.', 'gauge'),
 ]
 TOPIC = {t[0]: t for t in TOPICS}
+# the documents an investor asks for: the same list as in the Excel file, read from make_downloads.py
+CHECKLIST = next(ast.literal_eval(n.value) for n in ast.parse(open(os.path.join(HERE, 'make_downloads.py'), encoding='utf-8').read()).body
+                 if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'CHECKLIST')
 
 ERRORS = []
 # The address shown to the public. The owner gives it once (--contact); later builds take it from the
@@ -451,90 +454,119 @@ def emblem(topic, cls='', href=''):
     return a + icon(TOPIC[topic][3]) + ('</a>' if href else '</span>')
 
 
-# ── small pictures, 320 by 210. The classes in site.css give them the colours of the light and the dark look,
-#    the shades (#ga blue, #gd dark blue, #gm mint) and the soft shadow (#bl) come from DEFS, once per page ──
-DEFS = ('<svg class="defs" aria-hidden="true" width="0" height="0"><defs>'
-        + ''.join('<linearGradient id="%s" x1="0" y1="0" x2=".5" y2="1"><stop stop-color="%s"/><stop offset="1" stop-color="%s"/></linearGradient>' % x
-                  for x in (('ga', '#5b93ff', '#1a50d8'), ('gd', '#1b45b4', '#0a1b5c'), ('gm', '#7ff5e1', '#23c4b0'), ('gc', '#22b8cf', '#0b6f86')))
-        + '<linearGradient id="gs"><stop stop-color="#0a1b5c" stop-opacity="0"/><stop offset="1" stop-color="#0a1b5c" stop-opacity=".2"/></linearGradient><filter id="bl" x="-25%" y="-25%" width="150%" height="160%"><feGaussianBlur stdDeviation="8"/></filter></defs></svg>')
+# ── small scenes with real words: a piece of the form, a letter, a calendar, the files. The words are those of the site itself and of the
+#    example company in the templates (Kirana AI, which is invented). Every size is in em, so a scene grows and shrinks as one piece ──
+def _at(x, y, w, turn=0):
+    return 'style="left:%gem;top:%gem;width:%gem%s"' % (x, y, w, ';transform:rotate(%gdeg)' % turn if turn else '')
 
 
-def _lines(cls, x, w, ys):
-    return ''.join('<path class="%s" d="M%g %gh%g"/>' % (cls, x, y, (w[i % len(w)] if isinstance(w, list) else w)) for i, y in enumerate(ys))
+def _paper(place, body, cls=''):
+    return '<span class="vp%s" %s>%s</span>' % (cls and ' ' + cls, place, body)
 
 
-def _box(x, y, w, h, r=14, look='class="s"'):
-    """A sheet of paper, or a window, with its shadow"""
-    return ('<rect class="sh" x="%g" y="%g" width="%g" height="%g" rx="%g" filter="url(#bl)"/><rect %s x="%g" y="%g" width="%g" height="%g" rx="%g"/>'
-            % (x + 5, y + 13, w - 10, h - 6, r, look, x, y, w, h, r))
+FACE = '<img src="/assets/sagar-s.webp" width="32" height="32" alt="">'
 
 
-def _person(x, y, head, body):
-    return '<circle cx="%d" cy="%d" r="17" fill="%s"/><path d="M%d %dc4-24 18-33 34-33s30 9 34 33z" fill="%s"/>' % (x, y, head, x - 34, y + 58, body)
+def _slide(place, title, line, foot, cls=''):
+    return _paper(place, '<b>%s</b><span>%s</span><small>%s</small>' % (title, line, foot), 'vd' + cls)
 
 
-def _tick(x, y, r=12, look='fill="url(#ga)"', cls='wl'):
-    return '<circle cx="%g" cy="%g" r="%g" %s/><path class="%s" d="M%g %gl%g %g %g %g"/>' % (x, y, r, look, cls, x - r * .46, y + r * .04, r * .34, r * .36, r * .6, r * -.72)
+def _letter(place):
+    rows = (('Shops active', '58', '49'), ('Paying', '21', '18'), ('Income', '₹10,500', '₹9,000'), ('In the bank', '₹22 lakh', '₹23.8 lakh'))
+    return _paper(place, '<b class="vt">Kirana AI, February 2027</b><span class="vg three">%s</span><b class="vl">Went well</b><span>First four shops in Ajmer, all through one wholesaler</span><b class="vl">One request</b><span>Who knows someone at a wholesaler in Kota or Udaipur?</span>'
+                  % ''.join('<span>%s</span><b>%s</b><span>%s</span>' % r for r in (('', 'February', 'January'),) + rows), 'vs')
 
 
-PICS = {
-    'form': '<g transform="rotate(-4 160 120)">' + _box(66, 26, 182, 236)
-            + ''.join('<rect %s x="%d" y="46" width="21" height="6" rx="3"/>' % ('fill="url(#ga)"' if k < 2 else 'class="f"', 84 + 25 * k) for k in range(6))
-            + _lines('d', 88, 46, [76]) + '<rect class="o" x="84" y="88" width="146" height="28" rx="8"/>' + _lines('l', 98, 84, [102])
-            + _lines('d', 88, 70, [136]) + '<rect class="ao" x="84" y="148" width="146" height="32" rx="8"/>' + _lines('l', 98, 46, [164]) + '<path d="M153 156v16" stroke="#2b63ee" stroke-width="2.5" stroke-linecap="round"/>'
-            + _lines('d', 88, 38, [200]) + '<rect class="o" x="84" y="212" width="146" height="28" rx="8"/></g>'
-            '<g transform="translate(204 140) rotate(40)"><rect class="sh" x="-7" y="-76" width="20" height="104" rx="4" filter="url(#bl)"/><rect fill="url(#ga)" x="-10" y="-92" width="20" height="104" rx="4"/><path fill="#fff" opacity=".28" d="M-6 -72h5v84h-5z"/><path fill="url(#gm)" d="M-10 -76v-12a4 4 0 0 1 4-4H6a4 4 0 0 1 4 4v12z"/><path class="g" d="M-10 12h20L0 37z"/><path class="n" d="M-3.600 28h7.200L0 37z"/></g>',
-    'read': _box(62, 18, 168, 216) + _lines('d', 82, 66, [46]) + _lines('l', 82, [130, 108], [70, 88]) + '<rect fill="url(#gm)" x="74" y="101" width="144" height="22" rx="7" opacity=".6"/>' + _lines('d', 83, 118, [112])
-            + _lines('l', 82, [130, 114, 130, 84], [137, 155, 173, 191])
-            + '<path d="M197 155l30 30" stroke="#0a1b5c" stroke-width="16" stroke-linecap="round"/><path d="M203 161l23 23" stroke="url(#ga)" stroke-width="9" stroke-linecap="round"/><circle cx="167" cy="125" r="42" fill="#fff" fill-opacity=".3" stroke="url(#ga)" stroke-width="10"/><path d="M143 112a28 28 0 0 1 21-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".9"/>'
-            '<path fill="url(#gd)" d="M226 26h42a16 16 0 0 1 16 16v28a16 16 0 0 1-16 16h-18l-18 18V86h-6a16 16 0 0 1-16-16V42a16 16 0 0 1 16-16z"/><text class="tw" x="247" y="69" text-anchor="middle" style="font-size:36px">?</text>',
-    'talk': _box(32, 36, 256, 150, 18, 'fill="url(#gd)"')
-            + '<clipPath id="pv1"><rect x="44" y="48" width="112" height="102" rx="12"/></clipPath><clipPath id="pv2"><rect x="164" y="48" width="112" height="102" rx="12"/></clipPath>'
-            '<g clip-path="url(#pv1)"><path fill="url(#ga)" d="M44 48h112v102H44z"/>' + _person(100, 94, '#dbe8ff', '#fff') + '</g><g clip-path="url(#pv2)"><path fill="url(#gc)" d="M164 48h112v102H164z"/>' + _person(220, 94, '#d3f5f0', '#0a1b5c') + '</g>'
-            '<rect x="44" y="48" width="112" height="102" rx="12" fill="none" stroke="#2dd4bf" stroke-width="3"/><circle cx="138" cy="168" r="8.500" fill="#4a68b8"/><circle cx="160" cy="168" r="8.500" fill="#4a68b8"/><circle class="r" cx="182" cy="168" r="8.500"/>'
-            + _box(168, 14, 92, 42, 13) + '<circle cx="187" cy="35" r="7.5" fill="none" stroke="#2b63ee" stroke-width="2.6"/><path d="M187 30.8v4.6l3 1.8" fill="none" stroke="#2b63ee" stroke-width="2.6" stroke-linecap="round"/><text x="201" y="40.5" style="font-size:15.5px">30 min</text>',
-    'answer': '<rect class="sh" x="72" y="112" width="180" height="90" rx="14" filter="url(#bl)"/><path fill="#1238a6" d="M66 100L148 45a21 21 0 0 1 24 0l82 55v86a14 14 0 0 1-14 14H80a14 14 0 0 1-14-14z"/>'
-              '<rect class="s" x="84" y="18" width="152" height="150" rx="12"/>' + _tick(114, 54, 14) + '<text x="140" y="62" style="font-size:23px;font-weight:700">Yes</text><circle class="o" cx="114" cy="92" r="13"/><text class="tq" x="140" y="100" style="font-size:23px;font-weight:700">No</text>'
-              '<path fill="url(#ga)" d="M66 104l84 51a19 19 0 0 0 20 0l84-51v82a14 14 0 0 1-14 14H80a14 14 0 0 1-14-14z"/><path fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" d="M71 196l62-50M249 196l-62-50"/>',
-    'deck': '<g transform="rotate(-7 160 110)">' + _box(54, 32, 204, 128, 12, 'fill="url(#ga)"') + '</g><g transform="rotate(2 160 110)">' + _box(60, 44, 204, 130, 12)
-            + _lines('d', 80, 96, [70]) + _lines('l', 80, [72, 58, 66], [92, 110, 128]) + '<path class="f" d="M172 148h74v5h-74z"/><rect fill="url(#ga)" x="178" y="118" width="14" height="30" rx="4"/><rect fill="url(#ga)" x="199" y="104" width="14" height="44" rx="4"/><rect fill="url(#gm)" x="220" y="82" width="14" height="66" rx="4"/>'
-            '<circle cx="84" cy="154" r="4" fill="#2b63ee"/><circle class="f" cx="97" cy="154" r="4"/><circle class="f" cx="110" cy="154" r="4"/></g>',
-    'plan': _box(46, 22, 228, 214) + '<path fill="url(#ga)" d="M46 36a14 14 0 0 1 14-14h200a14 14 0 0 1 14 14v18H46z"/>' + ''.join('<path d="M%d 38h26" stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".85"/>' % x for x in (138, 188, 238))
-            + ''.join('<path class="o" d="M46 %dh228"/>' % y for y in (80, 106, 132)) + '<path class="o" d="M126 54v104M176 54v104M226 54v104M46 158h228"/>'
-            + _lines('d', 60, 48, [67, 93, 119, 145]) + ''.join('<rect x="%d" y="%d" width="48" height="24" fill="#ffe49a"/>' % (x, y) for x, y in ((127, 55), (127, 81), (177, 55)))
-            + ''.join(_lines('l', x, 26, [y]) for x, y in ((138, 67), (138, 93), (188, 67), (138, 119), (188, 93), (188, 119), (238, 67), (238, 93), (238, 119), (138, 145), (188, 145), (238, 145)))
-            + '<path fill="url(#gm)" opacity=".3" d="M60 174l34 8 34 2 34 10 34-18 34 4 30-14v54H60z"/><path fill="none" stroke="#2b63ee" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round" d="M60 174l34 8 34 2 34 10 34-18 34 4 30-14"/>',
-    'letter': _box(74, 16, 176, 222) + _lines('d', 94, 74, [42]) + _lines('l', 94, 44, [60]) + '<circle cx="222" cy="50" r="14" fill="url(#ga)"/>'
-              + ''.join('<rect class="f" x="%d" y="78" width="44" height="38" rx="9"/><path d="M%d 97l%d %d" fill="none" stroke="%s" stroke-width="4.500" stroke-linecap="round"/>' % (92 + 49 * k, 103 + 49 * k, 22, (-8, -11, 6)[k], ('#2b63ee', '#23b8a4', '#ef8a2b')[k]) for k in range(3))
-              + _lines('l', 94, [132, 112, 126], [136, 154, 172]) + '<rect fill="url(#gm)" x="88" y="186" width="146" height="23" rx="8" opacity=".6"/>' + _lines('d', 98, 104, [197.5]),
-    'checks': _box(56, 16, 208, 222) + ''.join(('<rect fill="url(#ga)" x="76" y="%d" width="25" height="25" rx="8"/><path class="wl" d="M82.500 %gl4.500 4.700 8.500-9.500"/>' % (34 + 38 * k, 47 + 38 * k) if k < 3 else '<rect class="o" x="77" y="%d" width="23" height="23" rx="7"/>' % (35 + 38 * k))
-              + _lines('d' if k < 3 else 'l', 116, 62 + 14 * (k % 3), [41 + 38 * k]) + _lines('l', 116, 122 - 18 * (k % 2), [55 + 38 * k]) for k in range(5)),
-    'calc': _box(40, 24, 168, 162) + ''.join(_lines('d', 60, (52, 38, 60)[k], [46 + 44 * k]) + '<rect class="%s" x="58" y="%d" width="124" height="24" rx="7"/><text class="tb" x="67" y="%g" style="font-size:14px">₹</text>' % ('ao' if not k else 'o', 56 + 44 * k, 73 + 44 * k) + _lines('l', 86, (62, 44, 54)[k], [68 + 44 * k]) for k in range(3))
-            + _box(148, 66, 140, 126, 16, 'fill="url(#gd)"') + '<path d="M166 92h58" stroke="#fff" stroke-width="10" stroke-linecap="round"/><path d="M166 110h38" stroke="#7ff5e1" stroke-width="6" stroke-linecap="round"/><path d="M166 132h104M166 152h104M166 172h104" stroke="#fff" stroke-opacity=".17" stroke-width="1.500"/>'
-            '<path fill="url(#gm)" opacity=".25" d="M166 128c18 3 26 4 38 14s26 14 34 18 14 8 22 12h-94z"/><path fill="none" stroke="#2dd4bf" stroke-width="4" stroke-linecap="round" d="M166 128c18 3 26 4 38 14s26 14 34 18 14 8 22 12"/><circle cx="260" cy="172" r="6" fill="#fff" stroke="#2dd4bf" stroke-width="4"/>',
-    'route': '<path d="M36 182c62 0 34-62 92-62s44-54 96-54c24 0 34-10 40-22" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="26" stroke-linecap="round"/><path d="M36 182c62 0 34-62 92-62s44-54 96-54c24 0 34-10 40-22" fill="none" stroke="#7ff5e1" stroke-width="3.500" stroke-dasharray="1 11" stroke-linecap="round"/>'
-             + ''.join(('<circle class="sh" cx="%d" cy="%d" r="19" filter="url(#bl)"/><circle cx="%d" cy="%d" r="21" fill="%s"/>' % (x, y + 9, x, y, 'url(#gm)' if k < 2 else '#fff')) + ('<path d="M%g %gl6 6 11-12.500" fill="none" stroke="#063b3a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' % (x - 8.5, y + .5) if k < 2 else '<text class="tb" x="%d" y="%d" text-anchor="middle" style="font-size:20px;font-weight:700">%d</text>' % (x, y + 7, k + 1))
-                       for k, (x, y) in enumerate(((42, 181), (128, 120), (214, 67))))
-             + '<path d="M270 62V4" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path fill="url(#gm)" d="M273 5h42l-10 13 10 13h-42z"/>',
-    'words': '<path class="sh" d="M36 66h248v118H36z" filter="url(#bl)"/><path fill="#1238a6" d="M34 44h252v136H34z"/>' + ''.join('<rect x="282" y="%d" width="15" height="17" rx="4" fill="%s"/>' % (50 + 21 * k, c) for k, c in enumerate(('#ffc257', '#8ab4ff', '#ff9bba', '#c0acff', '#46e3ca', '#aede62')))
-             + '<path class="s" d="M160 48C134 30 82 28 42 36v134c40-8 92-6 118 12z"/><path class="s" d="M160 48c26-18 78-20 118-12v134c-40-8-92-6-118 12z"/><path d="M160 48v134" stroke="#b9c8e6" stroke-width="2"/><path fill="url(#gs)" d="M160 48c-12-8-26-11-40-13v134c14 2 28 6 40 13z"/>'
-             '<text class="tb" x="62" y="98" style="font-size:50px;font-weight:700">Aa</text>' + _lines('l', 64, [72, 60, 68], [122, 138, 154]) + '<rect fill="url(#gm)" x="178" y="58" width="82" height="20" rx="6" opacity=".65"/>' + _lines('d', 185, 58, [68]) + _lines('l', 182, [74, 60], [92, 107]) + _lines('d', 185, 44, [128]) + _lines('l', 182, [74, 52], [143, 158]),
-    'ask': '<path class="sh" d="M56 44h146v78H56z" filter="url(#bl)"/><path fill="url(#ga)" d="M70 20h112a22 22 0 0 1 22 22v44a22 22 0 0 1-22 22H98l-28 24v-24a22 22 0 0 1-22-22V42a22 22 0 0 1 22-22z"/><text class="tw" x="126" y="84" text-anchor="middle" style="font-size:56px;font-weight:700">?</text>'
-           '<path class="sh" d="M124 112h150v80H124z" filter="url(#bl)"/><path class="s" d="M140 92h118a22 22 0 0 1 22 22v44a22 22 0 0 1-22 22v24l-28-24h-90a22 22 0 0 1-22-22v-44a22 22 0 0 1 22-22z"/>' + _tick(146, 122, 12, 'fill="url(#gm)"', 'wk') + _lines('d', 170, 74, [122]) + _lines('l', 140, [112, 78], [142, 159]),
-    'lock': _box(62, 16, 158, 184) + _lines('d', 82, 64, [44]) + _lines('l', 82, [116, 96, 116, 72, 60, 52], [68, 86, 104, 122, 140, 158]) + '<path d="M176 116V94a29 29 0 0 1 58 0v22" fill="none" stroke="#dbe7ff" stroke-width="13"/><path d="M176 116V94a29 29 0 0 1 58 0v22" fill="none" stroke="#8fb2ff" stroke-width="3"/>'
-            + _box(150, 108, 110, 86, 18, 'fill="url(#ga)"') + '<circle cx="205" cy="143" r="11" fill="#fff"/><path d="M205 146v20" stroke="#fff" stroke-width="8" stroke-linecap="round"/>',
-    'doc': _box(68, 14, 170, 192) + _lines('d', 90, 82, [44]) + _lines('l', 90, [126, 110, 126, 92], [70, 88, 106, 124]) + '<path d="M92 170c8-22 18-24 16-8s10 6 14-4 10-4 9 4 8 4 20-1" fill="none" stroke="#2b63ee" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/><path class="o" d="M90 184h78"/>'
-           + '<path fill="#23c4b0" d="M204 168l-8 40 22-13 22 13-8-40z"/>' + '<circle class="sh" cx="218" cy="166" r="28" filter="url(#bl)"/><circle cx="218" cy="156" r="33" fill="url(#gm)"/><circle cx="218" cy="156" r="25" fill="none" stroke="#063b3a" stroke-opacity=".45" stroke-width="2" stroke-dasharray="3 4"/><path class="wk" d="M206 156.500l8.500 9 15.500-18"/>',
-    'lost': '<g transform="rotate(-7 110 110)"><path class="sh" d="M34 66h122v104H34z" filter="url(#bl)"/><path class="s" d="M42 48h112l-8 14 12 12-14 14 12 14-14 14 12 14-12 14 4 10H42a12 12 0 0 1-12-12V60a12 12 0 0 1 12-12z"/><path fill="url(#ga)" d="M42 48h8v106h-8a12 12 0 0 1-12-12V60a12 12 0 0 1 12-12z"/>' + _lines('d', 66, 58, [72]) + _lines('l', 66, [66, 54], [96, 114]) + _lines('l', 66, 36, [136])
-            + '</g><g transform="translate(20 10) rotate(8 220 110)"><path class="sh" d="M170 66h118v104H170z" filter="url(#bl)"/><path class="s" d="M168 48h108a12 12 0 0 1 12 12v82a12 12 0 0 1-12 12H164l-4-10 12-14-12-14 14-14-12-14 14-14-12-12z"/><rect x="190" y="84" width="82" height="38" rx="7" fill="none" stroke="#0a1431" stroke-width="3"/><text x="231" y="111" text-anchor="middle" style="font-size:25px;font-weight:700">404</text>' + _lines('l', 196, 62, [66]) + '<path class="o" d="M196 138h70"/></g>',
+def _checks(place, n):
+    docs = [d for _, group in CHECKLIST for d, _ in group]
+    return _paper(place, '<b class="vt">Documents an investor asks for</b>' + ''.join('<span class="vk%s">%s</span>' % ('' if k < 3 else ' no', esc(d.partition(' (')[0])) for k, d in enumerate(docs[:n])), 'vs')
+
+
+def _plan(place):
+    rows = (('Month', '1', '2', '3', '4'), ('Customers', '48', '54', '60', '66'), ('Income', '22,580', '25,677', '28,650', '31,504'), ('Costs together', '2,86,774', '1,87,703', '1,88,595', '1,89,451'),
+            ('New money', '0', '31,00,000', '0', '0'), ('In the bank', '35,806', '29,73,780', '28,13,835', '26,55,887'))
+    ask = (('In the bank today', '3,00,000'), ('New money', '31,00,000'), ('Customers today', '42'))
+    return _paper(place, '<b class="vt">Plan for 18 months</b><span class="vg two">%s</span><span class="vg five">%s</span>' % (
+        ''.join('<span>%s</span><b class="y">%s</b>' % r for r in ask), ''.join('<b>%s</b>' % r[0] + ''.join('<span>%s</span>' % c for c in r[1:]) for r in rows)), 'vs')
+
+
+def runway(cash, out, inc, grow):
+    """The balance month by month until it is used up: the same sum as in tools.js"""
+    bal, end = [cash], None
+    while end is None and len(bal) < 61:
+        lost = out - inc
+        if bal[-1] < lost:
+            end = len(bal) - 1 + bal[-1] / lost
+        bal.append(bal[-1] - lost)
+        inc *= 1 + grow / 100
+    return bal, end
+
+
+def _result(place):
+    bal, end = runway(30e5, 4e5, 1e5, 5)  # the numbers that stand in the calculator when it is opened
+    X, Y = (lambda i: 6 + 168 * i / (end + 1)), (lambda v: 8 + 62 * (1 - v / 30e5))
+    pts = [(X(i), Y(v)) for i, v in enumerate(bal) if i < end] + [(X(end), Y(0))]
+    d = 'M' + 'L'.join('%.1f %.1f' % p for p in pts)
+    return _paper(place, '<b>%d months</b><span>of runway</span><svg viewBox="0 0 180 80" fill="none"><path d="M6 8h168M6 39h168" stroke="#fff" stroke-opacity=".14"/><path d="M6 70h168" stroke="#fff" stroke-opacity=".5"/>'
+                  '<path d="%sL6 70z" fill="#2dd4bf" fill-opacity=".2"/><path d="%s" stroke="#2dd4bf" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="%.1f" cy="70" r="4.500" fill="#0b1636" stroke="#2dd4bf" stroke-width="3"/></svg>' % (int(end), d, d, X(end)), 'vn')
+
+
+def _word(name):
+    for ln in open(os.path.join(HERE, 'glossary.txt'), encoding='utf-8'):
+        p = [x.strip() for x in ln.split(' | ')]
+        if p[0] == name:
+            return '<b class="vt">%s</b><span>%s</span>' % (esc(name), inline(p[1]))
+    err('a picture shows a word that is not in the glossary: ' + name)
+    return ''
+
+
+def _torn(side):
+    return ('<span class="cq %s"><span class="cq-top"><img src="/assets/mark.webp" width="42" height="36" alt="">MindForge Capital</span><span class="cq-l">Pay<b>Nobody we know</b></span>'
+            '<span class="cq-m"><span class="cq-l">Rupees<b>Four hundred and four</b></span><span class="cq-n"><span>₹</span><b>404</b></span></span><span class="cq-e">SPECIMEN 0000 0404 NOT A REAL CHEQUE</span></span>' % side)
+
+
+ROUTE = ('<svg viewBox="0 0 320 214" fill="none"><path d="M36 184c62 0 34-62 92-62s44-54 96-54c24 0 34-10 40-22" stroke="#fff" stroke-opacity=".16" stroke-width="28" stroke-linecap="round"/><path d="M36 184c62 0 34-62 92-62s44-54 96-54c24 0 34-10 40-22" stroke="#7ff5e1" stroke-width="3.500" stroke-dasharray="1 11" stroke-linecap="round"/>'
+         + ''.join('<circle cx="%d" cy="%d" r="21" fill="%s"/>' % (x, y, '#2dd4bf' if k < 2 else '#fff') + ('<path d="M%g %gl6 6 11-12.500" stroke="#063b3a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' % (x - 8.5, y + .5) if k < 2 else '<text x="%d" y="%d" text-anchor="middle">%d</text>' % (x, y + 7, k + 1))
+                   for k, (x, y) in enumerate(((42, 183), (128, 122), (214, 69))))
+         + '<path d="M270 64V8" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path fill="#2dd4bf" d="M273 9h42l-10 13 10 13h-42z"/></svg>')
+
+SCENES = {
+    'form': lambda: _paper(_at(3.1, 1.7, 20.5, -1.5), '<b class="vl">What it is, in one line</b><span class="vf on">Small shops film a shelf and get their stock list.<i></i></span><b class="vl">Where can I try it?</b><span class="vf">kirana-ai.example</span><span class="vk">Saved on this device</span>'),
+    'read': lambda: _paper(_at(2, 1.5, 19.6, -1), '<b class="vl">Who uses it, and how?</b><span>58 shops used it last week, and <mark>21 of them pay</mark>. Most film their shelves after closing.</span>')
+            + _paper(_at(6.6, 10.1, 18.2, 1.2), FACE + '<span>How did the last three find you?</span>', 'vq'),
+    'talk': lambda: _paper(_at(2.9, 1.7, 20.9, -1), '<span class="vday"><b>Thursday</b>14 January</span><span class="vg vtimes"><i>10:00 am</i><i>10:30 am</i><i class="on">11:00 am</i><i>2:00 pm</i><i>3:30 pm</i><i>4:30 pm</i></span><span class="vm">%sGoogle Meet, 30 minutes</span>' % icon('video')),
+    'answer': lambda: '<span class="vr"><i>Sent</i><i>Reading</i><i>Call</i><i>Decision</i></span>' + _paper(_at(2.6, 5.4, 21.5, -1), '<span class="vw">%s<b>Sagar Shekhawath</b><span>to you</span></span><b class="vy">Yes to Kirana AI</b><span>I would like to invest in Kirana AI.</span>' % FACE),
+    'agenda': lambda: _paper(_at(2.4, 1.6, 21.9, 1.2), '<b class="vt">Thirty minutes</b><span class="vb"><i></i><i></i><i></i><i></i></span>' + ''.join('<span class="ve"><b>%s</b>%s</span>' % x for x in (('2 min', 'What you make, and for whom'), ('10 min', 'You show the product'), ('10 min', 'My questions'), ('The rest', 'Your questions to me')))),
+    'calc': lambda: _paper(_at(1.7, 1.5, 14.6), ''.join('<b class="vl">%s</b><span class="vf"><em>₹</em>%s</span>' % x for x in (('In the bank today', '30,00,000'), ('Going out each month', '4,00,000'), ('Coming in each month', '1,00,000')))) + _result(_at(12.6, 4.5, 12.8)),
+    'deck': lambda: _slide(_at(5.1, .7, 19.2, 3), 'Film the shelf, get the list, order in one tap', '', '', ' lt') + _slide(_at(2.1, 5.8, 19.4, -2), 'Kirana AI', 'We turn a film of a shelf into a stock list for small shops', 'Asha Rao &nbsp; January 2027'),
+    'plan': lambda: _plan(_at(1.6, 1.3, 33)),
+    'letter': lambda: _letter(_at(3.4, 1.3, 21.5, 1)),
+    'checks': lambda: _checks(_at(3.6, 1.3, 19.5, -1), 9),
+    'files': lambda: _letter(_at(.9, 1.6, 16, -5)) + _checks(_at(10.2, 1.2, 15.6, 5), 8) + _slide(_at(4.2, 6.6, 17.6, -1), 'Kirana AI', 'A stock list from a film of a shelf', 'Asha Rao &nbsp; January 2027'),
+    'words': lambda: _paper(_at(3.4, .6, 21, 3), '&nbsp;', 'vz') + _paper(_at(2.2, 1.2, 21.6, -1.5), _word('Runway') + _word('Dilution') + _word('Vesting'), 'vo'),
+    'ask': lambda: _paper(_at(1.6, 1.8, 16.4, -2), '<b>Is there any fee?</b>', 'vi') + _paper(_at(6.4, 7.5, 18.4, 1), FACE + '<span>None, at any point.</span>', 'vq'),
+    'label': lambda: _paper(_at(3, 1.4, 20.6, 1.5), '<b class="vt">In short</b>' + ''.join('<span class="vk">%s</span>' % x for x in ('No advertising', 'No cookies', 'Nobody is followed', 'You can delete everything yourself')), 'vo'),
+    'doc': lambda: _paper(_at(3.2, 1.3, 20.4, -1.5), '<b class="vt">An invitation to talk</b><span>It does not oblige you or me to anything. Only a document we have both signed does that.</span><span class="vj"><i>You</i><i>Me</i></span>', 'vo'),
+    'lost': lambda: _torn('lf') + _torn('rg'),
+    'route': lambda: ROUTE,
 }
 
 
 def pic(name):
-    if name not in PICS:
+    if name not in SCENES:
         err('unknown picture: ' + name)
         return ''
-    return '<svg class="pic" viewBox="0 0 320 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">%s</svg>' % PICS[name]
+    return '<span class="v v-%s" aria-hidden="true"><span>%s</span></span>' % (name, SCENES[name]())
+
+
+def note(key, href='', tag='h3'):
+    """A topic of the library as a banknote: with its own colour and ornament, and the number of its guides as its value"""
+    _, name, line, _ = TOPIC[key]
+    n = len(in_topic(key))
+    value = ('<svg class="nv" viewBox="0 0 %d 74" aria-hidden="true"><defs><pattern id="h-%s" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><path d="M0 1h4" stroke="currentColor" stroke-width="1.500"/></pattern></defs>'
+             '<text x="1" y="71" fill="url(#h-%s)" stroke="currentColor" stroke-width="2">%d</text></svg>' % (62 if n < 10 else 124, key, key, n))
+    return '<%s class="nt t-%s"%s>%s<span class="val">%s<span class="vh">%d </span>guides</span><%s>%s</%s><p>%s</p></%s>' % (
+        'a' if href else 'div', key, ' href="%s"' % href if href else '', emblem(key), value, n, tag, name, tag, line, 'a' if href else 'div')
 
 
 def toc(heads):
@@ -552,6 +584,7 @@ FOOT = [('Startups', [('/apply/', 'Apply'), ('/how-it-works/', 'How it works'), 
         ('MindForge', [('/about/', 'About'), ('/privacy/', 'Privacy'), ('/terms/', 'Terms')])]
 
 ASSETS = {}
+FIELD = {'ideas': ('#4a1f00', '#331500'), 'customers': ('#4d0a2a', '#36061d'), 'company': ('#25136a', '#1a0d4c'), 'money': ('#03403a', '#022c28'), 'running': ('#1c3b0b', '#132907')}
 
 
 def asset(name):
@@ -593,8 +626,9 @@ def layout(p):
         '<meta property="og:description" content="%s"><meta property="og:url" content="%s%s"><meta property="og:image" content="%s/assets/share.jpg">'
         '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:locale" content="en_IN">'
         '<meta name="twitter:card" content="summary_large_image">' % ('article' if p.get('article') else 'website', esc(smart(p['title'])), esc(smart(desc)), SITE, url, SITE))
+    top = FIELD.get(p.get('topic'), ('#0b1f66', '#0a1748'))  # the colour of the strip above the page: the same as --top in site.css
     return '''<!DOCTYPE html>
-<html lang="en-IN">
+<html lang="en-IN"%(root)s>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -604,18 +638,19 @@ def layout(p):
 <title>%(title)s</title>
 <meta name="description" content="%(desc)s">
 %(robots)s
-<meta name="theme-color" content="#0b1f66">
+<meta name="theme-color" content="%(top)s" data-dark="%(topd)s">
 %(og)s
 <link rel="icon" href="/assets/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="/assets/favicon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
+<style>@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}</style>
 <script src="%(theme)s"></script>
 <link rel="stylesheet" href="%(css)s">
 %(ld)s
 </head>
 <body class="%(body)s" data-page="%(url)s">
-<a class="skip" href="#main">Skip to the page</a>%(defs)s
+<a class="skip" href="#main">Skip to the page</a>
 <header class="nav"><div class="nav-in">
 %(logo)s
 <nav id="menu" aria-label="Main"><button type="button" class="m-only m-find" data-find>%(search)s<span>Search the site</span></button>%(nav)s<button type="button" class="m-only m-theme" data-theme-switch>%(moon)s<span>Light or dark</span></button></nav>
@@ -635,8 +670,8 @@ def layout(p):
 %(scripts)s
 </body>
 </html>
-''' % {'csp': CSP, 'title': esc(smart(title)), 'desc': esc(smart(desc)), 'robots': robots, 'og': og, 'theme': asset('theme.js'), 'css': asset('site.css'), 'ld': ld,
-       'body': p.get('body', ''), 'url': url, 'nav': nav, 'moon': icon('moon', 'i i-moon') + icon('sun', 'i i-sun'), 'search': icon('search'), 'here': ' aria-current="page"' if url == '/apply/' else '', 'defs': DEFS if 'class="pic"' in p['main'] else '',
+''' % {'root': ' class="f-%s"' % p['topic'] if p.get('topic') in FIELD else '', 'top': top[0], 'topd': top[1], 'csp': CSP, 'title': esc(smart(title)), 'desc': esc(smart(desc)), 'robots': robots, 'og': og, 'theme': asset('theme.js'), 'css': asset('site.css'), 'ld': ld,
+       'body': p.get('body', ''), 'url': url, 'nav': nav, 'moon': icon('moon', 'i i-moon') + icon('sun', 'i i-sun'), 'search': icon('search'), 'here': ' aria-current="page"' if url == '/apply/' else '',
        'logo': '<a class="logo" href="/" aria-label="MindForge Capital, home"><img src="/assets/mark.webp" width="46" height="40" alt=""><span>MindForge <span>Capital</span></span></a>', 'menu': icon('menu'), 'close': icon('close'), 'crumbs': '<div class="wrap">%s</div>' % crumbs if crumbs else '',
        'main': p['main'], 'foot': foot, 'scripts': scripts, 'contact': '<p>%s</p>' % contact() if CONTACT else ''}
 
@@ -694,8 +729,8 @@ def guide_card(g, h='h3'):
             % (g['topic'], g['url'], g['topic'], TOPIC[g['topic']][1], h, inline(g['title']), h, inline(g['summary']), length(g)))
 
 
-def guide_row(g):
-    return '<li><a class="rowl" href="%s"><h3>%s</h3>%s%s</a></li>' % (g['url'], inline(g['title']), inline(g['summary']), length(g))
+def guide_row(k, g):
+    return '<li><a class="rowl" href="%s"><b class="no" aria-hidden="true">%d</b><div><h3>%s</h3><p>%s</p>%s</div>%s</a></li>' % (g['url'], k, inline(g['title']), inline(g['summary']), length(g), icon('arrow'))
 
 
 def guide_page(g):
@@ -729,7 +764,7 @@ def guide_page(g):
     ld = [{'@context': 'https://schema.org', '@type': 'Article', 'headline': smart(g['title']), 'description': smart(g['summary']), 'inLanguage': 'en-IN',
            'datePublished': CHECKED_ISO, 'dateModified': CHECKED_ISO, 'author': {'@type': 'Person', 'name': 'Sagar Shekhawath', 'url': SITE + '/about/'},
            'publisher': {'@type': 'Organization', 'name': 'MindForge Capital', 'logo': SITE + '/assets/favicon-192.png'}, 'mainEntityOfPage': SITE + g['url']}]
-    return {'url': g['url'], 'title': g['title'], 'desc': g.get('desc') or g['summary'], 'nav': '/library/', 'article': True, 'ld': ld, 'main': main,
+    return {'url': g['url'], 'title': g['title'], 'desc': g.get('desc') or g['summary'], 'nav': '/library/', 'article': True, 'topic': t[0], 'ld': ld, 'main': main,
             'crumbs': [('/library/', 'Library'), ('/library/#' + t[0], t[1]), ('', g['title'])]}
 
 
@@ -738,8 +773,8 @@ def library_page():
     secs = []
     for key, name, line, ic in TOPICS:
         gs = in_topic(key)
-        secs.append('<section class="topic t-%s" id="%s"><div class="topic-h">%s<h2>%s</h2><p>%s</p></div><ul class="rows">%s</ul></section>'
-                    % (key, key, emblem(key), name, line, ''.join(guide_row(g) for g in gs)))
+        secs.append('<section class="topic t-%s" id="%s"><div class="topic-h">%s</div><ol class="rows">%s</ol></section>'
+                    % (key, key, note(key, tag='h2'), ''.join(guide_row(k + 1, g) for k, g in enumerate(gs))))
     chips = ''.join('<a class="chip t-%s" href="#%s">%s <span>%d</span></a>' % (k, k, n, len(in_topic(k))) for k, n, _, _ in TOPICS)
     six = '<div class="six">%s</div>' % ''.join(emblem(t[0], 't-' + t[0], '#' + t[0]) for t in TOPICS)
     n = len(GUIDES)
@@ -844,12 +879,9 @@ def glossary_page():
 
 
 def checklist():
-    """The documents an investor asks for: the same list as in the Excel file, read from make_downloads.py"""
-    src = open(os.path.join(HERE, 'make_downloads.py'), encoding='utf-8').read()
-    lists = [n.value for n in ast.parse(src).body if isinstance(n, ast.Assign) and getattr(n.targets[0], 'id', '') == 'CHECKLIST']
-    groups, total = ast.literal_eval(lists[0]), 0
-    out = []
-    for folder, docs in groups:
+    """The documents an investor asks for, to tick off"""
+    out, total = [], 0
+    for folder, docs in CHECKLIST:
         total += len(docs)
         out.append('<section class="card"><h3>%s</h3><ul class="checks">%s</ul></section>' % (esc(re.sub(r'^\d+ ', '', folder)), ''.join(
             '<li><label><input type="checkbox" data-k="%s"><span>%s<small>%s</small></span></label></li>' % (slugify(a), esc(a), esc(b)) for a, b in docs)))
@@ -861,7 +893,7 @@ def texts():
     out = []
     for g in GUIDES.values():
         for t in re.findall(r'^``` (.+)$', g['body'], flags=re.M):
-            out.append('<li><a href="/library/%s/#text-%s"><b>%s</b><span>%s</span></a></li>' % (g['slug'], slugify(t), inline(t), inline(g['title'])))
+            out.append('<li><a href="/library/%s/#text-%s"><b>%s</b><span>%s</span>%s</a></li>' % (g['slug'], slugify(t), inline(t), inline(g['title']), icon('arrow')))
     return '<ul class="textlist">%s</ul>' % ''.join(out)
 
 
@@ -888,9 +920,7 @@ def fill(s):
     s = re.sub(r'\{\{end:([^|}]+)\|([^|}]+)\|?([^}]*)\}\}', lambda m: end(m.group(1), m.group(2), *([m.group(3)] if m.group(3) else [])), s)
     s = re.sub(r'\{\{fig:([\w-]+)\}\}', lambda m: FIGS[m.group(1)](), s)
     s = re.sub(r'\{\{cards:([\w,-]+)\}\}', lambda m: ''.join(guide_card(GUIDES[x]) if x in GUIDES else (err('page names a missing guide: ' + x) or '') for x in m.group(1).split(',')), s)
-    s = re.sub(r'\{\{topics\}\}', lambda m: ''.join(
-        '<a class="topc t-%s" href="/library/#%s">%s<span class="meta"><b>%d</b> guides</span><h3>%s</h3><p>%s</p></a>' % (k, k, emblem(k), len(in_topic(k)), n, line)
-        for k, n, line, ic in TOPICS), s)
+    s = s.replace('{{topics}}', ''.join(note(t[0], '/library/#' + t[0]) for t in TOPICS)) if '{{topics}}' in s else s
     s = s.replace('{{count}}', str(len(GUIDES))).replace('{{checked}}', CHECKED.replace(' ', '\u00a0')).replace('{{version}}', VERSION)
     s = re.sub(r'\{\{md\}\}(.*?)\{\{/md\}\}', lambda m: md(m.group(1)), s, flags=re.S)
     s = s.replace('{{contact}}', contact())

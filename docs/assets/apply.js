@@ -22,9 +22,9 @@
     }
     var box = el('div', { class: 'person', role: 'group', 'aria-label': first ? 'You' : 'Co-founder' },
       el('div', { class: 'person-h' }, el('h3', {}, first ? 'You' : 'Co-founder'), first ? null : el('button', { type: 'button', class: 'lnk', onclick: function () { box.remove(); limit(); save(); $('addp').focus(); } }, 'Remove')),
-      el('div', { class: 'row' }, f('name', 'Full name', { maxlength: 80, autocomplete: first ? 'name' : 'off', 'data-need': 'Please give the full name.' }), f('role', 'What they do in the company'.replace('they do', first ? 'you do' : 'they do'), { maxlength: 60, placeholder: 'For example: sales' })),
+      el('div', { class: 'row' }, f('name', 'Full name', { maxlength: 80, autocapitalize: 'words', autocomplete: first ? 'name' : 'off', 'data-need': 'Please give the full name.' }), f('role', 'What they do in the company'.replace('they do', first ? 'you do' : 'they do'), { maxlength: 60, placeholder: 'For example: sales' })),
       el('div', { class: 'row' }, f('email', 'Email', { type: 'email', maxlength: 120, inputmode: 'email', autocomplete: first ? 'email' : 'off', 'data-need': first ? 'Please give your email address. You sign in with it later.' : null, 'data-mail': true }), f('phone', first ? 'Phone' : 'Phone (if they agree)', { type: 'tel', maxlength: 20, inputmode: 'tel', autocomplete: first ? 'tel' : 'off' })),
-      f('link', 'LinkedIn or personal page', { maxlength: 300, inputmode: 'url', 'data-url': true, autocomplete: 'off' }),
+      f('link', 'LinkedIn or personal page', { maxlength: 300, inputmode: 'url', autocapitalize: 'none', autocorrect: 'off', spellcheck: 'false', 'data-url': true, autocomplete: 'off' }),
       el('div', { class: 'opts two' }, tick('code', 'Builds the product'), tick('full', 'Works on it full time')));
     people.appendChild(box);
     if (edit && first) { var m = box.querySelector('[data-p=email]'); m.readOnly = true; m.title = 'This is the address you sign in with.'; }
@@ -162,7 +162,12 @@
     [].forEach.call(steps[i].querySelectorAll('.bad'), clear);
     var bad = problems(steps[i]);
     bad.forEach(function (b) { mark(b[0], b[1], b[2]); });
-    if (bad.length) bad[0][1].focus();
+    if (bad.length) {
+      bad[0][1].focus();
+      // an iPhone goes to a text field by itself, but not to a round button or a menu; and the question and the message must both be readable
+      var r = bad[0][0].getBoundingClientRect();
+      if (r.top < 76 || r.bottom > innerHeight) bad[0][0].scrollIntoView();
+    }
     return !bad.length;
   }
 
@@ -216,7 +221,7 @@
     for (var i = 0; i < steps.length - 1; i++) if (problems(steps[i]).length) { go(i); check(i); return; }
     if (stage() !== 'proto' && stage() !== 'revenue') { go(0); return; }
     if (edit) { change(); return; }
-    if (!$('agree').checked) { $('agree-m').textContent = 'Please tick this box so that I may read your answers.'; $('agree').focus(); return; }
+    if (!$('agree').checked) { $('agree-m').textContent = 'Please tick this box so that I may read your answers.'; mf.wrong($('agree')); return; }
     var s = mf.session.get();
     if (s && s.email === mail()) { send(); return; }
     $('verify').hidden = false;
@@ -265,9 +270,10 @@
     $('last-p').textContent = 'Look over your answers, then save.';
     go(0, true);
   } else {
-    var old = null;
-    try { old = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
+    var old = null, name = ''; // the name was written on the cheque on the homepage
+    try { name = sessionStorage.getItem('mf_name') || ''; old = JSON.parse(localStorage.getItem(KEY)); } catch (e) { }
     if (old && old.d) {
+      old.d.company = old.d.company || name;
       fill(old.d);
       reach = Math.min(old.reach || 0, steps.length - 1);
       go(Math.min(old.at || 0, steps.length - 1), true);
@@ -276,6 +282,9 @@
       box.append('Your draft from ' + mf.show.date(old.t) + ' is back. ', el('button', {
         type: 'button', class: 'lnk', onclick: function () { try { localStorage.removeItem(KEY); } catch (e) { } form.reset(); fill({}); reach = 0; go(0, true); box.hidden = true; }
       }, 'Start again from an empty form'));
-    } else { fill({}); go(0, true); }
+    } else {
+      fill(name ? { company: name } : {});
+      go(0, true);
+    }
   }
 })();

@@ -173,7 +173,7 @@
         class: 'mailbox', novalidate: true, onsubmit: function (e) {
           e.preventDefault(); m.textContent = '';
           var gap = t.value.match(/\[(Your|Amount)[^\]]*\]/);
-          if (gap) { m.textContent = 'Please replace the text in square brackets first.'; t.focus(); t.setSelectionRange(gap.index, gap.index + gap[0].length); return; }
+          if (gap) { m.textContent = 'Please replace the text in square brackets first.'; mf.wrong(t); t.setSelectionRange(gap.index, gap.index + gap[0].length); return; }
           mf.busy(go, 'Sending…', function () { return mf.call('a_send', { id: a.id, kind: kind, subject: s.value, body: t.value }); }).then(function (r) { changed(r.app, 'Sent to ' + d.to + '.'); }, function (x) { m.textContent = x.message; });
         }
       }, el('p', { class: 'meta', style: 'margin-bottom:12px' }, { ask: 'They answer on their own page, and you get an email.', invite: 'They can then pick any free time in your calendar.', no: a.status === 'booked' ? 'This also cancels the booked call.' : 'Their page will show “Not this time”.', yes: 'Their page will show “It is a yes”.' }[kind]),
@@ -244,10 +244,9 @@
   function csv(e) {
     var b = e.currentTarget;
     mf.busy(b, 'Preparing…', function () { return mf.call('a_list', { full: true }); }).then(function (r) {
-      var K = ['company', 'line', 'sector', 'stage', 'url', 'city', 'reg', 'since', 'what', 'instead', 'edge', 'learned', 'users', 'paying', 'revenue', 'usage', 'story', 'why', 'raising', 'committed', 'raised', 'cash', 'burn', 'use', 'deck', 'heard', 'more'];
-      function q(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
-      var rows = [['Number', 'Applied', 'Status', 'Call', 'Founders', 'Email', 'Phone', 'My notes'].concat(K)].concat(r.full.map(function (a) {
-        return [a.id, show.date(a.received), NAME[a.status] || a.status, a.interview ? show.date(a.interview) + ' ' + show.time(a.interview) : '', a.app.founders.map(function (f) { return f.name; }).join(', '), a.email, a.app.founders[0].phone, a.notes].concat(K.map(function (k) { return a.app[k]; }));
+      function q(v) { v = String(v == null ? '' : v).replace(/\u00a0/g, ' '); if (/^[=+\-@\t]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+      var rows = [['Number', 'Applied', 'Status', 'Call', 'Founders', 'Email', 'Phone', 'My notes', 'Company'].concat(mf.questions.map(function (k) { return k[1] + (k[2] === show.rupees ? ' (₹)' : ''); }))].concat(r.full.map(function (a) {
+        return [a.id, show.date(a.received), NAME[a.status] || a.status, a.interview ? show.date(a.interview) + ' ' + show.time(a.interview) : '', a.app.founders.map(function (f) { return f.name; }).join(', '), a.email, a.app.founders[0].phone, a.notes, a.app.company].concat(mf.questions.map(function (k) { var v = a.app[k[0]]; return k[2] && k[2] !== show.rupees ? k[2](v) : v; })); // amounts stay plain numbers, to add up
       }));
       var u = URL.createObjectURL(new Blob(['\ufeff' + rows.map(function (x) { return x.map(q).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
       el('a', { href: u, download: 'MindForge applications ' + show.key(Date.now()) + '.csv' }).click();

@@ -66,6 +66,8 @@ EMBLEMS = {
     'money': [(680, 260, 29, 6, 0, 0, 6, 7), (400, 60, 10, 1, 10, 40, 5, 7)],
     'running': [(660, 300, 13, 3, 0, 0, 9, 7), (400, 50, 20, 1, 0, 0, 4, 7)],
 }
+# The small seal round a sign on a card: few lines and wide ones, so that it stays clear at the size of a coin
+SEAL = [(700, 230, 12, 1, 0, 0, 3, 34)]
 
 
 def emblem(spec):
@@ -79,6 +81,29 @@ def waves():
         pts = [(x, 60 + 34 * math.sin(2 * math.pi * (x / w * 2) + k * math.pi / 4.5) + 9 * math.sin(2 * math.pi * x / w * 4 - k * .7)) for x in range(0, w + 1, 12)]
         lines.append('<path d="%s"/>' % smooth(pts, False))
     return '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="120" viewBox="0 0 480 120" fill="none" stroke="#1a50d8" stroke-width="1" stroke-opacity=".17">%s</svg>\n' % ''.join(lines)
+
+
+def ribbon(w, h, n, turns, swing, twist, phase, step, look, tail=''):
+    """A band of fine lines that turns over itself on its way across, like the one round the edge of a banknote.
+    Every line swings `turns` times from side to side; a second, slower swing makes the band narrow and wide."""
+    lines = []
+    for k in range(n):
+        f = phase * k / n
+        pts = [(x, h / 2 + h * .47 * math.sin(2 * math.pi * x / w * turns + f) * (1 - swing + swing * math.cos(4 * math.pi * x / w + f * twist))) for x in range(0, w + 1, step)]
+        lines.append('<path d="%s"/>' % smooth(pts, False))
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" fill="none" %s>%s%s</svg>\n' % (w, h, w, h, look, tail, ''.join(lines))
+
+
+def flow():
+    """The large ribbon behind the cheque on the homepage: mint where it starts, pale blue where it ends."""
+    glow = ('<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="1600" y2="0"><stop stop-color="#7ff5e1" stop-opacity=".25"/>'
+            '<stop offset=".45" stop-color="#7ff5e1"/><stop offset="1" stop-color="#a9c6ff"/></linearGradient></defs>')
+    return ribbon(1600, 640, 34, 3, .4, 2, math.pi, 40, 'stroke="url(#g)" stroke-width="1.1"', glow)
+
+
+def band():
+    """A woven band that repeats sideways. The stylesheet uses it as a stencil and gives it the colour of the topic."""
+    return ribbon(800, 260, 22, 2, .3, -1, 2 * math.pi, 40, 'stroke="#000" stroke-width="1.3"')
 
 
 def icons(mark):
@@ -132,7 +157,7 @@ def symbol():
 
 
 if __name__ == '__main__':
-    for name, text in [('rosette.svg', rosette()), ('waves.svg', waves())] + [('e-%s.svg' % k, emblem(v)) for k, v in EMBLEMS.items()]:
+    for name, text in [('rosette.svg', rosette()), ('waves.svg', waves()), ('flow.svg', flow()), ('band.svg', band()), ('seal.svg', emblem(SEAL))] + [('e-%s.svg' % k, emblem(v)) for k, v in EMBLEMS.items()]:
         with open(os.path.join(OUT, name), 'w', encoding='utf-8') as f:
             f.write(text)
         print(name, len(text), 'characters')

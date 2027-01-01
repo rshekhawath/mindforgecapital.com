@@ -23,6 +23,11 @@
     if (first) first[first.matches('.hero') ? 'prepend' : 'after'](b);
   }, true);
 
+  // Somebody who comes "back" to a page finds it as it was. Safari would empty every field marked autocomplete="off" at that moment, so the mark is off while the page is away
+  var marked = [];
+  addEventListener('pagehide', function () { marked = [].slice.call(d.querySelectorAll('[autocomplete=off]')); marked.forEach(function (f) { f.setAttribute('autocomplete', 'on'); }); });
+  addEventListener('pageshow', function () { marked.forEach(function (f) { f.setAttribute('autocomplete', 'off'); }); marked = []; });
+
   var burger = d.getElementById('burger'), menu = d.getElementById('menu'), narrow = matchMedia('(max-width:1024px)');
 
   function setMenu(open) {
@@ -179,7 +184,13 @@
       d.querySelector('.logo').focus({ preventScroll: true });
     });
     d.body.appendChild(up);
-    onScroll(function () { up.classList.toggle('on', scrollY > 900); });
+    // It stays away while somebody reads on, and comes when they scroll back up or reach the end
+    var was = scrollY;
+    onScroll(function () {
+      var y = scrollY, end = y + innerHeight > root.scrollHeight - 240;
+      if (y < 900) up.classList.remove('on'); else if (end || Math.abs(y - was) > 4) up.classList.toggle('on', end || y < was);
+      was = y;
+    });
   }
 
   // ── search: one engine for the library page and for the window that every page can open ──
@@ -193,7 +204,7 @@
     ready: function () { return !!list; },
     load: function () {
       if (!loading) loading = fetch('/assets/library.json').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (a) {
-        a.forEach(function (x) { x.tt = ' ' + plain(x.t); x.ss = ' ' + plain(x.s); x.kk = ' ' + plain(x.k + ' ' + x.c); });
+        a.forEach(function (x) { x.tt = ' ' + plain(x.t); x.ss = ' ' + plain(x.s); x.kk = ' ' + plain(x.k + ' ' + x.c) + (/ co founder/.test(x.tt + x.ss) ? ' cofounder' : ''); }); // people write it both ways
         list = a;
       }).catch(function (e) { loading = null; throw e; });
       return loading;
@@ -273,12 +284,19 @@
       if (i < 0) field.focus(); else as[Math.min(i, as.length - 1)].focus();
     });
   }
+  // a keyboard on the screen covers the lower part of the page: the window ends above it, so that every result can be reached
+  function fit() {
+    var v = window.visualViewport;
+    if (v && win && win.open) win.style.setProperty('--seen', Math.round(v.height * v.scale) + 'px');
+  }
+  if (window.visualViewport) visualViewport.addEventListener('resize', fit);
   function search() {
     if (!window.HTMLDialogElement) { location.href = '/library/'; return; }
     setMenu(false);
     if (!win) build();
     if (win.open) return;
     win.showModal();
+    fit();
     field.focus(); field.select();
     look();
     window.finder.load().catch(function () { });

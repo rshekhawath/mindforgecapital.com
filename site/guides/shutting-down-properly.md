@@ -5,7 +5,7 @@ level: founder
 order: 7
 next: when-things-go-wrong, is-starting-up-right-for-you
 keywords: strike off, STK-2, wind up, C-PACE, close company, shut down, liquidation
-sources: How to have a company struck off, 2026 = https://taxclue.in/blog/how-to-apply-strike-off-stk2 ; Startup Playbook, April 2026 = https://www.startupindia.gov.in/content/dam/invest-india/HomePage/Startup-Playbook-Exclusive-Benefits-for-DPIIT-Recognised-Startups-in-India-April-2026.pdf ; Section 164, directors who don't file = https://ca2013.com/164-disqualifications-for-appointment-of-director/
+sources: How to have a company struck off, TaxGuru = https://taxguru.in/company-law/company-strike-off-section-248-procedure-eligibility-stk-2.html ; Startup Playbook, April 2026 = https://www.startupindia.gov.in/content/dam/invest-india/HomePage/Startup-Playbook-Exclusive-Benefits-for-DPIIT-Recognised-Startups-in-India-April-2026.pdf ; Section 164, directors who don't file = https://ca2013.com/164-disqualifications-for-appointment-of-director/
 ---
 > [!short]
 > - Decide while there's still money for salaries, taxes and the closing itself

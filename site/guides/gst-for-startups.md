@@ -5,7 +5,7 @@ level: founder
 order: 6
 next: getting-paid-on-time, first-year-compliance
 keywords: GST, GSTIN, input tax credit, LUT, export of services, reverse charge, QRMP
-sources: Registration limits, Razorpay = https://razorpay.com/learn/gst-registration-limits/ ; Simplified registration, Taxmann = https://www.taxmann.com/post/blog/gstn-introduces-simplified-gst-registration-scheme-under-rule-14a/ ; Exports of software and SaaS, Tally = https://tallysolutions.com/gst/gst-software-saas-exports-international-clients/ ; Return dates, ClearTax = https://cleartax.in/s/gst-returns
+sources: Registration limits, Razorpay = https://razorpay.com/learn/gst-registration-limits/ ; Simplified registration, Taxmann = https://www.taxmann.com/post/blog/gstn-introduces-simplified-gst-registration-scheme-under-rule-14a/ ; Exports of software and SaaS, Tally = https://tallysolutions.com/gst/gst-software-saas-exports-international-clients/ ; Return dates, Tally = https://tallysolutions.com/gst/gst-return-deadlines/
 ---
 > [!short]
 > - Services: you must register above ₹20 lakh of yearly sales. Goods: usually above ₹40 lakh, or from the first sale to another state
