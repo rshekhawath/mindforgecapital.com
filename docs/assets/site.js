@@ -132,13 +132,31 @@
   }
   narrow.addEventListener('change', function () { setMenu(false); });
 
-  // An address that names a question opens it
+  // The place that the address names ("/glossary/#gst"). If it is a question, its answer opens
+  function named() {
+    try { return location.hash.length > 1 && d.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { return null; } // not every address is well formed
+  }
   function openNamed() {
-    var t = location.hash.length > 1 && d.getElementById(decodeURIComponent(location.hash.slice(1)));
+    var t = named();
     if (t && t.tagName === 'DETAILS') t.open = true;
   }
   addEventListener('hashchange', openNamed);
   openNamed();
+
+  // While a page is still arriving, a browser may move it once more, for example because its scroll bar comes a moment late. The place named
+  // in the address would end up under the bar at the top. So it is put back at once, until somebody moves by themself or the page is complete
+  (function () {
+    var place = named(), visit = performance.getEntriesByType('navigation')[0], HANDS = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    if (!place || !visit || visit.type !== 'navigate') return; // "back" leads to where somebody was reading
+    function put() { place.scrollIntoView(); }
+    function stop() {
+      removeEventListener('scroll', put);
+      HANDS.forEach(function (n) { removeEventListener(n, stop, true); });
+    }
+    addEventListener('scroll', put);
+    HANDS.forEach(function (n) { addEventListener(n, stop, { capture: true, passive: true }); });
+    addEventListener('load', function () { setTimeout(stop, 1000); });
+  })();
 
   // The button at the end of a guide on the beginner's path ticks that guide off
   d.addEventListener('click', function (e) {
